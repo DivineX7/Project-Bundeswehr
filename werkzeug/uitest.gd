@@ -5,6 +5,8 @@ func register_setting(key,spec): specs[key] = spec
 func get_setting(_key,fallback): return fallback
 
 const TYPES = """
+class MenuMusic:
+    static func sfx_bus(): return &"SFX"
 class CommandLayer:
     enum Tool {BRADLEY}
 class RtsSettings:

@@ -8,6 +8,7 @@ class Bay extends RefCounted:
 class SampleVehicle extends Node3D:
     enum Kind {OTHER, BRADLEY}
     var kind := Kind.BRADLEY
+    var bw_mg: Node3D
     var bay := Bay.new()
     var dead := false
     var _mg: Node3D
@@ -71,6 +72,8 @@ class Api extends RefCounted:
         print(msg)
     func log_warn(msg):
         print("Hinweis ",msg)
+    func load_audio(path):
+        return AudioStreamWAV.load_from_file(folder.path_join(path))
     func load_gltf(path):
         models += 1
         var loader := GLTFDocument.new()
@@ -131,7 +134,37 @@ func _test():
     assert(strip.layers == 0 and other.layers == 3)
     assert(untouched.old.layers == 5 and api.models == 1 and mod._rigs.size() == 2)
     var turning = mod._rigs[first.get_instance_id()]
+    assert(mod._shots["20mm"].size()==5 and mod._shots.MG3.size()==8)
+    first.bw_mg = first._mg
+    for weapon in ["20mm","MG3"]:
+        for i in 12:
+            mod._shot(weapon,first.get_instance_id())
+            var voice = turning.voices[weapon][-1]
+            assert(voice.playing and voice.stream.loop_mode==AudioStreamWAV.LOOP_DISABLED)
+            assert(voice.stream==mod._shots[weapon][i%mod._shots[weapon].size()])
+        assert(turning.voices[weapon].size()<=9)
     assert(turning.tracks.size()==2)
+    assert(turning.players.size()==3 and turning.players[0].playing)
+    assert(not turning.players[1].playing and not turning.players[2].playing)
+    for player in turning.players:
+        assert(player.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD)
+        assert(player.stream.loop_end>96000 and player.stream.mix_rate==48000)
+    var diesel = turning.players[1]
+    var chains = turning.players[2]
+    var other_rig = mod._rigs[second.get_instance_id()]
+    assert(chains!=other_rig.players[2] and chains.stream==other_rig.players[2].stream)
+    for i in 90:
+        mod._drive(turning,-0.1,0,1.0/60)
+    assert(is_equal_approx(db_to_linear(chains.volume_db-diesel.volume_db),0.25))
+    var straight: float = chains.volume_db
+    for i in 90:
+        mod._drive(turning,0.1,-0.02,1.0/60)
+    assert(absf(chains.volume_db-straight-3.0)<0.01)
+    print("MARDER_DRIVE_DB straight=",straight," corner=",chains.volume_db)
+    for i in 90:
+        mod._drive(turning,0,0,1.0/60)
+    assert(not chains.playing and not diesel.playing and turning.players[0].playing)
+    assert(not other_rig.players[2].playing)
     var left = turning.tracks[0]
     var right = turning.tracks[1]
     assert(left.wheels.size()+right.wheels.size()==22)
@@ -142,14 +175,45 @@ func _test():
     assert(mod._rigs[second.get_instance_id()].tracks[0].paint.uv1_offset==Vector3.ZERO)
     first.rotation.y = 0.1
     mod._process(0.1)
+    assert(chains.playing and turning.steering>0.4)
     assert((left.phase-0.48)*(right.phase-0.48)<0)
     var still = left.phase
+    var ramp = turning.ramp_audio
+    assert(not ramp.playing and ramp.get_parent()==turning.door)
+    assert(mod._ramp_samples.size()==2)
+    for clip in mod._ramp_samples.values():
+        assert(clip.loop_mode==AudioStreamWAV.LOOP_DISABLED)
+        assert(is_equal_approx(clip.get_length(),1.11))
     first.bay.dismounting = true
+    mod._process(0.11)
+    assert(ramp.playing and ramp.stream==mod._ramp_samples[1])
+    assert(not other_rig.ramp_audio.playing)
+    ramp.stop()
+    mod._process(0.45)
+    assert(not ramp.playing)
     mod._process(0.56)
+    assert(not ramp.playing)
     assert(is_equal_approx(turning.door.rotation.x,1.47) and left.phase==still)
     first.bay.dismounting = false
     mod._process(0.56)
     assert(is_zero_approx(turning.door.rotation.x))
+    assert(ramp.playing and ramp.stream==mod._ramp_samples[-1])
+    ramp.stop()
+    mod._process(0.1)
+    assert(not ramp.playing)
+    first.bay._moving.append(1)
+    mod._process(0.275)
+    assert(ramp.playing and ramp.stream==mod._ramp_samples[1])
+    assert(is_equal_approx(turning.open,0.5))
+    first.bay._moving.clear()
+    first.position.z -= 0.3
+    mod._process(0.1)
+    assert(ramp.playing and ramp.stream==mod._ramp_samples[-1])
+    assert(turning.open<0.5 and turning.open>0.0)
+    mod._process(0.18)
+    assert(is_zero_approx(turning.open))
+    first.position.z += 0.3
+    print("MARDER_RAMP_B_OK")
     first.rotation.y = 0
     first.position.z += 1
     first._mg.rotation.y = 0.83
@@ -162,6 +226,11 @@ func _test():
     assert(is_equal_approx(turning.milan.rotation.x,deg_to_rad(15.0)))
     assert(is_zero_approx(mod._rigs[second.get_instance_id()].gun.rotation.x))
     var flat_rig = mod._rigs[second.get_instance_id()]
+    assert(mod._shots.MILAN.size()==1)
+    var launch_sound = mod._shots.MILAN[0]
+    assert(launch_sound.loop_mode==AudioStreamWAV.LOOP_DISABLED)
+    assert(is_equal_approx(launch_sound.get_length(),3.0))
+    var launches := 0
     for angle in [-2.4,0.0,1.3,3.0]:
         second._mg.rotation.y = angle
         mod._process(0.016)
@@ -179,7 +248,21 @@ func _test():
         mod._launch(missile,null,null)
         assert(missile.global_position.is_equal_approx(second._tow_point()))
         missile.tow = true
+        missile.net_cosmetic = true
         mod._launch(missile,null,null)
+        missile.net_cosmetic = false
+        missile.shooter = untouched
+        mod._launch(missile,null,null)
+        missile.shooter = second
+        assert(flat_rig.voices.MILAN.size()==launches)
+        mod._launch(missile,null,null)
+        mod._launch(missile,null,null)
+        launches += 1
+        assert(flat_rig.voices.MILAN.size()==launches)
+        var voice = flat_rig.voices.MILAN[-1]
+        assert(voice.playing and voice.stream==launch_sound)
+        assert(voice.global_position.is_equal_approx(missile.global_position))
+        assert(flat_rig.voices["20mm"].is_empty() and flat_rig.voices.MG3.is_empty())
         assert(missile.global_position.is_equal_approx(flat_rig.milan.get_node("MILAN_Exit").global_position))
         assert(second._mg_muzzle.global_transform == gun_before and second._mg.global_transform == pivot_before)
         assert(flat_rig.flash_time == fx_before)
@@ -187,11 +270,18 @@ func _test():
     first.dead = true
     mod._process(0.016)
     assert(first.old.layers == 5 and second.old.layers == 0)
+    assert(not ramp.playing)
+    for player in turning.players+turning.voices.MG3+turning.voices["20mm"]:
+        assert(not player.playing)
     assert(first._mg_muzzle.position == Vector3(0,0,-3) and not first.has_meta(&"ctd_bmp2_atgm"))
+    assert(other_rig.players[0].playing)
     api.online = true
     mod._process(0.6)
     assert(second.old.layers == 5 and mod._rigs.is_empty())
     assert(second._mg.position == Vector3.ZERO)
+    assert(not other_rig.players[0].playing)
+    for launcher in flat_rig.voices.MILAN:
+        assert(not launcher.playing)
     api.online = false
     mod._process(0.6)
     api.change.call(false)
@@ -199,7 +289,11 @@ func _test():
     api.change.call(true)
     mod._process(0.6)
     assert(second.old.layers == 0)
+    var last_players = mod._rigs[second.get_instance_id()].players
     mod._mod_unload()
+    assert(mod._drive_samples.is_empty() and mod._ramp_samples.is_empty())
+    for player in last_players:
+        assert(not player.playing)
     assert(strip.layers == 3 and other.layers == 3)
     assert(second.get_meta(&"ctd_bmp2_atgm") == second._mg and second._mg_muzzle.position == Vector3.ZERO)
     assert(second.old.layers == 5 and mod._rigs.is_empty())

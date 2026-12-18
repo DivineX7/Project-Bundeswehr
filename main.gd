@@ -12,6 +12,162 @@ var _balance
 var _display
 var _ui_timer := 0.0
 
+# Mono loops are shared. Each Marder has independent spatial playback.
+var _drive_samples := []
+var _drive_bus: StringName = &"Master"
+
+func _load_drive_audio(api) -> void:
+    if not api.has_method("load_audio"):
+        return
+    for file in ["Leerlauf.wav","Motor.wav","Ketten.wav"]:
+        var wav := api.load_audio(file) as AudioStreamWAV
+        if not wav or wav.get_length() <= 0.0:
+            _drive_samples.clear()
+            _report("Fahrgeräusch fehlt: "+file)
+            return
+        wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+        wav.loop_begin = 0
+        wav.loop_end = roundi(wav.get_length()*wav.mix_rate)
+        _drive_samples.append(wav)
+
+func _attach_drive(r: Dictionary) -> void:
+    if _drive_samples.size()!=3:
+        return
+    r.players = []
+    r.speed = 0.0
+    r.steering = 0.0
+    r.motion_mix = 0.0
+    for i in 3:
+        var p := AudioStreamPlayer3D.new()
+        p.name = ["BWIdle","BWDiesel","BWTracks"][i]
+        p.stream = _drive_samples[i]
+        p.bus = _drive_bus
+        p.unit_size = 22.0
+        p.max_distance = 185.0
+        p.max_db = -4.0
+        p.volume_db = -80.0
+        p.position = Vector3(0,0.9,0)
+        r.art.add_child(p)
+        r.players.append(p)
+
+func _voice(p: AudioStreamPlayer3D, gain: float, pitch: float, seed_id: int) -> void:
+    if gain < 0.001:
+        if p.playing:
+            p.stop()
+        return
+    p.volume_db = linear_to_db(gain)
+    p.pitch_scale = pitch
+    if not p.playing:
+        # Keep adjacent vehicles out of phase without consuming game RNG.
+        p.play(fposmod(float(seed_id%7919)*0.61803399,1.0)*p.stream.get_length())
+
+func _drive(r: Dictionary, travel: float, turn: float, dt: float) -> void:
+    if not r.has("players") or dt <= 0.0:
+        return
+    if not r.art.is_visible_in_tree() or r.source.get_tree().paused:
+        _silence(r)
+        return
+    var yaw_rate := absf(turn)/dt
+    # Counter-rotating tracks still move when the hull pivots in place.
+    var speed := maxf(absf(travel)/dt,yaw_rate*1.45)
+    var blend := 1.0-exp(-dt*8.0)
+    r.speed = lerpf(r.speed,minf(speed,18.0),blend)
+    r.steering = lerpf(r.steering,smoothstep(0.06,0.85,yaw_rate),blend)
+    r.motion_mix = lerpf(r.motion_mix,smoothstep(0.055,0.65,speed),blend)
+    var moving: float = r.motion_mix
+    var load_k := clampf(r.speed/10.0,0.0,1.0)
+    var engine := (0.25+0.15*load_k)*moving
+    # Mix A uses 0.25 at equal RMS. Add up to 3 dB in tight turns.
+    var tracks := engine*0.25*db_to_linear(3.0*r.steering)
+    var id: int = r.source.get_instance_id()
+    _voice(r.players[0],0.15*(1.0-moving),0.86,id)
+    _voice(r.players[1],engine,0.89+0.16*load_k,id)
+    _voice(r.players[2],tracks,0.74+0.38*load_k,id)
+
+func _silence(r: Dictionary) -> void:
+    if is_instance_valid(r.get("ramp_audio")):
+        r.ramp_audio.stop()
+    for p in r.get("players",[]):
+        if is_instance_valid(p) and p.playing:
+            p.stop()
+
+const RAMP_SECONDS := 0.55
+var _ramp_samples := {}
+
+func _load_ramp_audio(api) -> void:
+    if not api.has_method("load_audio"):
+        return
+    for direction in [1,-1]:
+        var file := "sounds/Rampe-B-Oeffnen.wav" if direction==1 else "sounds/Rampe-B-Schliessen.wav"
+        var wav := api.load_audio(file) as AudioStreamWAV
+        if wav == null:
+            _report("Heckklappenton fehlt: "+file)
+            continue
+        wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+        _ramp_samples[direction] = wav
+
+var _shots := {}
+
+func _load_shots(api) -> void:
+    if not api.has_method("load_audio"):
+        return
+    var counts := {"20mm":5,"MG3":8,"MILAN":1}
+    for weapon in counts:
+        var bank := []
+        for i in counts[weapon]:
+            var path := "sounds/MILAN-C.wav" if weapon=="MILAN" else "sounds/%s-B-%d.wav" % [weapon,i+1]
+            var sample := api.load_audio(path) as AudioStreamWAV
+            if sample == null:
+                _report("Schussgeräusch fehlt: "+path)
+                continue
+            sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
+            bank.append(sample)
+        if not bank.is_empty():
+            _shots[weapon] = bank
+
+func _shot(weapon: String, id: int) -> void:
+    if not _wanted or not _shots.has(weapon) or not _rigs.has(id):
+        return
+    var r: Dictionary = _rigs[id]
+    if not is_instance_valid(r.art) or not r.art.is_visible_in_tree() or r.source.get("dead"):
+        return
+    var game = _api.get_game() if _api.has_method("get_game") else null
+    if is_instance_valid(game) and is_instance_valid(game.get("audio")) and game.audio.get("enabled") == false:
+        return
+    var tip: Node3D
+    match weapon:
+        "MILAN": tip = r.milan.get_node_or_null("MILAN_Exit")
+        "20mm": tip = r.tip
+        "MG3": tip = r.source.bw_mg
+    if not is_instance_valid(tip):
+        return
+    var pool: Array = r.voices[weapon]
+    var speaker: AudioStreamPlayer3D
+    for candidate in pool:
+        if not candidate.playing:
+            speaker = candidate
+            break
+    if not speaker:
+        if pool.size() >= 9:
+            speaker = pool.pop_front()
+            speaker.stop()
+        else:
+            speaker = AudioStreamPlayer3D.new()
+            speaker.name = "BW"+weapon+str(pool.size())
+            speaker.bus = _drive_bus
+            speaker.unit_size = 34.0
+            speaker.max_distance = 420.0
+            speaker.max_db = -9.33 if weapon == "MG3" else -2.0
+            speaker.volume_db = speaker.max_db
+            r.art.add_child(speaker)
+            speaker.top_level = true
+        pool.append(speaker)
+    speaker.global_position = tip.global_position
+    var bank: Array = _shots[weapon]
+    speaker.stream = bank[r.sequence[weapon]]
+    r.sequence[weapon] = (r.sequence[weapon]+1)%bank.size()
+    speaker.play()
+
 func _mod_init(api) -> void:
     _api = api
     if api.has_method("load_script"):
@@ -22,6 +178,9 @@ func _mod_init(api) -> void:
         if ui:
             _display = ui.new()
             _display.setup(api.mod_dir,_balance.tool_id() if _balance else 36)
+    _load_drive_audio(api)
+    _load_ramp_audio(api)
+    _load_shots(api)
     # SE queues the old instance for deletion during a same-frame reload.
     if name.begins_with("@"):
         get_tree().process_frame.connect(_restore_name, CONNECT_ONE_SHOT)
@@ -53,6 +212,9 @@ func _mod_unload() -> void:
     if is_instance_valid(_template):
         _template.free()
     _template = null
+    _drive_samples.clear()
+    _shots.clear()
+    _ramp_samples.clear()
     _balance = null
     _display = null
     _api = null
@@ -141,7 +303,10 @@ func _fit(v: Node3D) -> void:
         "fx":null, "cursor":0, "rounds":0, "flash_time":0.0
     }
     var r: Dictionary = _rigs[v.get_instance_id()]
+    r.voices = {"20mm":[],"MG3":[],"MILAN":[]}
+    r.sequence = {"20mm":0,"MG3":0,"MILAN":0}
     _setup_running_gear(r,hull)
+    _attach_drive(r)
     r.flash = _make_flash(r.tip)
     if not is_instance_valid(r.muzzle):
         r.muzzle = yaw.get_node_or_null("Muzzle") as Node3D
@@ -158,6 +323,7 @@ func _fit(v: Node3D) -> void:
     if _balance and not _balance.attach(r):
         _report("Fremdes Fahrzeugskript erkannt. Nur Marder-Modell aktiv.")
     if r.get("tuned",false):
+        v.bw_sound = _shot.bind(v.get_instance_id())
         v.bw_flash = _make_flash(v.bw_mg, 0.45)
 
 func _setup_running_gear(r: Dictionary, hull: Node3D) -> void:
@@ -183,6 +349,42 @@ func _setup_running_gear(r: Dictionary, hull: Node3D) -> void:
     r.passengers = -1
     r.hold_open = 0.0
     r.open = 0.0
+    r.ramp_direction = 0
+    r.ramp_audio = null
+    if is_instance_valid(r.door) and not _ramp_samples.is_empty():
+        var speaker := AudioStreamPlayer3D.new()
+        speaker.name = "BWRamp"
+        speaker.bus = _drive_bus
+        speaker.unit_size = 22.0
+        speaker.max_distance = 105.0
+        # Same ramp-to-idle ratio as the approved B preview.
+        speaker.volume_db = linear_to_db(0.15/0.32)
+        speaker.max_db = speaker.volume_db
+        r.door.add_child(speaker)
+        r.ramp_audio = speaker
+
+func _ramp_motion(r: Dictionary, target: float, dt: float) -> void:
+    if dt <= 0.0:
+        return
+    var before: float = r.open
+    r.open = move_toward(before,target,dt/RAMP_SECONDS)
+    r.door.rotation.x = 1.47*smoothstep(0,1,r.open)
+    var direction := int(signf(r.open-before))
+    if direction == r.ramp_direction:
+        return
+    r.ramp_direction = direction
+    var speaker: AudioStreamPlayer3D = r.ramp_audio
+    if direction == 0 or not is_instance_valid(speaker):
+        return
+    speaker.stop()
+    if not _ramp_samples.has(direction) or not r.door.is_visible_in_tree() or get_tree().paused:
+        return
+    var game = _api.get_game() if _api.has_method("get_game") else null
+    if is_instance_valid(game) and is_instance_valid(game.get("audio")) and game.audio.get("enabled") == false:
+        return
+    speaker.stream = _ramp_samples[direction]
+    # A reversal partway through the stroke must still land on the end stop.
+    speaker.play((before if direction>0 else 1.0-before)*RAMP_SECONDS)
 
 func _animate_hull(r: Dictionary, dt: float) -> void:
     var before: Transform3D = r.last_pose
@@ -191,7 +393,9 @@ func _animate_hull(r: Dictionary, dt: float) -> void:
     var motion := now.origin - before.origin
     var travel := motion.dot(-(now.basis.z + before.basis.z).normalized())
     var turn := before.basis.z.signed_angle_to(now.basis.z, now.basis.y.normalized())
-    if motion.length() < maxf(2.0,dt*40.0) and absf(turn)<1.2:
+    var continuous := motion.length() < maxf(2.0,dt*40.0) and absf(turn)<1.2
+    _drive(r,travel if continuous else 0.0,turn if continuous else 0.0,dt)
+    if continuous:
         for side in r.tracks:
             var step: float = travel + turn*side.offset
             if absf(step)<0.00001:
@@ -217,12 +421,11 @@ func _animate_hull(r: Dictionary, dt: float) -> void:
         var rest: Basis = r.door_rest
         opening = opening or rest.orthonormalized().get_rotation_quaternion().angle_to(r.native_door.basis.orthonormalized().get_rotation_quaternion()) > 0.05
     if opening:
-        r.hold_open = maxf(r.hold_open,0.55)
+        r.hold_open = maxf(r.hold_open,RAMP_SECONDS)
     if moving:
         r.hold_open = 0.0
-    r.open = move_toward(r.open,1.0 if r.hold_open>0 else 0.0,dt/0.55)
+    _ramp_motion(r,1.0 if r.hold_open>0 else 0.0,dt)
     r.hold_open = maxf(0,r.hold_open-dt)
-    r.door.rotation.x = 1.47*smoothstep(0,1,r.open)
 
 func _make_flash(tip: Node3D, size_k := 1.0) -> MeshInstance3D:
     var flash := MeshInstance3D.new()
@@ -290,6 +493,11 @@ func _align_flash(r: Dictionary, delta: float) -> void:
 func _restore(id: int) -> void:
     var r: Dictionary = _rigs[id]
     _rigs.erase(id)
+    for pool in r.voices.values():
+        for speaker in pool:
+            if is_instance_valid(speaker):
+                speaker.stop()
+    _silence(r)
     if _balance:
         _balance.detach(r)
     if is_instance_valid(r.muzzle) and r.has("original"):
@@ -350,6 +558,12 @@ func _launch(rocket, pool, cursor) -> void:
     rocket.set("_from", marker.global_position)
     rocket.global_position += shift
     _launch_smoke(pool, cursor, origin, shift)
+    # A deferred spawn callback may repeat for the same node in one frame.
+    var frame := Engine.get_process_frames()
+    if r.get("last_rocket") != rocket.get_instance_id() or r.get("launch_frame") != frame:
+        r.last_rocket = rocket.get_instance_id()
+        r.launch_frame = frame
+        _shot("MILAN",owner_node.get_instance_id())
     if _balance and r.get("tuned",false):
         _balance.fit_round(rocket)
 
@@ -380,6 +594,7 @@ func _scan() -> void:
         _display.bind_game(_api.get_game())
     if _balance:
         _balance.pricing(true)
+        _drive_bus = _balance.effects_bus()
     for v in _api.get_vehicles():
         if not is_instance_valid(v) or not v is Node3D or not v.is_inside_tree() or v.get("dead"):
             continue
