@@ -1,10 +1,15 @@
 extends RefCounted
 
+const LEO = "Leopard 2A7V"
+const LEO_TOOL = 34
+const LEO_HULL = 6
+const LEO_KIND = 7
 const TITLE = "Marder 1A3"
 const INFO = "Schützenpanzer der Bundeswehr für den Infanterietransport. 20-mm-Kanone, koaxiales MG3 und MILAN zur Panzerabwehr."
 var game
 var tool_id: int
 var icon: Texture2D
+var leo_icon: Texture2D
 var saved := {}
 var dossier_card
 var original := {}
@@ -17,6 +22,14 @@ func setup(folder: String, tool: int):
     if image and not image.is_empty():
         image.generate_mipmaps()
         icon = ImageTexture.create_from_image(image)
+    var tank := Image.load_from_file(folder.path_join("Leopard-Icon.png"))
+    if tank and not tank.is_empty():
+        tank.resize(560,332,Image.INTERPOLATE_LANCZOS)
+        var frame := Image.create_empty(600,360,false,Image.FORMAT_RGBA8)
+        tank.convert(Image.FORMAT_RGBA8)
+        frame.blit_rect(tank,Rect2i(0,0,560,332),Vector2i(20,14))
+        frame.generate_mipmaps()
+        leo_icon = ImageTexture.create_from_image(frame)
 
 func bind_game(g):
     if game != g:
@@ -33,6 +46,17 @@ func _deployment_card(c: Control):
     if not deployment_cards.has(c):
         deployment_cards[c] = [c.card,c.tex,c._pic.tex,c.tooltip_text]
         c.card = c.card.duplicate()
+    if c.card.get("tool")==LEO_TOOL:
+        if leo_icon and (c.tex!=leo_icon or c._pic.tex!=leo_icon):
+            c.tex = leo_icon
+            c._pic.tex = leo_icon
+            c._pic.queue_redraw()
+            c.queue_redraw()
+        if c.card.get("name")!=LEO:
+            c.card.name = LEO
+            c.tooltip_text = c.tooltip_text.replace("2A7V",LEO) if "2A7V" in c.tooltip_text and not LEO in c.tooltip_text else LEO
+            c.queue_redraw()
+        return
     if c.card.get("name") == TITLE.to_upper() and c.tex == icon and c._pic.tex == icon:
         return
     c.card.name = TITLE.to_upper()
@@ -48,7 +72,8 @@ func _release_card(c):
     deployment_cards.erase(c)
     if not is_instance_valid(c) or not c.get("card") is Dictionary:
         return
-    if c.card.get("tool") != tool_id or c.card.get("name") != TITLE.to_upper():
+    var is_leo: bool = c.card.get("tool")==LEO_TOOL and c.card.get("name")==LEO
+    if not is_leo and (c.card.get("tool") != tool_id or c.card.get("name") != TITLE.to_upper()):
         return
     c.card = old[0]
     c.tex = old[1]
@@ -109,7 +134,7 @@ func _deployment():
 
 func _patch_row(cards: Array,current: Dictionary):
     for c in cards:
-        if is_instance_valid(c) and c is Control and c.get("card") is Dictionary and c.card.get("tool")==tool_id and c.card.get("vehicle",false) and is_instance_valid(c.get("_pic")):
+        if is_instance_valid(c) and c is Control and c.get("card") is Dictionary and (c.card.get("tool")==tool_id or (c.card.get("tool")==LEO_TOOL and c.card.get("hull")==LEO_HULL)) and c.card.get("vehicle",false) and is_instance_valid(c.get("_pic")):
             current[c] = true
             _deployment_card(c)
 
@@ -143,6 +168,18 @@ func _card(c,undo := false):
     if not saved.has(c):
         saved[c] = [c.get("label"),c.get("texture"),c.tooltip_text,pic.texture if pic is TextureRect else null]
     var old = saved[c]
+    if c.get("tool")==LEO_TOOL:
+        if leo_icon:
+            if "texture" in c:
+                c.texture = old[1] if undo else leo_icon
+            if pic is TextureRect:
+                pic.texture = old[3] if undo else leo_icon
+        c.label = old[0] if undo else LEO
+        c.tooltip_text = old[2] if undo or LEO in old[2] else old[2].replace("2A7V",LEO)
+        if c.get("_face") is CanvasItem:
+            c._face.queue_redraw()
+        c.queue_redraw()
+        return
     var tip: String = TITLE+"\n"+INFO
     if c.get("why") is String and not c.why.is_empty():
         tip += "\n"+c.why
@@ -177,7 +214,7 @@ func restore():
         overlay.queue_free()
     overlay = null
     for c in saved:
-        if is_instance_valid(c) and c.get("tool") == tool_id:
+        if is_instance_valid(c) and c.get("tool") in [tool_id,LEO_TOOL]:
             _card(c,true)
     saved.clear()
     game = null
@@ -197,7 +234,7 @@ func refresh(rigs: Dictionary):
     var bar = cmd.get("_rts_sidebar")
     if is_instance_valid(bar) and bar.get("_grid") is Node:
         for c in bar._grid.get_children():
-            if c is Control and c.get("tool") == tool_id:
+            if c is Control and c.get("tool") in [tool_id,LEO_TOOL]:
                 _card(c)
             else:
                 saved.erase(c)
@@ -216,7 +253,8 @@ func refresh_selection(rigs: Dictionary):
         return
     var v = selected[0]
     var id: int = v.get_instance_id()
-    if not rigs.has(id) or v.get("dead"):
+    var leopard: bool = v.get("kind")==LEO_KIND
+    if (not leopard and not rigs.has(id)) or v.get("dead"):
         _clear_selection()
         return
     var card = d.get("_hull_card") if is_instance_valid(d) else null
@@ -225,6 +263,20 @@ func refresh_selection(rigs: Dictionary):
     if dossier_card != card:
         _clear_selection()
     var vm: Dictionary = card.vm if card else {}
+    if leopard:
+        if is_instance_valid(overlay):
+            overlay.hide()
+        if card and not vm.is_empty() and (vm.get("name")!=LEO or (leo_icon and vm.get("photo")!=leo_icon)):
+            dossier_card = card
+            if not vm.has("_bw_vehicle"):
+                original = vm
+            vm = vm.duplicate()
+            vm["_bw_vehicle"] = id
+            vm.name = LEO
+            if leo_icon:
+                vm.photo = leo_icon
+            card.show_hull(vm)
+        return
     var rows := []
     var a = v.get("hull_ammo")
     if rigs[id].get("tuned",false) and is_instance_valid(a):

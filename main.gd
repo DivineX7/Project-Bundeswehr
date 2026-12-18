@@ -504,6 +504,7 @@ func _restore(id: int) -> void:
             mesh.layers = r.old[mesh]
 
 func _restore_all() -> void:
+    _clear_leopards({})
     if _display:
         _display.restore()
     if _balance:
@@ -580,11 +581,12 @@ func _launch_smoke(pool, cursor, origin: Vector3, shift: Vector3) -> void:
 
 func _scan() -> void:
     if _api.is_online_mp() or not _api.is_in_match():
-        if _api.is_online_mp() or not _rigs.is_empty() or is_instance_valid(_battle) or (_display and is_instance_valid(_display.game)):
+        if _api.is_online_mp() or not _leopards.is_empty() or not _rigs.is_empty() or is_instance_valid(_battle) or (_display and is_instance_valid(_display.game)):
             _restore_all()
         _kind_by_script.clear()
         return
     var matched := {}
+    var tanks := {}
     if _display:
         _display.bind_game(_api.get_game())
     if _balance:
@@ -592,6 +594,12 @@ func _scan() -> void:
         _drive_bus = _balance.effects_bus()
     for v in _api.get_vehicles():
         if not is_instance_valid(v) or not v is Node3D or not v.is_inside_tree() or v.get("dead"):
+            continue
+        if v.get("kind")==7 and v.has_node("Model/Sprung/Hull"):
+            var key: int = v.get_instance_id()
+            tanks[key] = true
+            if not _leopards.has(key):
+                _paint_leopard(v,key)
             continue
         if not _bradley(v):
             continue
@@ -603,6 +611,7 @@ func _scan() -> void:
             _fit(v)
             if not _wanted:
                 return
+    _clear_leopards(tanks)
     for id in _rigs.keys():
         if not matched.has(id):
             _restore(id)
@@ -648,3 +657,87 @@ func _process(delta: float) -> void:
             _display.refresh(_rigs)
         else:
             _display.army_menu(get_tree().root)
+
+# Local coordinates keep the paint attached during turret rotation and recoil.
+var _leopards := {}
+var _paint_shader: Shader
+const LEO_PAINT = """
+shader_type spatial;
+render_mode depth_draw_never, blend_mix, cull_back;
+uniform mat4 part_to_body;
+uniform bool hull;
+uniform bool textured;
+uniform sampler2D detail : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec3 body;
+varying vec3 facing;
+
+void vertex() {
+    body = (part_to_body * vec4(VERTEX,1.0)).xyz;
+    facing = normalize(mat3(part_to_body) * NORMAL);
+}
+void fragment() {
+    vec3 p = body;
+    if (hull && p.y < 0.81) { discard; }
+    vec2 q = vec2(p.z + 0.63*p.x, p.y + 0.52*p.x - 0.22*p.z);
+    q += 0.16*sin(q.yx*4.2 + 0.65*sin(q*5.2)) + 0.037*sin(q.yx*15.0);
+    float field = sin(q.x*2.7 + q.y*1.7) + 0.71*cos(q.y*4.8 - q.x*1.9) + 0.43*sin(q.x*4.9 + q.y*3.4);
+    float aa = clamp(fwidth(field),0.018,0.28);
+    vec3 paint = mix(vec3(0.040,0.061,0.029),vec3(0.090,0.042,0.022),smoothstep(0.69-aa,0.69+aa,field));
+    paint = mix(paint,vec3(0.009,0.011,0.010),1.0-smoothstep(-0.88-aa,-0.88+aa,field));
+    float luma = textured ? dot(texture(detail,UV).rgb,vec3(0.30,0.59,0.11)) : 0.20;
+    float coverage = smoothstep(0.01,0.066,luma);
+    ALBEDO = paint * clamp(0.47+2.55*luma,0.5,1.65);
+    ALPHA = 0.92*coverage;
+    ROUGHNESS = 0.83;
+    if (hull && abs(p.x)>1.53 && abs(facing.x)>0.52) {
+        vec2 d = abs(vec2(p.z+0.68,p.y-1.32));
+        float bar = min(d.x,d.y);
+        float extent = max(d.x,d.y);
+        float edge = clamp(fwidth(bar),0.002,0.025);
+        float mask = 1.0-smoothstep(-edge,edge,max(bar-0.085,extent-0.232));
+        float rim = smoothstep(0.052-edge,0.052+edge,bar);
+        ALBEDO = mix(ALBEDO,vec3(mix(0.005,0.78,rim)),mask);
+        ALPHA = mix(ALPHA,1.0,mask);
+    }
+}
+"""
+
+func _paint_leopard(v: Node3D, key: int) -> void:
+    var root := v.get_node("Model/Sprung") as Node3D
+    var changes := []
+    for path in ["Hull","Turret/Mesh","Turret/Gun/Mesh"]:
+        var part := root.get_node_or_null(path) as MeshInstance3D
+        if not part or not part.mesh:
+            continue
+        for slot in part.mesh.get_surface_count():
+            var base := part.get_active_material(slot) as ShaderMaterial
+            if not base or base.next_pass or part.material_override or "glass" in base.resource_name.to_lower():
+                continue
+            if not _paint_shader:
+                _paint_shader = Shader.new()
+                _paint_shader.code = LEO_PAINT
+            var paint := ShaderMaterial.new()
+            paint.shader = _paint_shader
+            var local := root.global_transform.affine_inverse()*part.global_transform
+            paint.set_shader_parameter("part_to_body",local)
+            paint.set_shader_parameter("hull",path=="Hull")
+            var tex = base.get_shader_parameter("albedo_tex")
+            paint.set_shader_parameter("textured",tex is Texture2D)
+            if tex is Texture2D:
+                paint.set_shader_parameter("detail",tex)
+            var painted := base.duplicate() as ShaderMaterial
+            painted.next_pass = paint
+            changes.append([part,slot,part.get_surface_override_material(slot),painted])
+            part.set_surface_override_material(slot,painted)
+    if not changes.is_empty():
+        _leopards[key] = changes
+
+func _clear_leopards(active: Dictionary) -> void:
+    for key in _leopards.keys():
+        if active.has(key):
+            continue
+        for entry in _leopards[key]:
+            var part = entry[0]
+            if is_instance_valid(part) and part.mesh and entry[1]<part.mesh.get_surface_count() and part.get_surface_override_material(entry[1])==entry[3]:
+                part.set_surface_override_material(entry[1],entry[2])
+        _leopards.erase(key)
