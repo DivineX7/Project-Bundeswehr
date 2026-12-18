@@ -164,6 +164,23 @@ func run():
     assert(not u.overlay.visible)
     u.restore()
     assert(c.label=="Bradley" and c.texture==null and c.vm.name=="M2A3" and c.vm.xp==22)
+    c.show()
+    c.tool = 34
+    c.label = "2A7V"
+    v.kind = 7
+    g.selected_vehicles = [v]
+    c.vm.name = "2A7V"
+    var stock_photo := GradientTexture1D.new()
+    c.vm.photo = stock_photo
+    c.texture = stock_photo
+    c._image.texture = stock_photo
+    var stock_arms = c.vm.arms
+    u.bind_game(g)
+    u.refresh({})
+    assert(u.leo_icon!=null and u.leo_icon!=u.icon and c._image.texture==u.leo_icon and c.texture==u.leo_icon and c.vm.photo==u.leo_icon)
+    assert(c.label=="Leopard 2A7V" and c.vm.name==c.label and is_same(c.vm.arms,stock_arms))
+    u.restore()
+    assert(c.label=="2A7V" and c.vm.name=="2A7V" and c.texture==stock_photo and c.vm.photo==stock_photo and c._image.texture==stock_photo)
     g.command = null
     g.sandbox = g
     g._tray = Tray.new()
@@ -174,14 +191,21 @@ func run():
     tile._pic = PlacementCard.new()
     tile.add_child(tile._pic)
     g._tray.add_child(tile)
-    g._tray._cards = [tile]
+    var leo := PlacementCard.new()
+    leo.card = {"name":"2A7V","vehicle":true,"hull":6,"tool":34}
+    leo._pic = PlacementCard.new()
+    leo.add_child(leo._pic)
+    g._tray.add_child(leo)
+    g._tray._cards = [tile,leo]
     var old = tile.card
     u.bind_game(g)
     u.refresh({})
+    assert(leo.card.name=="Leopard 2A7V" and leo.tex==u.leo_icon and leo._pic.tex==u.leo_icon)
     assert(tile.card.name=="MARDER 1A3" and old.name=="M2A3" and tile.card.hull==8)
     assert(tile.tex==u.icon and tile._pic.tex==u.icon and u.headings.size()==2)
     g._tray._faction = 2
     u.refresh({})
+    assert(leo.card.name=="2A7V" and leo.tex==null and leo._pic.tex==null)
     assert(tile.card.name=="M2A3" and tile.tex==null and tile._pic.tex==null)
     g._tray._faction = 0
     u.refresh({})

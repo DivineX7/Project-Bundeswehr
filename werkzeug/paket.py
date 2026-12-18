@@ -5,7 +5,7 @@ import json
 
 base = Path(__file__).resolve().parents[1]
 manifest = json.loads((base/"mod.json").read_text(encoding="utf-8"))
-names = ["mod.json", manifest["entry"], "balance.gd", "display.gd", "Marder-Icon.png", "Marder.glb", "Leerlauf.wav", "Motor.wav", "Ketten.wav", "sounds/MILAN-C.wav", "sounds/Rampe-B-Oeffnen.wav", "sounds/Rampe-B-Schliessen.wav", "README.md"]
+names = ["mod.json", manifest["entry"], "balance.gd", "display.gd", "Marder-Icon.png", "Leopard-Icon.png", "Marder.glb", "Leerlauf.wav", "Motor.wav", "Ketten.wav", "sounds/MILAN-C.wav", "sounds/Rampe-B-Oeffnen.wav", "sounds/Rampe-B-Schliessen.wav", "README.md"]
 names += [f"sounds/{weapon}-B-{i}.wav" for weapon,count in [("20mm",5),("MG3",8)] for i in range(1,count+1)]
 prefix = "mods/bundeswehr_marder_test/"
 assert manifest["id"] == "bundeswehr_marder_test" and manifest["entry"] == "main.gd"

@@ -6,7 +6,7 @@ class Bay extends RefCounted:
     func aboard(): return 4
 
 class SampleVehicle extends Node3D:
-    enum Kind {OTHER, BRADLEY}
+    enum Kind {OTHER, BRADLEY, LEOPARD=7}
     var kind := Kind.BRADLEY
     var bw_mg: Node3D
     var bay := Bay.new()
@@ -90,6 +90,22 @@ func _test():
     var mod = script.new()
     root.add_child(mod)
     mod._mod_init(api)
+    var leo := SampleVehicle.new()
+    leo.kind = SampleVehicle.Kind.LEOPARD
+    root.add_child(leo)
+    leo.build()
+    leo.old.name = "Hull"
+    var stock := ShaderMaterial.new()
+    stock.shader = Shader.new()
+    stock.shader.code = "shader_type spatial; uniform sampler2D albedo_tex;"
+    leo.old.mesh.material = stock
+    api.vehicles.append(leo)
+    mod._scan()
+    assert(leo.old.get_active_material(0)!=stock and stock.next_pass==null)
+    assert(leo.old.get_active_material(0).next_pass.get_shader_parameter("hull"))
+    assert(mod._paint_shader.get_shader_uniform_list().size()==4)
+    mod._scan()
+    assert(mod._leopards.size()==1)
     var first := Derived.new()
     var second := SampleVehicle.new()
     var untouched := SampleVehicle.new()
@@ -286,6 +302,7 @@ func _test():
     assert(second.old.layers == 0)
     var last_players = mod._rigs[second.get_instance_id()].players
     mod._mod_unload()
+    assert(leo.old.get_active_material(0)==stock and mod._leopards.is_empty())
     assert(mod._drive_samples.is_empty() and mod._ramp_samples.is_empty())
     for player in last_players:
         assert(not player.playing)
