@@ -1,4 +1,4 @@
-# Bundeswehr · Marder 0.3.0
+# Bundeswehr · Marder 0.3.4
 
 Für den Einzelspieler von Defilade mit DefiladeSE. Im Spielordner neben Defilade.exe entpacken. Im F9-Menü lässt sich „Marder 1A3 aktivieren“ abschalten. Der Schalter betrifft auch die Spielwerte. Der Bradley-Platz im Kaufmenü erhält den Namen Marder 1A3, ein eigenes Bild und eine Beschreibung. Die Änderung gilt für beide Teams, soweit sie Bradleys einsetzen.
 
@@ -7,6 +7,31 @@ Für den Einzelspieler von Defilade mit DefiladeSE. Im Spielordner neben Defilad
 Bei Einzelauswahl zeigt die Fahrzeugkarte für 20 mm und MG3 die geladene Munition plus Reserve. Bei MILAN steht der Restbestand vor dem Schrägstrich und die Kapazität dahinter. Wenn die Karte fehlt, erscheint eine kompakte Ersatzanzeige. Die Ketten und Rollen bewegen sich je Seite abhängig von Weg und Drehung. Die Heckklappe reagiert auf Ein- und Aussteigen und schließt bei Fahrt.
 
 Unter F9 im Eintrag Bundeswehr · Marder stehen elf Regler. Prozentwerte beziehen sich auf das Grundspiel. Die Feuerrate betrifft die Schussfolge innerhalb der Salve. Reichweiten sind auf 100 % begrenzt. Änderungen gelten beim nächsten Schuss bzw. Nachladevorgang. Preis und Vorräte werden im nächsten Prüfzyklus nach höchstens einer halben Sekunde Spielzeit aktualisiert. Der geladene 30er-Gurt bleibt beim Ändern der Kapazität erhalten. Verbrauchte Munition wird angerechnet. Der Preis gilt für neue Käufe.
+
+## Fahrgeräusche
+
+Ab 0.3.1 nutzt jeder Marder drei räumliche Mono-Schleifen mit 48 kHz. Beim Anfahren blendet der Leerlauf in den Fahrmotor über. In Variante A beträgt der Kettenpegel relativ zum Fahrmotor rund −12 dB. Bei Kurven steigt er abhängig von der Drehgeschwindigkeit um bis zu 3 dB an. Auch das Drehen auf der Stelle bewegt die Ketten. Die Schleifen werden mit dem Fahrzeug entfernt.
+
+Die bearbeiteten Tonspuren stammen aus [Christoph Koppers, German 10. Panzer Division load tracked Marder Infantry Fighting Vehicles, Grafenwöhr, 21.02.2017, DVIDS 510815](https://www.dvidshub.net/video/510815/german-10-panzer-division-load-tracked-marder-infantry-fighting-vehicles). Verwendet wurden gefilterte Ausschnitte mit überblendeten Schleifenenden. Der Leerlauf ist aus einer ruhigen Motorpassage abgeleitet. Die genaue Fahrzeugvariante ist in der Quelle nicht angegeben. [Hinweise zur Verwendung](https://www.dvidshub.net/about/copyright).
+
+The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
+
+## Heckklappe
+
+Ab 0.3.4 spielt die Heckklappe Variante B mit getrennten Aufnahmen für Öffnen und Schließen. Der Anschlag liegt bei 0,55 Sekunden. Die 140 ms Stille vor den Hörproben entfallen. Wechselt die Klappe während der Bewegung die Richtung, startet das neue Geräusch an der zur Position passenden Stelle. Bei offener oder geschlossener Klappe klingt der Ton aus.
+
+Die Metallgeräusche stammen aus der oben genannten Verladung in Grafenwöhr (DVIDS 510815). Hydraulik und Resonanzen wurden synthetisch ergänzt.
+
+## Schussgeräusche
+
+Ab 0.3.3 erklingt beim Start einer MILAN die freigegebene Variante C am Austritt des Werfers. Der Ton bleibt am Startort und klingt drei Sekunden lang aus. Die 200 ms Stille vor dem Start in der Hörprobe entfallen. Der Klangentwurf verwendet einen bearbeiteten TOW-Start mit zusätzlichem Rauschen und Bass. Er ist eine Annäherung an die MILAN. Quelle ist [TOW Missile B-Roll von SFC Christopher Stewart, DVIDS 834624](https://www.dvidshub.net/video/834624/tow-missile-b-roll).
+
+Ab 0.3.2 nutzt der Marder die Hörproben B für Kanone und MG3. Fünf Kanonensounds und acht MG3-Sounds wechseln pro Fahrzeug in fester Reihenfolge. Der zweite MG3-Impuls nach 47,5 ms ist Teil der Aufnahme und erzeugt kein weiteres Projektil. Die Spielwerte bleiben gleich. Die räumlichen Schussgeräusche ergänzen die Ausgabe des Grundspiels. Dessen globale Audiobibliothek bleibt unverändert. Der Hörtest in Defilade steht aus.
+
+Die bearbeiteten Tonspuren sind Klangannäherungen. Schnitt, Filter, Tonhöhe und Nachhall wurden angepasst. Die Kanone basiert auf einer Zastava M55, die Aufnahme des Schießplatzes enthält MG3 und M240B.
+
+- [20 mm, SSG Jeff Daniel, DVIDS 959965](https://www.dvidshub.net/video/959965/b-roll-tunisian-armed-forces-demonstrate-20mm-cannon-african-lion-2025)
+- [MG, Matthias Fruth, DVIDS 659199](https://www.dvidshub.net/video/659199/m240b-machine-gun-and-german-mg-3-machine-gun-weapons-qualification)
 
 ## Standardwerte
 

@@ -1,9 +1,9 @@
 {
   "id": "bundeswehr_marder_test",
   "name": "Bundeswehr · Marder",
-  "version": "0.3.0",
+  "version": "0.3.4",
   "author": "Bundeswehr-Prototyp · Modell von LM3D (lm9241221)",
-  "description": "Einzelspieler. Ersetzt den Bradley durch den Marder 1A3 mit animiertem Laufwerk, Heckklappe, MG3 und MILAN. Spielwerte über F9 einstellbar. Das Balancing ist für das Grundspiel ausgelegt.",
+  "description": "Einzelspieler. Ersetzt den Bradley durch den Marder 1A3 mit animiertem Laufwerk, dynamischen Motor- und Kettengeräuschen, Heckklappe mit Sound, MG3 und MILAN. Eigene Schussgeräusche für 20 mm, MG3 und MILAN. Spielwerte über F9 einstellbar. Das Balancing ist für das Grundspiel ausgelegt.",
   "priority": 150,
   "entry": "main.gd"
 }

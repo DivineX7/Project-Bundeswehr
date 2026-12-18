@@ -6,6 +6,9 @@ var price_set := -1.0
 
 var options := {}
 
+func effects_bus() -> StringName:
+    return MenuMusic.sfx_bus()
+
 func tool_id() -> int:
     return CommandLayer.Tool.BRADLEY
 
@@ -153,6 +156,7 @@ class Marder extends Vehicle:
     var bw_rest := 0.0
     var bw_burst := 0
     var bw_shots := 0
+    var bw_sound: Callable
     var bw_flash: MeshInstance3D
     var bw_light := 0.0
     var bw_new_flash := false
@@ -186,6 +190,8 @@ class Marder extends Vehicle:
         var prior := _mg_rounds
         super._ifv_fire(at)
         if prior != _mg_rounds:
+            if bw_sound.is_valid():
+                bw_sound.call("20mm")
             _mg_cd /= float(bw_config.get("rate",125))*0.01
             _mg_reload *= float(bw_config.get("reload",100))*0.01
             bw_shared_target = target_id if not is_instance_valid(_ifv_hull) else 0
@@ -246,9 +252,13 @@ class Marder extends Vehicle:
         var original_tip = _mg_muzzle
         _mg_muzzle = bw_mg
         _mg_cls = bw_kit
-        _shoot_mg_at(origin,aim,MG_SMOKE_EVERY,COAX_RANGE)
+        var fired = _shoot_mg_at(origin,aim,MG_SMOKE_EVERY,COAX_RANGE)
         _mg_cls = prev
         _mg_muzzle = original_tip
+        if not fired:
+            return false
+        if bw_sound.is_valid():
+            bw_sound.call("MG3")
         if start >= 0 and fx._lane_cursor[0] != start and is_instance_valid(fx._batch):
             var mm: MultiMesh = fx._batch.multimesh
             if mm and start < mm.instance_count:

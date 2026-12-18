@@ -25,6 +25,7 @@ var dead := false
 var trigger := false
 var sight := true
 var shots := []
+var can_fire := true
 const COAX_MIN_RANGE := 6.0
 const COAX_RANGE := 70.0
 const COAX_LAY := 0.069813
@@ -36,7 +37,9 @@ func _can_see(_from,_target): return sight
 func _sees_point(_from,_aim): return sight
 func weapon_range(): return 103.68
 func _shoot_mg_at(origin,aim,_smoke,_range):
+    if not can_fire: return false
     shots.append([origin,aim,_mg_muzzle,_mg_cls])
+    return true
 func _ifv_fire(_at: Vector3) -> void:
     _mg_rounds += 1
     _mg_belt -= 1
@@ -70,6 +73,8 @@ func _test():
     v.bw_mg.position = Vector3(-0.80,-0.032,-0.24)
     v.bw_kit = RefCounted.new()
     v.bw_belt = 200
+    var sounds := []
+    v.bw_sound = func(weapon): sounds.append(weapon)
     var tip = v._mg_muzzle
     var kit = v._mg_cls
     var target = sc.get_script_constant_map().Vehicle.get_script_constant_map().Target.new()
@@ -78,8 +83,14 @@ func _test():
     v._mg_target = target
     v._ifv_tick(0.1)
     assert(v.shots.is_empty())
+    v._ifv_fire(Vector3(0,0,-200))
+    v.can_fire = false
+    assert(not v.bw_fire(target.global_position))
+    assert(sounds.is_empty() and v.bw_belt==200 and v._mg_belt==30)
+    v.can_fire = true
     v.trigger = true
     v._ifv_tick(0.1)
+    assert(sounds==["20mm","MG3"])
     assert(v._mg_left>0 and v._mg_belt==29 and v.bw_belt==199)
     assert(v.shots[0]==[v.bw_mg.global_position,target.global_position,v.bw_mg,v.bw_kit])
     assert(v._mg_muzzle==tip and v._mg_cls==kit and is_equal_approx(v._mg_cd,0.208))
@@ -107,6 +118,7 @@ func _test():
     target.team = 0
     v._ifv_tick(0.2)
     assert(v.shots.size()==3)
+    assert(sounds==["20mm","MG3","MG3","MG3"] and v.bw_belt==197)
     target.free()
     v.free()
     print("MARDER_COAX_TEST_OK")
