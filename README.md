@@ -1,10 +1,12 @@
-# Bundeswehr · Marder 0.3.9
+# Bundeswehr · Marder 0.3.10
+
+Version 0.3.10 applies the default Marder balance automatically. The mod no longer registers F9 controls or reads saved overrides.
 
 Version 0.3.9 preserves the native CRATES row below the three weapons.
 
 Version 0.3.7 updates the selected vehicle card after the native HUD each frame. Menu updates remain throttled.
 
-Für den Einzelspieler von Defilade mit DefiladeSE. Im Spielordner neben Defilade.exe entpacken. Im F9-Menü lässt sich „Marder 1A3 aktivieren“ abschalten. Der Schalter betrifft auch die Spielwerte. Der Bradley-Platz im Kaufmenü erhält den Namen Marder 1A3, ein eigenes Bild und eine Beschreibung. Die Änderung gilt für beide Teams, soweit sie Bradleys einsetzen.
+Für den Einzelspieler von Defilade mit DefiladeSE. Im Spielordner neben Defilade.exe entpacken. Der Bradley-Platz im Kaufmenü erhält den Namen Marder 1A3, ein eigenes Bild und eine Beschreibung. Die Änderung gilt für beide Teams, soweit sie Bradleys einsetzen.
 
 ## Sandbox deployment
 
@@ -13,8 +15,6 @@ Version 0.3.5 shows Bundeswehr as the western faction in the sandbox deployment 
 ## Bedienung
 
 Bei Einzelauswahl zeigt die Fahrzeugkarte für 20 mm und MG3 die geladene Munition plus Reserve. Bei MILAN steht der Restbestand vor dem Schrägstrich und die Kapazität dahinter. Wenn die Karte fehlt, erscheint eine kompakte Ersatzanzeige. Die Ketten und Rollen bewegen sich je Seite abhängig von Weg und Drehung. Die Heckklappe reagiert auf Ein- und Aussteigen und schließt bei Fahrt.
-
-Unter F9 im Eintrag Bundeswehr · Marder stehen elf Regler. Prozentwerte beziehen sich auf das Grundspiel. Die Feuerrate betrifft die Schussfolge innerhalb der Salve. Reichweiten sind auf 100 % begrenzt. Änderungen gelten beim nächsten Schuss bzw. Nachladevorgang. Preis und Vorräte werden im nächsten Prüfzyklus nach höchstens einer halben Sekunde Spielzeit aktualisiert. Der geladene 30er-Gurt bleibt beim Ändern der Kapazität erhalten. Verbrauchte Munition wird angerechnet. Der Preis gilt für neue Käufe.
 
 ## Fahrgeräusche
 

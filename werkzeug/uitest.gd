@@ -1,9 +1,5 @@
 extends SceneTree
 
-var specs := {}
-func register_setting(key,spec): specs[key] = spec
-func get_setting(_key,fallback): return fallback
-
 const TYPES = """
 class MenuMusic:
     static func sfx_bus(): return &"SFX"
@@ -91,14 +87,10 @@ func run():
     script.source_code = src.replace("extends RefCounted","extends RefCounted\n"+TYPES+stub.substr(stub.find("class Target")).indent("    ")+"\n")
     assert(script.reload()==OK)
     var b = script.new()
-    b.register_options(self)
-    assert(specs.size()==11)
     b.pricing(true)
     assert(script.RtsSettings.tool_cost[0]==358)
-    specs.price.callback.call(100)
-    b.pricing(true)
-    assert(script.RtsSettings.tool_cost[0]==421)
     b.pricing(false)
+    assert(script.RtsSettings.tool_cost[0]==421)
     var g := Game.new()
     root.add_child(g)
     var v = script.Marder.new()
@@ -109,39 +101,27 @@ func run():
     v.hull_ammo = a
     v.bw_belt = 200
     v.bw_spare = 800
-    v.bw_config = b.options
     var r := {"source":v,"tuned":true}
     b.tune_store(r)
     assert(a.stow==390 and a.tows==3)
     a.stow -= 90
     a.tows -= 2
-    specs.rounds.callback.call(30)
-    specs.missiles.callback.call(0)
-    b.tune_store(r)
-    b.tune_store(r)
-    assert(a.stow==0 and a.tows==0)
-    specs.rounds.callback.call(420)
-    specs.missiles.callback.call(3)
     b.tune_store(r)
     assert(a.stow==300 and a.tows==1)
-    specs.gun_range.callback.call(80)
-    assert(is_equal_approx(v.weapon_range(),80.0))
+    assert(is_equal_approx(v.weapon_range(),90.0))
     v._fire_tow(Vector3.ZERO)
     assert(v._tow_t==56.25)
     var round20 = script.CannonShell.new()
     var missile = script.Rocket.new()
-    specs.hard.callback.call(60)
     b.fit_round(round20)
     b.fit_round(missile)
-    assert(is_equal_approx(round20.armour,60.0) and is_equal_approx(round20.harm_k,0.85))
+    assert(is_equal_approx(round20.armour,70.0) and is_equal_approx(round20.harm_k,0.85))
     assert(is_equal_approx(missile.armour,85.0))
     round20.free()
     missile.free()
-    specs.rate.callback.call(200)
-    specs.reload.callback.call(75)
     v._mg_reload = 8.0
     v._ifv_fire(Vector3.ZERO)
-    assert(is_equal_approx(v._mg_cd,0.13) and is_equal_approx(v._mg_reload,6.0))
+    assert(is_equal_approx(v._mg_cd,0.208) and is_equal_approx(v._mg_reload,8.0))
     var ui := GDScript.new()
     ui.source_code = FileAccess.get_file_as_string(folder.path_join("display.gd"))
     assert(ui.reload()==OK)

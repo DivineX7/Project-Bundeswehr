@@ -186,15 +186,7 @@ func _mod_init(api) -> void:
     # SE queues the old instance for deletion during a same-frame reload.
     if name.begins_with("@"):
         get_tree().process_frame.connect(_restore_name, CONNECT_ONE_SHOT)
-    api.register_setting("preview", {
-        "type": "bool", "default": true,
-        "label": "Marder 1A3 aktivieren",
-        "description": "Ersetzt den Bradley im Einzelspieler. Deaktivieren stellt den Bradley wieder her.",
-        "callback": _toggle
-    })
-    if _balance:
-        _balance.register_options(api)
-    _toggle(bool(api.get_setting("preview", true)))
+    _toggle(true)
 
 func _restore_name() -> void:
     if get_parent() and not get_parent().has_node("Mod_bundeswehr_marder_test"):

@@ -56,12 +56,7 @@ class Api extends RefCounted:
     var vehicles := []
     var online := false
     var active := true
-    var change: Callable
     var folder: String
-    func register_setting(_key, setting):
-        change = setting.callback
-    func get_setting(_key, fallback):
-        return fallback
     func get_vehicles():
         return vehicles
     func is_in_match():
@@ -125,10 +120,10 @@ func _test():
     second.add_child(other)
     untouched.kind = SampleVehicle.Kind.OTHER
     assert(mod.is_processing() and mod._wanted)
-    api.change.call(false)
+    mod._toggle(false)
     mod._process(0.6)
     assert(first.old.layers == 5 and not mod.is_processing())
-    api.change.call(true)
+    mod._toggle(true)
     mod._process(0.6)
     assert(first.old.layers == 0 and second.old.layers == 0)
     assert(strip.layers == 0 and other.layers == 3)
@@ -284,9 +279,9 @@ func _test():
         assert(not launcher.playing)
     api.online = false
     mod._process(0.6)
-    api.change.call(false)
+    mod._toggle(false)
     assert(second.old.layers == 5 and mod._rigs.is_empty())
-    api.change.call(true)
+    mod._toggle(true)
     mod._process(0.6)
     assert(second.old.layers == 0)
     var last_players = mod._rigs[second.get_instance_id()].players

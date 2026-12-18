@@ -4,37 +4,11 @@ extends RefCounted
 var price_base := -1.0
 var price_set := -1.0
 
-var options := {}
-
 func effects_bus() -> StringName:
     return MenuMusic.sfx_bus()
 
 func tool_id() -> int:
     return CommandLayer.Tool.BRADLEY
-
-func register_options(api):
-    for row in [
-        ["price","Kaufpreis (%)",85,25,200,5],
-        ["rounds","20 mm · Gesamtvorrat",420,30,900,30],
-        ["missiles","MILAN · Flugkörper",3,0,8,1],
-        ["rate","20 mm · Feuerrate (%)",125,50,200,5],
-        ["reload","20 mm · Nachladezeit (%)",100,25,200,5],
-        ["gun_range","20 mm · Reichweite (%)",90,25,100,5],
-        ["soft","20 mm · Infanterieschaden (%)",85,25,200,5],
-        ["hard","20 mm · Panzerschaden (%)",70,25,200,5],
-        ["at_range","MILAN · Reichweite (%)",75,25,100,5],
-        ["at_reload","MILAN · Nachladezeit (%)",125,25,200,5],
-        ["at_damage","MILAN · Panzerschaden (%)",85,25,200,5]
-    ]:
-        var key: String = row[0]
-        var change := _update.bind(row)
-        api.register_setting(key,{"type":"int","label":row[1],"default":row[2],
-            "min":row[3],"max":row[4],"step":row[5],"callback":change,
-            "description":"100 % entspricht dem Bradley." if row[1].ends_with("(%)") else "Pro Fahrzeug. Verbrauch bleibt erhalten."})
-        change.call(api.get_setting(key,row[2]))
-
-func _update(value,row):
-    options[row[0]] = clampi(snappedi(int(value),row[5]),row[3],row[4])
 
 func pricing(enabled: bool):
     var t := CommandLayer.Tool.BRADLEY
@@ -45,7 +19,7 @@ func pricing(enabled: bool):
         price_base = settings.tool_cost[t]
         price_set = price_base
     if enabled and settings.tool_cost[t] == price_set:
-        price_set = roundf(price_base * options.get("price",85)*0.01)
+        price_set = roundf(price_base * 0.85)
         settings.tool_cost[t] = price_set
     elif not enabled and price_base >= 0:
         if settings.tool_cost[t] == price_set:
@@ -68,7 +42,6 @@ func attach(r):
         return false
     swap(v,Vehicle,Marder)
     r.tuned = true
-    v.bw_config = options
     v.bw_mg = Marker3D.new()
     v.bw_mg.name = "MG3"
     r.gun.add_child(v.bw_mg)
@@ -92,7 +65,7 @@ func tune_store(r):
     else:
         r.supply = [a,a.stow_max,a.tows_max]
     var belt: int = a.belt_size(r.source.kind)
-    resize_store(r.source,a,maxi(0,options.get("rounds",420)-belt),options.get("missiles",3))
+    resize_store(r.source,a,maxi(0,420-belt),3)
     r.reserve_before = a.stow
     r.missiles_before = a.tows
 
@@ -129,11 +102,11 @@ func detach(r):
 func fit_round(c):
     if c.get_script() == CannonShell:
         swap(c,CannonShell,Round20)
-        c.armour *= options.get("hard",70)*0.01
-        c.harm_k *= options.get("soft",85)*0.01
+        c.armour *= 0.7
+        c.harm_k *= 0.85
     elif c.get_script() == Rocket and c.tow:
         swap(c,Rocket,Milan)
-        c.armour *= options.get("at_damage",85)*0.01
+        c.armour *= 0.85
 
 class Round20 extends CannonShell:
     func _burst(at: Vector3, normal: Vector3, body: Object = null) -> void:
@@ -148,7 +121,6 @@ class Milan extends Rocket:
         super._burst(at,normal,body)
 
 class Marder extends Vehicle:
-    var bw_config := {}
     var bw_mg: Marker3D
     var bw_kit
     var bw_belt := 0
@@ -163,7 +135,7 @@ class Marder extends Vehicle:
     var bw_shared_target := 0
 
     func weapon_range() -> float:
-        return Vehicle.ifv_gun_reach()*float(bw_config.get("gun_range",90))*0.01
+        return Vehicle.ifv_gun_reach()*0.9
 
     func label() -> String:
         return "Marder 1A3"
@@ -172,11 +144,11 @@ class Marder extends Vehicle:
         return weapon_range()
 
     func _ifv_hull_ok(v, sight: Vector3, reach: float, minimum: float) -> bool:
-        var limit := Vehicle.tow_reach()*float(bw_config.get("at_range",75))*0.01 if _tow_ready() else weapon_range()
+        var limit := Vehicle.tow_reach()*0.75 if _tow_ready() else weapon_range()
         return super._ifv_hull_ok(v,sight,minf(limit,reach),minimum)
 
     func _ifv_pick_hull(sight: Vector3, reach: float, minimum: float) -> Vehicle:
-        var limit := Vehicle.tow_reach()*float(bw_config.get("at_range",75))*0.01 if _tow_ready() else weapon_range()
+        var limit := Vehicle.tow_reach()*0.75 if _tow_ready() else weapon_range()
         return super._ifv_pick_hull(sight,minf(limit,reach),minimum)
 
     func _mg_man_in_envelope(who: Soldier) -> bool:
@@ -192,17 +164,16 @@ class Marder extends Vehicle:
         if prior != _mg_rounds:
             if bw_sound.is_valid():
                 bw_sound.call("20mm")
-            _mg_cd /= float(bw_config.get("rate",125))*0.01
-            _mg_reload *= float(bw_config.get("reload",100))*0.01
+            _mg_cd /= 1.25
             bw_shared_target = target_id if not is_instance_valid(_ifv_hull) else 0
 
     func _fire_tow(at: Vector3) -> void:
-        if global_position.distance_to(at) > Vehicle.tow_reach()*float(bw_config.get("at_range",75))*0.01+0.1:
+        if global_position.distance_to(at) > Vehicle.tow_reach()*0.75+0.1:
             return
         var prior := tows_fired
         super._fire_tow(at)
         if prior != tows_fired:
-            _tow_t *= float(bw_config.get("at_reload",125))*0.01
+            _tow_t *= 1.25
 
     func _ifv_tick(delta: float) -> void:
         bw_rest = maxf(0,bw_rest-delta)
