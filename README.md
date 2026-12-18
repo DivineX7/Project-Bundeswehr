@@ -1,6 +1,14 @@
-# Bundeswehr · Marder 0.3.4
+# Bundeswehr · Marder 0.3.9
+
+Version 0.3.9 preserves the native CRATES row below the three weapons.
+
+Version 0.3.7 updates the selected vehicle card after the native HUD each frame. Menu updates remain throttled.
 
 Für den Einzelspieler von Defilade mit DefiladeSE. Im Spielordner neben Defilade.exe entpacken. Im F9-Menü lässt sich „Marder 1A3 aktivieren“ abschalten. Der Schalter betrifft auch die Spielwerte. Der Bradley-Platz im Kaufmenü erhält den Namen Marder 1A3, ein eigenes Bild und eine Beschreibung. Die Änderung gilt für beide Teams, soweit sie Bradleys einsetzen.
+
+## Sandbox deployment
+
+Version 0.3.5 shows Bundeswehr as the western faction in the sandbox deployment tray and side selector. The M2A3 placement card uses the Marder 1A3 name and preview image. The original placement identifiers and team assignments stay intact. Version 0.3.6 also updates both sides of the offline Sandbox army picker before deployment. Other units and online lobbies remain unchanged.
 
 ## Bedienung
 

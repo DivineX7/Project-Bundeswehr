@@ -169,6 +169,8 @@ func _shot(weapon: String, id: int) -> void:
     speaker.play()
 
 func _mod_init(api) -> void:
+    # Run after the default-priority HUD has populated its vehicle card.
+    process_priority = 1000
     _api = api
     if api.has_method("load_script"):
         var logic = api.load_script("balance.gd")
@@ -586,7 +588,8 @@ func _launch_smoke(pool, cursor, origin: Vector3, shift: Vector3) -> void:
 
 func _scan() -> void:
     if _api.is_online_mp() or not _api.is_in_match():
-        _restore_all()
+        if _api.is_online_mp() or not _rigs.is_empty() or is_instance_valid(_battle) or (_display and is_instance_valid(_display.game)):
+            _restore_all()
         _kind_by_script.clear()
         return
     var matched := {}
@@ -643,6 +646,13 @@ func _process(delta: float) -> void:
         if r.get("tuned",false) and r.source.has_method("bw_visual"):
             r.source.bw_visual(delta)
     _ui_timer -= delta
+    if _display and _ui_timer > 0.0 and is_instance_valid(_display.game) and not _api.is_online_mp() and _api.is_in_match():
+        _display.refresh_selection(_rigs)
     if _display and _ui_timer <= 0.0:
         _ui_timer = 0.10
-        _display.refresh(_rigs)
+        if _api.is_online_mp():
+            return
+        if _api.is_in_match():
+            _display.refresh(_rigs)
+        else:
+            _display.army_menu(get_tree().root)
