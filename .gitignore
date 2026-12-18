@@ -1,0 +1,9 @@
+/Spieltest/
+/Marder-Test.zip
+/Marder.png
+/werkzeug/*.png
+*.log
+.godot/
+__pycache__/
+*.pyc
+.env
