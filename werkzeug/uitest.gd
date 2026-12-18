@@ -25,6 +25,11 @@ class Vehicle extends Node3D:
     var _tow_t := 0.0
     var tows_fired := 0
     var hull_ammo
+    func take_test_crate():
+        if hull_ammo.crates<=0:
+            return false
+        hull_ammo.crates -= 1
+        return true
     var kind := 0
     static func mg_class(_x): return RefCounted.new()
     static func ifv_gun_reach() -> float: return 100.0
@@ -40,6 +45,7 @@ class Vehicle extends Node3D:
     func is_tank(): return false
 """
 class Ammo:
+    var crates := 4
     var stow := 270
     var stow_max := 270
     var tows := 4
@@ -52,7 +58,22 @@ class Card extends Button:
     var _image := TextureRect.new()
     var vm := {"name":"Bradley","arms":[{"arm":1},{"arm":2}]}
     func show_hull(data): vm=data
+class PlacementCard extends Control:
+    var card := {"tool":0,"vehicle":true,"name":"M2A3","hull":8}
+    var tex: Texture2D
+    var _pic
+class Tray extends Control:
+    var _cards := []
+    var _faction := 0
+    var _sides := [[0,Rect2(10,10,57,32)]]
+    var _spans := [Vector2(22,175),Vector2(231,67)]
 class Game extends Control:
+    var sandbox
+    var side := 0
+    var cfg = self
+    var factions := [0,2]
+    var _tray
+    var _bar
     var command = self
     var _rts_sidebar = self
     var _grid = self
@@ -137,6 +158,21 @@ func run():
     u.refresh(rigs)
     assert(c.label=="MARDER 1A3" and c.texture!=null and c.vm.name=="Marder 1A3")
     assert(c.vm.arms.size()==3 and c.vm.arms[2].word=="MILAN  1/3")
+    assert(a.crates==4)
+    # Simulate the native dossier alternating between fresh and cached data.
+    for frame in range(24):
+        if frame%2==0:
+            if frame>0:
+                var available: bool = v.take_test_crate()
+                assert(available==(frame<=8))
+            b.tune_store(r)
+            assert(a.crates==maxi(0,4-frame/2))
+            var crate_row := {"word":"CRATES","arm":2,"n":a.crates,"max":4,"look":0,"fill":0.0}
+            c.show_hull({"name":"M2A3","photo":null,"arms":[{"arm":1},{"word":"MAGAZINES","arm":2},{"word":"TOW MISSILE","arm":0},{"word":"MISSILES","arm":2},crate_row,{"word":"CABIN","arm":3}],"xp":frame})
+        u.refresh_selection(rigs)
+        assert(c.vm.name=="Marder 1A3" and c.vm.photo==u.icon)
+        assert(c.vm.arms.size()==4 and c.vm.arms[2].arm==1)
+        assert(c.vm.arms[3].n==a.crates and c.vm.arms[3].arm==2 and c.vm.xp==frame-frame%2)
     v.bw_belt -= 1
     u.refresh(rigs)
     assert(c.vm.arms[1].word=="MG3  199 + 800")
@@ -147,7 +183,36 @@ func run():
     u.refresh(rigs)
     assert(not u.overlay.visible)
     u.restore()
-    assert(c.label=="Bradley" and c.texture==null and c.vm.name=="Bradley")
+    assert(c.label=="Bradley" and c.texture==null and c.vm.name=="M2A3" and c.vm.xp==22)
+    g.command = null
+    g.sandbox = g
+    g._tray = Tray.new()
+    g._bar = Tray.new()
+    g.add_child(g._tray)
+    g.add_child(g._bar)
+    var tile := PlacementCard.new()
+    tile._pic = PlacementCard.new()
+    tile.add_child(tile._pic)
+    g._tray.add_child(tile)
+    g._tray._cards = [tile]
+    var old = tile.card
+    u.bind_game(g)
+    u.refresh({})
+    assert(tile.card.name=="MARDER 1A3" and old.name=="M2A3" and tile.card.hull==8)
+    assert(tile.tex==u.icon and tile._pic.tex==u.icon and u.headings.size()==2)
+    g._tray._faction = 2
+    u.refresh({})
+    assert(tile.card.name=="M2A3" and tile.tex==null and tile._pic.tex==null)
+    g._tray._faction = 0
+    u.refresh({})
+    assert(tile.tex==u.icon)
+    tile.queue_free()
+    g._tray._cards.clear()
+    await process_frame
+    u.refresh({})
+    assert(u.deployment_cards.is_empty())
+    u.restore()
+    assert(u.headings.is_empty())
     g.free()
     print("MARDER_UI_BALANCE_OK")
     quit()
