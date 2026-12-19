@@ -16,7 +16,52 @@ var original := {}
 var last_stock := []
 var overlay: Label
 
-func setup(folder: String, tool: int):
+var figures
+var mark: Texture2D
+var mark_owner
+var mark_cache
+var old_marks := {}
+
+func _restore_marks():
+    if mark_cache is Dictionary:
+        for key in old_marks:
+            if mark_cache.get(key)==mark:
+                mark_cache[key]=old_marks[key]
+        if is_instance_valid(mark_owner):
+            mark_owner.set("_baked_for",0.0)
+    old_marks.clear()
+    mark_cache=null
+    mark_owner=null
+
+func _sync_marks(cmd):
+    if not figures or not mark or not is_instance_valid(cmd):
+        _restore_marks()
+        return
+    var cache=figures.figure_cache()
+    if not cache is Dictionary:
+        _restore_marks()
+        return
+    if not is_same(cache,mark_cache):
+        _restore_marks()
+        figures.prepare_figure()
+        mark_cache=figures.figure_cache()
+    var owner_node=cmd.get("_unit_marks")
+    var dirty=mark_owner!=owner_node
+    mark_owner=owner_node
+    var key=figures.figure_key()
+    if mark_cache.has(key) and mark_cache[key]!=mark:
+        old_marks[key]=mark_cache[key]
+        mark_cache[key]=mark
+        dirty=true
+    if dirty and is_instance_valid(mark_owner):
+        mark_owner.set("_baked_for",0.0)
+
+func setup(folder: String, tool: int, bridge=null):
+    figures=bridge
+    var side := Image.load_from_file(folder.path_join("Marder-Mark.png"))
+    if side and not side.is_empty():
+        side.generate_mipmaps()
+        mark=ImageTexture.create_from_image(side)
     tool_id = tool
     var image := Image.load_from_file(folder.path_join("Marder-Icon.png"))
     if image and not image.is_empty():
@@ -204,6 +249,7 @@ func _clear_selection():
         overlay.hide()
 
 func restore():
+    _restore_marks()
     picker = null
     for panel in headings.keys():
         _disconnect_heading(panel)
@@ -227,6 +273,7 @@ func refresh(rigs: Dictionary):
         restore()
         return
     _deployment()
+    _sync_marks(game.get("command"))
     if not is_instance_valid(game.get("command")):
         _clear_selection()
         return
