@@ -1,4 +1,5 @@
 * text=auto eol=lf
 *.glb binary
 *.png binary
+*.wav binary
 *.dxt1 binary

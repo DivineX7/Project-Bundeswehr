@@ -1,13 +1,19 @@
 extends RefCounted
 
+const LEO = "Leopard 2A7V"
+const LEO_TOOL = 34
+const LEO_HULL = 6
+const LEO_KIND = 7
 const TITLE = "Marder 1A3"
 const INFO = "Schützenpanzer der Bundeswehr für den Infanterietransport. 20-mm-Kanone, koaxiales MG3 und MILAN zur Panzerabwehr."
 var game
 var tool_id: int
 var icon: Texture2D
+var leo_icon: Texture2D
 var saved := {}
 var dossier_card
 var original := {}
+var last_stock := []
 var overlay: Label
 
 func setup(folder: String, tool: int):
@@ -16,17 +22,164 @@ func setup(folder: String, tool: int):
     if image and not image.is_empty():
         image.generate_mipmaps()
         icon = ImageTexture.create_from_image(image)
+    var tank := Image.load_from_file(folder.path_join("Leopard-Icon.png"))
+    if tank and not tank.is_empty():
+        tank.resize(560,332,Image.INTERPOLATE_LANCZOS)
+        var frame := Image.create_empty(600,360,false,Image.FORMAT_RGBA8)
+        tank.convert(Image.FORMAT_RGBA8)
+        frame.blit_rect(tank,Rect2i(0,0,560,332),Vector2i(20,14))
+        frame.generate_mipmaps()
+        leo_icon = ImageTexture.create_from_image(frame)
 
 func bind_game(g):
     if game != g:
         restore()
         game = g
 
+# Deployment runs before Game.command exists. Its cards own both the
+# thumbnail and a separate cached texture on the child that paints it.
+var deployment_cards := {}
+var headings := {}
+var west_id := 0
+
+func _deployment_card(c: Control):
+    if not deployment_cards.has(c):
+        deployment_cards[c] = [c.card,c.tex,c._pic.tex,c.tooltip_text]
+        c.card = c.card.duplicate()
+    if c.card.get("tool")==LEO_TOOL:
+        if leo_icon and (c.tex!=leo_icon or c._pic.tex!=leo_icon):
+            c.tex = leo_icon
+            c._pic.tex = leo_icon
+            c._pic.queue_redraw()
+            c.queue_redraw()
+        if c.card.get("name")!=LEO:
+            c.card.name = LEO
+            c.tooltip_text = c.tooltip_text.replace("2A7V",LEO) if "2A7V" in c.tooltip_text and not LEO in c.tooltip_text else LEO
+            c.queue_redraw()
+        return
+    if c.card.get("name") == TITLE.to_upper() and c.tex == icon and c._pic.tex == icon:
+        return
+    c.card.name = TITLE.to_upper()
+    c.tooltip_text = TITLE+"\n"+INFO
+    if icon:
+        c.tex = icon
+        c._pic.tex = icon
+    c._pic.queue_redraw()
+    c.queue_redraw()
+
+func _release_card(c):
+    var old = deployment_cards[c]
+    deployment_cards.erase(c)
+    if not is_instance_valid(c) or not c.get("card") is Dictionary:
+        return
+    var is_leo: bool = c.card.get("tool")==LEO_TOOL and c.card.get("name")==LEO
+    if not is_leo and (c.card.get("tool") != tool_id or c.card.get("name") != TITLE.to_upper()):
+        return
+    c.card = old[0]
+    c.tex = old[1]
+    c.tooltip_text = old[3]
+    if is_instance_valid(c.get("_pic")):
+        c._pic.tex = old[2]
+        c._pic.queue_redraw()
+    c.queue_redraw()
+
+# The faction headings are painted by the game, with no Label node.
+# Draw inside the original control so its click targets remain intact.
+func _paint_west(panel: Control, ink: Node2D):
+    if not is_instance_valid(game) or not is_instance_valid(game.get("sandbox")):
+        return
+    var sb = game.sandbox
+    var cfg = game.get("cfg")
+    if not is_instance_valid(cfg) or not cfg.get("factions") is Array:
+        return
+    var factions: Array = cfg.factions
+    if panel == sb.get("_tray") and panel.get("_sides") is Array:
+        for entry in panel._sides:
+            var side: int = entry[0]
+            if side>=0 and side<factions.size() and factions[side]==west_id:
+                var rect: Rect2 = entry[1]
+                var width := 126.0 if panel._sides.size()==1 else rect.size.x
+                _heading(ink,Rect2(rect.position,Vector2(width,rect.size.y)),side==sb.side)
+    elif panel == sb.get("_bar") and panel.get("_spans") is Array:
+        for i in mini(panel._spans.size(),factions.size()):
+            if factions[i]!=west_id:
+                continue
+            var span: Vector2 = panel._spans[i]
+            var width := 126.0
+            if i+1<panel._spans.size():
+                width = minf(width,panel._spans[i+1].x-span.x-6.0)
+            _heading(ink,Rect2(span.x-5,11,width,31),i==sb.side)
+
+func _heading(panel: Node2D, rect: Rect2, active: bool):
+    var font := ThemeDB.fallback_font
+    var color := Color.WHITE if active else Color("b3bac1")
+    var label := "BUNDESWEHR" if rect.size.x>=92 else "BW"
+    var size := 14
+    while size>10 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>rect.size.x-10:
+        size -= 1
+    panel.draw_rect(rect,Color("1c232b"))
+    var origin := rect.position+Vector2(5,rect.size.y*0.5+size*0.35)
+    panel.draw_string(font,origin,label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
+    if active:
+        panel.draw_rect(Rect2(rect.position.x+5,rect.end.y-4,rect.size.x-10,2),Color("4899df"))
+
+func _deployment():
+    var sb = game.get("sandbox")
+    var tray = sb.get("_tray") if is_instance_valid(sb) else null
+    var bar = sb.get("_bar") if is_instance_valid(sb) else null
+    var current := {}
+    if is_instance_valid(tray) and tray.get("_faction")==west_id and tray.get("_cards") is Array:
+        _patch_row(tray._cards,current)
+    _sync_panels(current,[tray,bar],_paint_west)
+
+func _patch_row(cards: Array,current: Dictionary):
+    for c in cards:
+        if is_instance_valid(c) and c is Control and c.get("card") is Dictionary and (c.card.get("tool")==tool_id or (c.card.get("tool")==LEO_TOOL and c.card.get("hull")==LEO_HULL)) and c.card.get("vehicle",false) and is_instance_valid(c.get("_pic")):
+            current[c] = true
+            _deployment_card(c)
+
+func _sync_panels(current: Dictionary,panels: Array,paint: Callable):
+    for c in deployment_cards.keys():
+        if not current.has(c):
+            _release_card(c)
+    for panel in headings.keys():
+        if not is_instance_valid(panel) or not is_instance_valid(headings[panel]) or not panels.has(panel):
+            _disconnect_heading(panel)
+    for panel in panels:
+        if not is_instance_valid(panel) or not panel is Control:
+            continue
+        if not headings.has(panel):
+            var ink := Node2D.new()
+            ink.name = "BundeswehrHeading"
+            panel.add_child(ink)
+            ink.draw.connect(paint.bind(panel,ink))
+            headings[panel] = ink
+        headings[panel].queue_redraw()
+
+func _disconnect_heading(panel):
+    var ink = headings[panel]
+    if is_instance_valid(ink):
+        ink.hide()
+        ink.queue_free()
+    headings.erase(panel)
+
 func _card(c,undo := false):
     var pic = c.get("_image")
     if not saved.has(c):
         saved[c] = [c.get("label"),c.get("texture"),c.tooltip_text,pic.texture if pic is TextureRect else null]
     var old = saved[c]
+    if c.get("tool")==LEO_TOOL:
+        if leo_icon:
+            if "texture" in c:
+                c.texture = old[1] if undo else leo_icon
+            if pic is TextureRect:
+                pic.texture = old[3] if undo else leo_icon
+        c.label = old[0] if undo else LEO
+        c.tooltip_text = old[2] if undo or LEO in old[2] else old[2].replace("2A7V",LEO)
+        if c.get("_face") is CanvasItem:
+            c._face.queue_redraw()
+        c.queue_redraw()
+        return
     var tip: String = TITLE+"\n"+INFO
     if c.get("why") is String and not c.why.is_empty():
         tip += "\n"+c.why
@@ -51,12 +204,17 @@ func _clear_selection():
         overlay.hide()
 
 func restore():
+    picker = null
+    for panel in headings.keys():
+        _disconnect_heading(panel)
+    for c in deployment_cards.keys():
+        _release_card(c)
     _clear_selection()
     if is_instance_valid(overlay):
         overlay.queue_free()
     overlay = null
     for c in saved:
-        if is_instance_valid(c) and c.get("tool") == tool_id:
+        if is_instance_valid(c) and c.get("tool") in [tool_id,LEO_TOOL]:
             _card(c,true)
     saved.clear()
     game = null
@@ -65,17 +223,29 @@ func _row(word: String, amount: int, capacity: int, changing: bool, arm):
     return {"word":word,"arm":arm,"frac":clampf(float(amount)/maxi(capacity,1),0,1),"changing":changing}
 
 func refresh(rigs: Dictionary):
-    if not is_instance_valid(game) or not is_instance_valid(game.get("command")):
+    if not is_instance_valid(game):
         restore()
+        return
+    _deployment()
+    if not is_instance_valid(game.get("command")):
+        _clear_selection()
         return
     var cmd = game.command
     var bar = cmd.get("_rts_sidebar")
     if is_instance_valid(bar) and bar.get("_grid") is Node:
         for c in bar._grid.get_children():
-            if c is Control and c.get("tool") == tool_id:
+            if c is Control and c.get("tool") in [tool_id,LEO_TOOL]:
                 _card(c)
             else:
                 saved.erase(c)
+    refresh_selection(rigs)
+
+# The native HUD can replace the full view model every frame.
+func refresh_selection(rigs: Dictionary):
+    if not is_instance_valid(game) or not is_instance_valid(game.get("command")):
+        _clear_selection()
+        return
+    var cmd = game.command
     var d = cmd.get("_dossier")
     var selected = cmd.get("selected_vehicles")
     if not selected is Array or selected.size()!=1 or not is_instance_valid(selected[0]):
@@ -83,7 +253,8 @@ func refresh(rigs: Dictionary):
         return
     var v = selected[0]
     var id: int = v.get_instance_id()
-    if not rigs.has(id) or v.get("dead"):
+    var leopard: bool = v.get("kind")==LEO_KIND
+    if (not leopard and not rigs.has(id)) or v.get("dead"):
         _clear_selection()
         return
     var card = d.get("_hull_card") if is_instance_valid(d) else null
@@ -92,15 +263,47 @@ func refresh(rigs: Dictionary):
     if dossier_card != card:
         _clear_selection()
     var vm: Dictionary = card.vm if card else {}
+    if leopard:
+        if is_instance_valid(overlay):
+            overlay.hide()
+        if card and not vm.is_empty() and (vm.get("name")!=LEO or (leo_icon and vm.get("photo")!=leo_icon)):
+            dossier_card = card
+            if not vm.has("_bw_vehicle"):
+                original = vm
+            vm = vm.duplicate()
+            vm["_bw_vehicle"] = id
+            vm.name = LEO
+            if leo_icon:
+                vm.photo = leo_icon
+            card.show_hull(vm)
+        return
     var rows := []
     var a = v.get("hull_ammo")
     if rigs[id].get("tuned",false) and is_instance_valid(a):
-        var arms = vm.get("arms",[])
-        var belt = arms[0].get("arm",0) if arms is Array and arms.size()>0 and arms[0] is Dictionary else 0
-        var missile = arms[-1].get("arm",belt) if arms is Array and arms.size()>1 and arms[-1] is Dictionary else belt
+        # Always read native rows, preserve the game-owned crate count and fill animation.
+        var native: Dictionary = original if vm.has("_bw_vehicle") else vm
+        var arms = native.get("arms",[])
+        if not arms is Array:
+            arms = []
+        var belt = arms[0].get("arm",0) if arms.size()>0 and arms[0] is Dictionary else 0
+        var crates := {}
+        for entry in arms:
+            if not entry is Dictionary:
+                continue
+            var label := str(entry.get("word","")).to_upper()
+            if "CRATE" in label or "KISTE" in label or (entry.get("arm")==2 and entry.get("look")==0 and arms.size()==6 and is_same(entry,arms[4])):
+                crates = entry
+                break
+        if crates.has("n") and crates.has("max"):
+            var stock := [id,crates.n,crates.max]
+            if stock != last_stock:
+                last_stock = stock
+                print("[Marder] Crates ",id,": ",crates.n,"/",crates.max)
         rows.append(_row("20 mm  %d + %d"%[v._mg_belt,a.stow],v._mg_belt,a.belt_size(v.kind),v._mg_reload>0,belt))
         rows.append(_row("MG3  %d + %d"%[v.bw_belt,v.bw_spare],v.bw_belt,200,v.bw_belt==0 and v.bw_rest>0,belt))
-        rows.append(_row("MILAN  %d/%d"%[a.tows,a.tows_max],a.tows,a.tows_max,v._tow_t>0,missile))
+        rows.append(_row("MILAN  %d/%d"%[a.tows,a.tows_max],a.tows,a.tows_max,v._tow_t>0,belt))
+        if not crates.is_empty():
+            rows.append(crates)
     if card:
         if is_instance_valid(overlay):
             overlay.hide()
@@ -108,7 +311,7 @@ func refresh(rigs: Dictionary):
             return
         if not vm.has("_bw_vehicle"):
             original = vm
-        elif vm._bw_vehicle == id and vm.get("arms")==rows and vm.get("name")==TITLE:
+        elif vm._bw_vehicle == id and vm.get("arms")==rows and vm.get("name")==TITLE and (not icon or vm.get("photo")==icon):
             return
         dossier_card = card
         vm = vm.duplicate()
@@ -134,4 +337,53 @@ func refresh(rigs: Dictionary):
             overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
             overlay.offset_top = 54
         overlay.text = TITLE+"   |   "+rows[0].word+"   |   "+rows[1].word+"   |   "+rows[2].word
+        if rows.size()>3:
+            overlay.text += "   |   "+str(rows[3].word)+"  %d/%d"%[rows[3].get("n",0),rows[3].get("max",0)]
         overlay.show()
+
+# The offline army picker is a menu page, not part of Game.command.
+var picker
+
+func army_menu(root: Node):
+    if is_instance_valid(game):
+        restore()
+    var menu = root.get_node_or_null("Main/TesterMenu")
+    if not is_instance_valid(menu) or (menu is CanvasItem and not menu.is_visible_in_tree()):
+        if is_instance_valid(picker) or not deployment_cards.is_empty() or not headings.is_empty():
+            restore()
+        return
+    if not is_instance_valid(picker) or not menu.is_ancestor_of(picker):
+        picker = menu.find_child("AutoBattler",true,false)
+    if not is_instance_valid(picker) or not picker.is_visible_in_tree() or picker.get("lobby_mode") or picker.get("_net_role") or not is_instance_valid(picker.get("battle")):
+        _sync_panels({},[],_paint_picker)
+        return
+    var current := {}
+    var factions = picker.battle.get("factions")
+    var rows = picker.get("_cards")
+    if factions is Array and rows is Array:
+        for i in mini(factions.size(),rows.size()):
+            if factions[i]==west_id and rows[i] is Array:
+                _patch_row(rows[i],current)
+    var tabs = picker.get("_tabs")
+    _sync_panels(current,tabs if tabs is Array else [],_paint_picker)
+
+func _paint_picker(tab: Control, ink: Node2D):
+    if not is_instance_valid(picker) or not is_instance_valid(picker.get("battle")) or not tab.has_method("_spans"):
+        return
+    var spans = tab._spans()
+    var side = tab.get("side")
+    var factions = picker.battle.get("factions")
+    if not side is int or not factions is Array or side<0 or side>=factions.size() or spans.size()<2:
+        return
+    var active: bool = factions[side]==west_id
+    var width := float(spans[1].x)-6.0
+    var color := Color.WHITE if active or tab.get("_hot")==west_id else Color("9399a1")
+    ink.draw_rect(Rect2(-2,1,width+2,tab.size.y-2),Color("101112"))
+    var font := ThemeDB.fallback_font
+    var label := "BUNDESWEHR"
+    var scale_x := minf(1.0,width/font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)
+    ink.draw_set_transform(Vector2.ZERO,0,Vector2(scale_x,1))
+    ink.draw_string(font,Vector2(0,tab.size.y*0.5+4),label,HORIZONTAL_ALIGNMENT_LEFT,-1,13,color)
+    ink.draw_set_transform(Vector2.ZERO)
+    if active:
+        ink.draw_rect(Rect2(0,tab.size.y-5,width,2),Color("4899df"))

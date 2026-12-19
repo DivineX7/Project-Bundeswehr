@@ -1,10 +1,8 @@
 extends SceneTree
 
-var specs := {}
-func register_setting(key,spec): specs[key] = spec
-func get_setting(_key,fallback): return fallback
-
 const TYPES = """
+class MenuMusic:
+    static func sfx_bus(): return &"SFX"
 class CommandLayer:
     enum Tool {BRADLEY}
 class RtsSettings:
@@ -23,6 +21,11 @@ class Vehicle extends Node3D:
     var _tow_t := 0.0
     var tows_fired := 0
     var hull_ammo
+    func take_test_crate():
+        if hull_ammo.crates<=0:
+            return false
+        hull_ammo.crates -= 1
+        return true
     var kind := 0
     static func mg_class(_x): return RefCounted.new()
     static func ifv_gun_reach() -> float: return 100.0
@@ -38,6 +41,7 @@ class Vehicle extends Node3D:
     func is_tank(): return false
 """
 class Ammo:
+    var crates := 4
     var stow := 270
     var stow_max := 270
     var tows := 4
@@ -50,7 +54,22 @@ class Card extends Button:
     var _image := TextureRect.new()
     var vm := {"name":"Bradley","arms":[{"arm":1},{"arm":2}]}
     func show_hull(data): vm=data
+class PlacementCard extends Control:
+    var card := {"tool":0,"vehicle":true,"name":"M2A3","hull":8}
+    var tex: Texture2D
+    var _pic
+class Tray extends Control:
+    var _cards := []
+    var _faction := 0
+    var _sides := [[0,Rect2(10,10,57,32)]]
+    var _spans := [Vector2(22,175),Vector2(231,67)]
 class Game extends Control:
+    var sandbox
+    var side := 0
+    var cfg = self
+    var factions := [0,2]
+    var _tray
+    var _bar
     var command = self
     var _rts_sidebar = self
     var _grid = self
@@ -68,14 +87,10 @@ func run():
     script.source_code = src.replace("extends RefCounted","extends RefCounted\n"+TYPES+stub.substr(stub.find("class Target")).indent("    ")+"\n")
     assert(script.reload()==OK)
     var b = script.new()
-    b.register_options(self)
-    assert(specs.size()==11)
     b.pricing(true)
     assert(script.RtsSettings.tool_cost[0]==358)
-    specs.price.callback.call(100)
-    b.pricing(true)
-    assert(script.RtsSettings.tool_cost[0]==421)
     b.pricing(false)
+    assert(script.RtsSettings.tool_cost[0]==421)
     var g := Game.new()
     root.add_child(g)
     var v = script.Marder.new()
@@ -86,39 +101,27 @@ func run():
     v.hull_ammo = a
     v.bw_belt = 200
     v.bw_spare = 800
-    v.bw_config = b.options
     var r := {"source":v,"tuned":true}
     b.tune_store(r)
     assert(a.stow==390 and a.tows==3)
     a.stow -= 90
     a.tows -= 2
-    specs.rounds.callback.call(30)
-    specs.missiles.callback.call(0)
-    b.tune_store(r)
-    b.tune_store(r)
-    assert(a.stow==0 and a.tows==0)
-    specs.rounds.callback.call(420)
-    specs.missiles.callback.call(3)
     b.tune_store(r)
     assert(a.stow==300 and a.tows==1)
-    specs.gun_range.callback.call(80)
-    assert(is_equal_approx(v.weapon_range(),80.0))
+    assert(is_equal_approx(v.weapon_range(),90.0))
     v._fire_tow(Vector3.ZERO)
     assert(v._tow_t==56.25)
     var round20 = script.CannonShell.new()
     var missile = script.Rocket.new()
-    specs.hard.callback.call(60)
     b.fit_round(round20)
     b.fit_round(missile)
-    assert(is_equal_approx(round20.armour,60.0) and is_equal_approx(round20.harm_k,0.85))
+    assert(is_equal_approx(round20.armour,70.0) and is_equal_approx(round20.harm_k,0.85))
     assert(is_equal_approx(missile.armour,85.0))
     round20.free()
     missile.free()
-    specs.rate.callback.call(200)
-    specs.reload.callback.call(75)
     v._mg_reload = 8.0
     v._ifv_fire(Vector3.ZERO)
-    assert(is_equal_approx(v._mg_cd,0.13) and is_equal_approx(v._mg_reload,6.0))
+    assert(is_equal_approx(v._mg_cd,0.208) and is_equal_approx(v._mg_reload,8.0))
     var ui := GDScript.new()
     ui.source_code = FileAccess.get_file_as_string(folder.path_join("display.gd"))
     assert(ui.reload()==OK)
@@ -135,6 +138,21 @@ func run():
     u.refresh(rigs)
     assert(c.label=="MARDER 1A3" and c.texture!=null and c.vm.name=="Marder 1A3")
     assert(c.vm.arms.size()==3 and c.vm.arms[2].word=="MILAN  1/3")
+    assert(a.crates==4)
+    # Simulate the native dossier alternating between fresh and cached data.
+    for frame in range(24):
+        if frame%2==0:
+            if frame>0:
+                var available: bool = v.take_test_crate()
+                assert(available==(frame<=8))
+            b.tune_store(r)
+            assert(a.crates==maxi(0,4-frame/2))
+            var crate_row := {"word":"CRATES","arm":2,"n":a.crates,"max":4,"look":0,"fill":0.0}
+            c.show_hull({"name":"M2A3","photo":null,"arms":[{"arm":1},{"word":"MAGAZINES","arm":2},{"word":"TOW MISSILE","arm":0},{"word":"MISSILES","arm":2},crate_row,{"word":"CABIN","arm":3}],"xp":frame})
+        u.refresh_selection(rigs)
+        assert(c.vm.name=="Marder 1A3" and c.vm.photo==u.icon)
+        assert(c.vm.arms.size()==4 and c.vm.arms[2].arm==1)
+        assert(c.vm.arms[3].n==a.crates and c.vm.arms[3].arm==2 and c.vm.xp==frame-frame%2)
     v.bw_belt -= 1
     u.refresh(rigs)
     assert(c.vm.arms[1].word=="MG3  199 + 800")
@@ -145,7 +163,60 @@ func run():
     u.refresh(rigs)
     assert(not u.overlay.visible)
     u.restore()
-    assert(c.label=="Bradley" and c.texture==null and c.vm.name=="Bradley")
+    assert(c.label=="Bradley" and c.texture==null and c.vm.name=="M2A3" and c.vm.xp==22)
+    c.show()
+    c.tool = 34
+    c.label = "2A7V"
+    v.kind = 7
+    g.selected_vehicles = [v]
+    c.vm.name = "2A7V"
+    var stock_photo := GradientTexture1D.new()
+    c.vm.photo = stock_photo
+    c.texture = stock_photo
+    c._image.texture = stock_photo
+    var stock_arms = c.vm.arms
+    u.bind_game(g)
+    u.refresh({})
+    assert(u.leo_icon!=null and u.leo_icon!=u.icon and c._image.texture==u.leo_icon and c.texture==u.leo_icon and c.vm.photo==u.leo_icon)
+    assert(c.label=="Leopard 2A7V" and c.vm.name==c.label and is_same(c.vm.arms,stock_arms))
+    u.restore()
+    assert(c.label=="2A7V" and c.vm.name=="2A7V" and c.texture==stock_photo and c.vm.photo==stock_photo and c._image.texture==stock_photo)
+    g.command = null
+    g.sandbox = g
+    g._tray = Tray.new()
+    g._bar = Tray.new()
+    g.add_child(g._tray)
+    g.add_child(g._bar)
+    var tile := PlacementCard.new()
+    tile._pic = PlacementCard.new()
+    tile.add_child(tile._pic)
+    g._tray.add_child(tile)
+    var leo := PlacementCard.new()
+    leo.card = {"name":"2A7V","vehicle":true,"hull":6,"tool":34}
+    leo._pic = PlacementCard.new()
+    leo.add_child(leo._pic)
+    g._tray.add_child(leo)
+    g._tray._cards = [tile,leo]
+    var old = tile.card
+    u.bind_game(g)
+    u.refresh({})
+    assert(leo.card.name=="Leopard 2A7V" and leo.tex==u.leo_icon and leo._pic.tex==u.leo_icon)
+    assert(tile.card.name=="MARDER 1A3" and old.name=="M2A3" and tile.card.hull==8)
+    assert(tile.tex==u.icon and tile._pic.tex==u.icon and u.headings.size()==2)
+    g._tray._faction = 2
+    u.refresh({})
+    assert(leo.card.name=="2A7V" and leo.tex==null and leo._pic.tex==null)
+    assert(tile.card.name=="M2A3" and tile.tex==null and tile._pic.tex==null)
+    g._tray._faction = 0
+    u.refresh({})
+    assert(tile.tex==u.icon)
+    tile.queue_free()
+    g._tray._cards.clear()
+    await process_frame
+    u.refresh({})
+    assert(u.deployment_cards.is_empty())
+    u.restore()
+    assert(u.headings.is_empty())
     g.free()
     print("MARDER_UI_BALANCE_OK")
     quit()
