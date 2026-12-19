@@ -595,11 +595,12 @@ func _scan() -> void:
     for v in _api.get_vehicles():
         if not is_instance_valid(v) or not v is Node3D or not v.is_inside_tree() or v.get("dead"):
             continue
-        if v.get("kind")==7 and v.has_node("Model/Sprung/Hull"):
+        var gepard := _is_gepard(v)
+        if gepard or (v.get("kind")==7 and v.has_node("Model/Sprung/Hull")):
             var key: int = v.get_instance_id()
             tanks[key] = true
             if not _leopards.has(key):
-                _paint_leopard(v,key)
+                _paint_vehicle(v,key,gepard)
             continue
         if not _bradley(v):
             continue
@@ -667,6 +668,7 @@ render_mode depth_draw_never, blend_mix, cull_back;
 uniform mat4 part_to_body;
 uniform bool hull;
 uniform bool textured;
+uniform float cross_side = 1.53;
 uniform sampler2D detail : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 body;
 varying vec3 facing;
@@ -689,7 +691,7 @@ void fragment() {
     ALBEDO = paint * clamp(0.47+2.55*luma,0.5,1.65);
     ALPHA = 0.92*coverage;
     ROUGHNESS = 0.83;
-    if (hull && abs(p.x)>1.53 && abs(facing.x)>0.52) {
+    if (hull && abs(p.x)>cross_side && abs(facing.x)>0.52) {
         vec2 d = abs(vec2(p.z+0.68,p.y-1.32));
         float bar = min(d.x,d.y);
         float extent = max(d.x,d.y);
@@ -702,10 +704,32 @@ void fragment() {
 }
 """
 
-func _paint_leopard(v: Node3D, key: int) -> void:
+func _is_gepard(v: Node3D) -> bool:
+    if v.has_meta(&"ctd_shilka"):
+        return false
+    var hull := v.get_node_or_null("Model/Sprung/Hull") as MeshInstance3D
+    if not hull or not hull.mesh:
+        return false
+    if hull.mesh.resource_path.contains("/gepard.scn::"):
+        return true
+    # LOD replacements can lose the stock mesh path.
+    var turret := v.get_node_or_null("Model/Sprung/Turret")
+    return turret != null and turret.has_node("GunL") and turret.has_node("GunR") and turret.has_node("Radar") and turret.has_node("Tracker")
+
+func _paint_vehicle(v: Node3D, key: int, gepard: bool) -> void:
     var root := v.get_node("Model/Sprung") as Node3D
     var changes := []
-    for path in ["Hull","Turret/Mesh","Turret/Gun/Mesh"]:
+    var paths := ["Hull","Turret/Mesh","Turret/Gun/Mesh"]
+    if gepard:
+        paths = ["Hull"]
+        var turret := root.get_node_or_null("Turret")
+        if turret:
+            if turret is MeshInstance3D:
+                paths.append("Turret")
+            for mesh in turret.find_children("*","MeshInstance3D",true,false):
+                if mesh.mesh and (mesh.mesh.resource_path.contains("/gepard.scn::") or mesh.name == &"Mesh"):
+                    paths.append(str(root.get_path_to(mesh)))
+    for path in paths:
         var part := root.get_node_or_null(path) as MeshInstance3D
         if not part or not part.mesh:
             continue
@@ -722,6 +746,7 @@ func _paint_leopard(v: Node3D, key: int) -> void:
             paint.set_shader_parameter("part_to_body",local)
             paint.set_shader_parameter("hull",path=="Hull")
             var tex = base.get_shader_parameter("albedo_tex")
+            paint.set_shader_parameter("cross_side",1.20 if gepard else 1.53)
             paint.set_shader_parameter("textured",tex is Texture2D)
             if tex is Texture2D:
                 paint.set_shader_parameter("detail",tex)

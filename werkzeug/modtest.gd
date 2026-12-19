@@ -103,7 +103,7 @@ func _test():
     mod._scan()
     assert(leo.old.get_active_material(0)!=stock and stock.next_pass==null)
     assert(leo.old.get_active_material(0).next_pass.get_shader_parameter("hull"))
-    assert(mod._paint_shader.get_shader_uniform_list().size()==4)
+    assert(mod._paint_shader.get_shader_uniform_list().size()==5)
     mod._scan()
     assert(mod._leopards.size()==1)
     var first := Derived.new()
