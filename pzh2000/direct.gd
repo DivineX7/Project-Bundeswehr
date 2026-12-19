@@ -143,7 +143,7 @@ func update(r,dt:float):
     scan_in -= dt
     if scan_in<=0:
         scan_in = SCAN_PERIOD
-        var reach := minf(backend.sight(r.v),r.gun.reach_max())
+        var reach := minf(backend.sight(r.v),r.get("direct_limit",r.gun.reach_max()))
         if not _visible(r,contact,infantry,reach) or not _safe(r.v,_point(contact,infantry),r.rear.global_position):
             _clear()
             _acquire(r,reach)
@@ -172,7 +172,7 @@ func try_fire(r,dt:float):
     if steady<SETTLE or cooldown>0 or r.gun._reload_left>0.5 or r.internal._remaining>0:
         return
     var v = r.v
-    if not available(r) or not _visible(r,contact,infantry,minf(backend.sight(v),r.gun.reach_max())):
+    if not available(r) or not _visible(r,contact,infantry,minf(backend.sight(v),r.get("direct_limit",r.gun.reach_max()))):
         _clear()
         return
     var at := _point(contact,infantry)

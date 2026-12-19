@@ -1,4 +1,6 @@
-# Bundeswehr · Panzerhaubitze 2000 – Test 0.3.0
+# Bundeswehr · Panzerhaubitze 2000 – Test 0.3.1
+
+Die maximale Reichweite manueller Artillerieaufträge beträgt 650 Spieleinheiten. Mindestreichweite, Sichtweite und automatisches Direktfeuer bleiben unverändert.
 
 Im Einzelspieler ist automatisches Direktfeuer bei Stillstand voreingestellt. Ein eigener Fahrbefehl, ein laufender Artillerieauftrag und die direkte Spielersteuerung haben Vorrang. Danach sucht die PzH selbstständig wieder Ziele. Sie fährt keinem Gegner hinterher.
 

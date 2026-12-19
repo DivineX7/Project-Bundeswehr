@@ -1,38 +1,6 @@
 extends SceneTree
 const DIR = "res://../pzh2000/"
-class Rig extends RefCounted:
-    var root: Node3D
-    var _muzzle: Marker3D
-    var _breech: Marker3D
-    func valid(): return true
-    func hitch_now(): pass
-class Gun extends Node3D:
-    enum State {IDLE,LAYING,FIRING}
-    var state := State.FIRING
-    var owed := 2
-    var masked_now := false
-    enum Stance {PACKED,DEPLOYED}
-    var _stance := Stance.PACKED
-    var target := Vector3.INF
-    var rig := Rig.new()
-    var rounds := 14
-    var crew
-    var fired := 0
-    var _reload_left := 0.0
-    var _want_heavy_elev := 0.6
-    func round_gap(): return 10.0
-    func reach_max(): return 420.0
-    func busy(): return state!=State.IDLE
-    func on_errand(): return false
-    func attempt_shot(dt):
-        crew.want_fire=false
-        crew.tick(dt)
-        if not crew.take_pull():
-            return false
-        fired+=1
-        owed-=1
-        rounds-=1
-        return true
+const Gun=preload("res://pzh2000_mock_gun.gd").Gun
 class Hull extends CharacterBody3D:
     enum Kind {OTHER,ARTILLERY}
     var kind := Kind.ARTILLERY
@@ -117,6 +85,8 @@ func load_script(file):
         return Figures
     var script=GDScript.new()
     script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+file).simplify_path()).replace("res://scripts/units/howitzer_crew.gd","res://pzh2000_mock_crew.gd")
+    if file=="range_native.gd":
+        script.source_code=script.source_code.replace("extends HowitzerLauncher",'extends "res://pzh2000_mock_gun.gd".Gun')
     if script.reload()!=OK:
         return null
     return script
@@ -181,6 +151,22 @@ func run():
     mod._process(1)
     assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
     var r=mod.rigs.values()[0]
+    assert(v.launcher.reach_max()==650.0 and r.direct_limit==420.0)
+    assert(v.launcher.rig==rig)
+    for d in [59.0,60.0,420.0,421.0,649.0,650.0,650.1,651.0]:
+        assert(v.launcher.accepts(d)==(d>=60 and d<=650))
+    var fixture=preload("res://pzh2000_mock_ctd.gd")
+    var ctd=fixture.ResearchFuze.new()
+    var variant=mod.artillery_range._ctd_variant(ctd.get_script(),fixture)
+    assert(variant!=null)
+    ctd.rounds=7
+    mod.artillery_range._swap(ctd,variant)
+    assert(ctd.rounds==7 and ctd.reach_max()==650.0)
+    assert(ctd.accepts(650) and not ctd.accepts(651))
+    mod.artillery_range._swap(ctd,fixture.ResearchFuze)
+    assert(ctd.reach_max()==420.0 and not ctd.accepts(421))
+    ctd.free()
+    print("RANGE_OK")
     var figs=mod.figures
     assert(figs.data["0|artillery|12"]==mod.mark and mod.mark.get_width()==256)
     assert(figs.data["1|artillery|12"]==figs.original and figs.data["0|tank|7"]==figs.original)
@@ -411,6 +397,7 @@ func run():
     print("DIRECT_OK")
     mod._mod_unload()
     assert(figs.data["0|artillery|12"]==figs.original)
+    assert(v.launcher.reach_max()==420.0 and v.launcher.rig==rig)
     print("MARK_OK")
     assert(v.launcher.crew==native and native.men[0]!=null)
     print("INTERNAL_CREW_OK")

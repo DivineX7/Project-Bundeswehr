@@ -18,6 +18,7 @@ var card
 var original := {}
 var failed := false
 var cards := {}
+var artillery_range
 
 func _enum_value(obj, group: String, key: String):
     var script = obj.get_script()
@@ -32,6 +33,9 @@ func _mod_init(service):
     api = service
     process_priority = 1050
     process_physics_priority = 100
+    var range_script = api.load_script("range.gd")
+    if range_script:
+        artillery_range = range_script.new()
     var bridge = api.load_script("figures.gd")
     if bridge:
         figures = bridge.new()
@@ -168,6 +172,8 @@ func _attach(v,rig):
     r.rounds = v.launcher.rounds
     r.packed = _enum_value(v.launcher,"Stance","PACKED")
     r.packing = _enum_value(v.launcher,"Stance","PACKING")
+    if artillery_range:
+        artillery_range.apply_to(api,r)
     _pose(r,0.0)
     for m in stock:
         m.layers = 0
@@ -220,7 +226,7 @@ func _install_loader(r):
     if direct_script and direct_backend:
         r.direct = direct_script.new()
         r.direct.setup(api,direct_backend,_enum_value(gun,"State","IDLE"),_enum_value(gun,"Stance","DEPLOYED"))
-        api.log_info("PzH 0.3.0 Direktfeuer aktiv %s Sicht=%.1f" % [r.v.name,direct_backend.sight(r.v)])
+        api.log_info("PzH 0.3.1 Direktfeuer aktiv %s Sicht=%.1f" % [r.v.name,direct_backend.sight(r.v)])
 
 func _restore_loader(r):
     if not r.has("internal") or not is_instance_valid(r.gun) or r.gun.crew!=r.internal:
@@ -357,6 +363,8 @@ func _restore(id):
         if r.rig._breech==r.rear:
             r.rig._breech = r.old_rear
     _restore_loader(r)
+    if artillery_range:
+        artillery_range.restore(r)
     for m in r.stock:
         if is_instance_valid(m):
             m.layers = r.stock[m]
