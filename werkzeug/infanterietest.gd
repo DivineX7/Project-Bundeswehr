@@ -1,6 +1,8 @@
 extends SceneTree
 
 class Man extends Node3D:
+    signal fired(shooter, origin, target, victim)
+    var on_gun: Node
     var team := 0
     var dead := false
     var cls := {"kind": 7}
@@ -13,6 +15,15 @@ var settings := {}
 var mod_dir: String
 var loads := 0
 var base := ImageTexture.new()
+class TestAudio extends Node:
+    var enabled := true
+    var gunfire = preload("res://test_gunfire.gd").new(null)
+class TestGame extends Node:
+    var audio := TestAudio.new()
+var game := TestGame.new()
+
+func get_game(): return game
+func load_audio(path): return AudioStreamWAV.load_from_file(mod_dir.path_join(path))
 
 func is_in_match(): return match_active
 func is_online_mp(): return online
@@ -30,10 +41,13 @@ func load_gltf(path):
     return doc.generate_scene(state)
 
 func load_script(file):
-    assert(file == "main.gd")
+    assert(file in ["main.gd", "mg3_audio.gd"])
     var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
     var script := GDScript.new()
+    code = code.replace("res://scripts/fx/gunfire.gd", "res://test_gunfire.gd")
+    code = code.replace("owner: Audio", "owner").replace("from: Soldier,", "from,").replace("Game.Sfx.SHOT", "0")
     script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7").replace("SoldierClass.Kind.SNIPER", "9")
+    script.source_code = script.source_code.replace("MenuMusic.sfx_bus()", '&"Master"')
     script.source_code = script.source_code.replace("SoldierClass.Kind.LMG", "10").replace("SoldierClass.Kind.MARKSMAN", "11").replace("SoldierClass.Kind.SPOTTER", "12")
     assert(script.reload() == OK)
     return script
@@ -207,8 +221,74 @@ func run():
     sniper.cls.kind = 9
     unit._process(1)
     assert(rifle.mesh == unit.g28 and loads == before + 1)
+    var gunner = men[-2]
+    gunner.cls.kind = 10
+    var steel := MeshInstance3D.new()
+    steel.name = "Gun_steel"
+    steel.mesh = BoxMesh.new()
+    steel.mesh.resource_path = "res://Assets/models/pkm.glb::steel"
+    steel.material_override = StandardMaterial3D.new()
+    steel.set_surface_override_material(0, StandardMaterial3D.new())
+    gunner._model.add_child(steel)
+    var cover := MeshInstance3D.new()
+    cover.mesh = BoxMesh.new()
+    cover.mesh.resource_path = "res://Assets/models/pkm.glb::cover"
+    cover.layers = 5
+    gunner._model.add_child(cover)
+    var stock = [steel.mesh, steel.transform, steel.material_override, steel.get_surface_override_material(0)]
+    gunner.team = 1
+    unit._process(1)
+    assert(unit.mg3 == null and cover.layers == 5)
+    gunner.team = 0
+    unit._process(1)
+    assert(unit.mg3 != null and steel.mesh == unit.mg3 and cover.layers == 0)
+    assert(steel.get_active_material(0).vertex_color_use_as_albedo)
+    var state = unit.gunners[gunner.get_instance_id()]
+    var mixer = game.audio.gunfire
+    var original_mixer = unit.mg3_original
+    assert(mixer == unit.mg3_router and unit.mg3_samples.size() == 8)
+    var at := Vector3(3,2,1)
+    game.audio.enabled = false
+    assert(mixer.shot(gunner,at,0,0))
+    game.audio.enabled = true
+    gunner.on_gun = steel
+    assert(not mixer.shot(gunner,at,0,0))
+    gunner.on_gun = null
+    gunner.team = 1
+    assert(not mixer.shot(gunner,at,0,0))
+    gunner.team = 0
+    assert(not mixer.shot(gunner,at,5,0))
+    assert(not mixer.shot(null,at,0,0))
+    assert(state.voices.is_empty() and mixer.stock_calls == 4)
+    for i in 12:
+        assert(mixer.shot(gunner,at,0,0))
+        gunner.fired.emit(gunner,at,Vector3.ZERO,null)
+        assert(mixer.stock_calls == 4)
+        assert(state.sequence == (i+1)%8 and state.voices.size() <= 9)
+        assert(state.voices.back().global_position == at)
+        assert(state.voices.back().stream == unit.mg3_samples[i%8])
+        assert(state.voices.back().stream.get_length() > .1)
+    var bounds = steel.transform * steel.get_aabb()
+    assert(absf(bounds.end.z - .841) < .003)
+    unit._process(1)
+    assert(steel.transform == unit.MG3_POSE and loads == before + 2)
+    gunner.cls.kind = 8
+    unit._process(1)
+    assert(stock == [steel.mesh, steel.transform, steel.material_override, steel.get_surface_override_material(0)])
+    assert(cover.layers == 5 and rifle.mesh == unit.g28)
+    assert(not mixer.shot(gunner,at,0,0) and mixer.stock_calls == 5)
+    for voice in state.voices:
+        assert(voice.is_queued_for_deletion())
+    gunner.cls.kind = 10
+    unit._process(1)
+    assert(steel.mesh == unit.mg3 and loads == before + 2)
     match_active = false
     unit._process(1)
+    assert(unit.gunners.is_empty() and steel.mesh == stock[0] and cover.layers == 5 and unit.mg3 == null)
+    assert(unit.mg3_samples.is_empty() and game.audio.gunfire == original_mixer)
+    assert(original_mixer.stock_calls == 5 and not mixer.bw_callback.is_valid())
+    game.audio.free()
+    game.free()
     assert(unit.snipers.is_empty() and rifle.mesh == original[0] and unit.g28 == null)
     assert(unit.rigs.is_empty() and unit.skins.is_empty())
     mod._mod_unload()
