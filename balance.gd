@@ -7,6 +7,15 @@ var price_set := -1.0
 func effects_bus() -> StringName:
     return MenuMusic.sfx_bus()
 
+func figure_cache():
+    return UnitFigures._tex
+
+func prepare_figure():
+    UnitFigures.texture(Faction.Kind.BLUE, &"bradley", Vehicle.Kind.BRADLEY)
+
+func figure_key():
+    return "%d|bradley|%d" % [Faction.Kind.BLUE,Vehicle.Kind.BRADLEY]
+
 func tool_id() -> int:
     return CommandLayer.Tool.BRADLEY
 

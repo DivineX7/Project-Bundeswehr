@@ -11,8 +11,10 @@ const bytes = read('Marder.glb','base64');
   try {
     const page = await browser.newPage({offline:true});
     await page.addScriptTag({content:libs});
+    await page.addScriptTag({content:'window.applyCoat=function(model){'+require('./tarnung.cjs')+'}'});
     const render = await page.evaluate(async data=>{
       const {scene:model} = await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,'',ok,fail));
+      window.applyCoat(model);
       const scene = new THREE.Scene();
       const gl = new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
       gl.outputEncoding = THREE.sRGBEncoding;
@@ -39,9 +41,13 @@ const bytes = read('Marder.glb','base64');
       const icon=take(12,3.8,-6,8.35,5.01,600,360);
       model.getObjectByName('Ramp').rotation.x=1.47;
       const rear=take(6,3.8,11,10,6,900,540);
-      return {icon,rear};
+      model.getObjectByName('Ramp').rotation.x=0;
+      scene.overrideMaterial=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
+      gl.shadowMap.enabled=false;
+      const mark=take(12,.13,0,7.36,3.68,384,192);
+      return {icon,rear,mark};
     },bytes);
-    for (const [file,key] of [['Marder-Icon.png','icon'],['werkzeug/Rampe.png','rear']])
+    for (const [file,key] of (process.argv.includes('--mark-only') ? [['Marder-Mark.png','mark']] : [['Marder-Icon.png','icon'],['werkzeug/Rampe.png','rear'],['Marder-Mark.png','mark']]))
       fs.writeFileSync(path.join(base,file),Buffer.from(render[key],'base64'));
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

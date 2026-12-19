@@ -179,7 +179,7 @@ func _mod_init(api) -> void:
         var ui = api.load_script("display.gd")
         if ui:
             _display = ui.new()
-            _display.setup(api.mod_dir,_balance.tool_id() if _balance else 36)
+            _display.setup(api.mod_dir,_balance.tool_id() if _balance else 36,_balance)
     _load_drive_audio(api)
     _load_ramp_audio(api)
     _load_shots(api)
@@ -263,6 +263,7 @@ func _fit(v: Node3D) -> void:
             _report("Marder.glb konnte nicht geladen werden.")
             _toggle(false)
             return
+        _paint_marder(_template)
     var art := _template.duplicate() as Node3D
     var hull := art.find_child("Hull",true,false) as MeshInstance3D
     if not hull or not hull.has_node("Turret/Gun/Muzzle") or not hull.has_node("Turret/MILAN/MILAN_Exit"):
@@ -766,3 +767,62 @@ func _clear_leopards(active: Dictionary) -> void:
             if is_instance_valid(part) and part.mesh and entry[1]<part.mesh.get_surface_count() and part.get_surface_override_material(entry[1])==entry[3]:
                 part.set_surface_override_material(entry[1],entry[2])
         _leopards.erase(key)
+
+# Use the Leopard palette in the Marder's rest pose. Each moving part keeps
+# its original projection when it turns, elevates, or opens.
+const MARDER_PAINT = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D finish_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform mat4 rest_pose;
+varying vec3 rest_position;
+void vertex() {
+    rest_position = (rest_pose * vec4(VERTEX, 1.0)).xyz;
+}
+vec3 marder_finish(vec3 base, vec3 p) {
+    vec2 q = vec2(p.z + 0.63*p.x, p.y + 0.52*p.x - 0.22*p.z);
+    q += 0.16*sin(q.yx*4.2 + 0.65*sin(q*5.2)) + 0.037*sin(q.yx*15.0);
+    float field = sin(q.x*2.7 + q.y*1.7) + 0.71*cos(q.y*4.8 - q.x*1.9) + 0.43*sin(q.x*4.9 + q.y*3.4);
+    float aa = clamp(fwidth(field),0.018,0.28);
+    vec3 paint = mix(vec3(0.040,0.061,0.029),vec3(0.090,0.042,0.022),smoothstep(0.69-aa,0.69+aa,field));
+    paint = mix(paint,vec3(0.009,0.011,0.010),1.0-smoothstep(-0.88-aa,-0.88+aa,field));
+    float luma = dot(base,vec3(0.30,0.59,0.11));
+    float mask = smoothstep(0.007,0.048,luma)*(1.0-smoothstep(0.29,0.54,luma));
+    mask *= smoothstep(0.005,0.035,max(base.g,base.r)-base.b);
+    // Keep grey engine grilles darker than the surrounding upper glacis.
+    float deck = smoothstep(0.65,1.05,-p.z)*(1.0-smoothstep(1.05,1.52,abs(p.x)));
+    vec3 surface = mix(base,paint*clamp(0.16+5.1*luma,0.22,2.1),mask);
+    return mix(surface,base*0.17,deck*(1.0-mask));
+}
+void fragment() {
+    ALBEDO = marder_finish(texture(finish_map,UV).rgb,rest_position);
+    ROUGHNESS = 0.79;
+    METALLIC = 0.12;
+    if (!FRONT_FACING) { NORMAL = -NORMAL; }
+}
+"""
+
+func _paint_marder(model: Node3D) -> void:
+    var hull := model.find_child("Hull",true,false) as MeshInstance3D
+    if not hull:
+        return
+    var shader := Shader.new()
+    shader.code = MARDER_PAINT
+    for path in [".","Ramp","Turret","Turret/Gun"]:
+        var part := hull.get_node_or_null(path) as MeshInstance3D
+        if not part or not part.mesh:
+            continue
+        var pose := Transform3D.IDENTITY
+        var current: Node3D = part
+        while current != hull:
+            pose = current.transform * pose
+            current = current.get_parent_node_3d()
+        for slot in part.mesh.get_surface_count():
+            var base := part.get_active_material(slot) as StandardMaterial3D
+            if not base or not base.albedo_texture:
+                continue
+            var paint := ShaderMaterial.new()
+            paint.shader = shader
+            paint.set_shader_parameter("finish_map",base.albedo_texture)
+            paint.set_shader_parameter("rest_pose",pose)
+            part.set_surface_override_material(slot,paint)
