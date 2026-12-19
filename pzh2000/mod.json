@@ -1,7 +1,7 @@
 {
   "id": "bundeswehr_pzh2000_test",
   "name": "Bundeswehr · Panzerhaubitze 2000 (Test)",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "author": "Bundeswehr-Prototyp · Modell von Muhamad Mirza Arrafi",
   "description": "Einzelspieler. M119 mit PzH 2000, interner Ladeautomatik, beweglichem Turm, Rohr und Laufwerk sowie Fahrunterstützung. Automatisches Direktfeuer bei eigener Sicht. Manuelle Artillerieaufträge haben Vorrang.",
   "priority": 165,

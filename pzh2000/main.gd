@@ -17,6 +17,7 @@ var timer := 0.0
 var card
 var original := {}
 var failed := false
+var photo: Texture2D
 var cards := {}
 var artillery_range
 
@@ -36,6 +37,10 @@ func _mod_init(service):
     var range_script = api.load_script("range.gd")
     if range_script:
         artillery_range = range_script.new()
+    var preview := Image.load_from_file(api.mod_dir.path_join("PzH2000-Icon.png"))
+    if preview and not preview.is_empty():
+        preview.generate_mipmaps()
+        photo = ImageTexture.create_from_image(preview)
     var bridge = api.load_script("figures.gd")
     if bridge:
         figures = bridge.new()
@@ -226,7 +231,7 @@ func _install_loader(r):
     if direct_script and direct_backend:
         r.direct = direct_script.new()
         r.direct.setup(api,direct_backend,_enum_value(gun,"State","IDLE"),_enum_value(gun,"Stance","DEPLOYED"))
-        api.log_info("PzH 0.3.1 Direktfeuer aktiv %s Sicht=%.1f" % [r.v.name,direct_backend.sight(r.v)])
+        api.log_info("PzH 0.3.3 Direktfeuer aktiv %s Sicht=%.1f" % [r.v.name,direct_backend.sight(r.v)])
 
 func _restore_loader(r):
     if not r.has("internal") or not is_instance_valid(r.gun) or r.gun.crew!=r.internal:
@@ -378,33 +383,134 @@ func _clear_card():
     card = null
     original = {}
 
-func _deployment(game):
-    var sandbox = game.get("sandbox") if is_instance_valid(game) else null
-    var tray = sandbox.get("_tray") if is_instance_valid(sandbox) else null
-    var active := {}
-    if is_instance_valid(tray) and tray.get("_cards") is Array:
-        for c in tray._cards:
-            if not is_instance_valid(c) or not c is Control or not c.get("card") is Dictionary:
-                continue
-            if cards.has(c) and is_same(cards[c].patched,c.card):
-                active[c] = true
-                continue
-            if not str(c.card.get("name","")).to_upper().begins_with("M119"):
-                continue
+const SHOP_NAME := "PzH 2000"
+const SHOP_PRICE := 800
+var price_owner
+var old_price
+var applied_price
+
+func _restore_price():
+    if is_instance_valid(price_owner):
+        var tool = figures.artillery_tool()
+        if tool < price_owner.tool_cost.size() and price_owner.tool_cost[tool] == applied_price:
+            price_owner.tool_cost[tool] = old_price
+    price_owner = null
+
+func _pricing(game):
+    var cmd = game.get("command") if is_instance_valid(game) else null
+    var settings = figures.shop_settings(api.get_player_team()) if figures and is_instance_valid(cmd) and cmd.has_method("price_of") else null
+    if settings != price_owner:
+        _restore_price()
+    if not is_instance_valid(settings) or price_owner != null: return
+    var tool = figures.artillery_tool()
+    if tool < 0 or tool >= settings.tool_cost.size(): return
+    old_price = settings.tool_cost[tool]
+    var before := float(cmd.price_of(tool))
+    if before <= 0 or is_equal_approx(before,SHOP_PRICE): return
+    price_owner = settings
+    settings.tool_cost[tool] = SHOP_PRICE
+    # Account for the active mode's multiplier using the actual purchase quote.
+    var quote := float(cmd.price_of(tool))
+    if quote > 0 and not is_equal_approx(quote,SHOP_PRICE):
+        settings.tool_cost[tool] = SHOP_PRICE * float(SHOP_PRICE) / quote
+        quote = float(cmd.price_of(tool))
+    applied_price = settings.tool_cost[tool]
+    if roundi(quote) == SHOP_PRICE:
+        api.log_info("PzH Kaufpreis %.2f -> %.2f" % [before,quote])
+    else:
+        settings.tool_cost[tool] = old_price
+        api.log_warn("PzH Kaufpreis vom Spielmodus vorgegeben: %.2f" % before)
+
+func _scan_cards(row, active):
+    if not row is Array: return
+    for c in row:
+        if not is_instance_valid(c) or not c is Control: continue
+        var menu := c.get("card") is Dictionary
+        var label = c.card.get("name") if menu else c.get("label")
+        if not label is String: continue
+        if not menu and (not "texture" in c or not figures or c.get("tool") != figures.artillery_tool()): continue
+        if not menu and cards.has(c) and label == cards[c].stock:
+            c.label = SHOP_NAME
+            c.tooltip_text = TITLE
+            c.queue_redraw()
             active[c] = true
-            cards[c] = {"stock":c.card,"tooltip":c.tooltip_text,"patched":c.card.duplicate()}
-            c.card = cards[c].patched
-            c.card.name = "PzH 2000"
-            c.tooltip_text = TITLE+" · Test (M119)"
-            c.queue_redraw()
-    for c in cards.keys():
-        if active.has(c):
             continue
-        if is_instance_valid(c) and is_same(c.card,cards[c].patched):
-            c.card = cards[c].stock
-            c.tooltip_text = cards[c].tooltip
-            c.queue_redraw()
+        if cards.has(c) and label == SHOP_NAME and (not menu or is_same(c.card,cards[c].patched)):
+            active[c] = true
+            continue
+        if not label.strip_edges().to_upper().begins_with("M119"): continue
+        active[c] = true
+        var pic = c.get("_pic" if menu else "_image")
+        var field := "tex" if menu else "texture"
+        var saved = {"menu":menu,"tooltip":c.tooltip_text,"stock":c.card if menu else label,
+            "texture":c.get(field),"image":pic.get(field) if is_instance_valid(pic) else null}
+        if menu:
+            saved.patched = c.card.duplicate()
+            saved.patched.name = SHOP_NAME
+            c.card = saved.patched
+        else:
+            c.label = SHOP_NAME
+        cards[c] = saved
+        c.tooltip_text = TITLE
+        c.queue_redraw()
+        api.log_info("PzH Kaufbild aktiv: "+str(c.name))
+
+func _card_image(c,menu,texture,image):
+    var field := "tex" if menu else "texture"
+    var pic = c.get("_pic" if menu else "_image")
+    var changed := false
+    if field in c and c.get(field)!=texture:
+        c.set(field,texture)
+        changed = true
+    if is_instance_valid(pic) and field in pic and pic.get(field)!=image:
+        pic.set(field,image)
+        if pic is CanvasItem: pic.queue_redraw()
+        changed = true
+    if changed:
+        if c.get("_face") is CanvasItem: c._face.queue_redraw()
+        c.queue_redraw()
+
+func _owns_card(c,old):
+    if not is_instance_valid(c): return false
+    if old.menu: return is_same(c.get("card"),old.patched) and c.card.get("name")==SHOP_NAME
+    return c.get("label")==SHOP_NAME and c.get("tool")==figures.artillery_tool()
+
+func _sync_icons():
+    if not photo: return
+    for c in cards:
+        if _owns_card(c,cards[c]):
+            _card_image(c,cards[c].menu,photo,photo)
+
+func _deployment(game,offline=true):
+    var active := {}
+    if is_instance_valid(game):
+        var sandbox = game.get("sandbox")
+        var tray = sandbox.get("_tray") if is_instance_valid(sandbox) else null
+        if is_instance_valid(tray): _scan_cards(tray.get("_cards"),active)
+        var cmd = game.get("command")
+        var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) else null
+        if is_instance_valid(bar) and bar.get("_grid") is Node:
+            _scan_cards(bar._grid.get_children(),active)
+    elif offline and is_inside_tree():
+        var menu = get_tree().root.get_node_or_null("Main/TesterMenu")
+        var picker = menu.find_child("AutoBattler",true,false) if is_instance_valid(menu) else null
+        if is_instance_valid(picker) and picker.is_visible_in_tree() and not picker.get("lobby_mode") and not picker.get("_net_role") and is_instance_valid(picker.get("battle")):
+            var rows = picker.get("_cards")
+            var factions = picker.battle.get("factions")
+            if rows is Array and factions is Array:
+                for i in mini(rows.size(),factions.size()):
+                    if factions[i]==0: _scan_cards(rows[i],active)
+    for c in cards.keys():
+        if active.has(c): continue
+        var old = cards[c]
         cards.erase(c)
+        if not _owns_card(c,old): continue
+        if old.menu: c.card = old.stock
+        else: c.label = old.stock
+        c.tooltip_text = old.tooltip
+        _card_image(c,old.menu,old.texture,old.image)
+        c.queue_redraw()
+    _sync_icons()
 
 func _display(game):
     var cmd = game.get("command") if is_instance_valid(game) else null
@@ -420,6 +526,7 @@ func _display(game):
         original = c.vm.duplicate()
         var vm = original.duplicate()
         vm.name = TITLE
+        if photo: vm.photo = photo
         vm._pzh_test = true
         card.show_hull(vm)
 
@@ -428,11 +535,13 @@ func _process(dt):
         return
     timer -= dt
     if timer>0:
+        _sync_icons()
         return
     timer = 0.2
     if api.is_online_mp():
         _reset()
         return
+    _pricing(api.get_game() if api.is_in_match() else null)
     _deployment(api.get_game())
     if not api.is_in_match():
         _restore_marks()
@@ -457,8 +566,9 @@ func _process(dt):
     _display(api.get_game())
 
 func _reset():
+    _restore_price()
     _restore_marks()
-    _deployment(null)
+    _deployment(null,false)
     _clear_card()
     for id in rigs.keys():
         _restore(id)

@@ -40,11 +40,22 @@ class DirectAdapter extends RefCounted:
         g.fired+=1
         g._reload_left=g.round_gap()
         return true
+class BuyCard extends Control:
+    var label := "M119\nHOWITZER"
+    var tool := 1
+    var texture: Texture2D
+    var _image = TextureRect.new()
+    var _face = self
 class Card extends Control:
+    var tex: Texture2D
+    var _pic = self
     var card := {"name":"M119 105 mm"}
     var vm := {"name":"M119"}
     func show_hull(data): vm=data
 class UI extends Node:
+    var tool_cost := [123.0,637.0]
+    var factor := 1.0
+    func price_of(tool): return tool_cost[tool]*factor
     var vehicles := []
     var soldiers := []
     var smoke := false
@@ -56,6 +67,8 @@ class UI extends Node:
     var _items := []
     var sandbox = self
     var _tray = self
+    var _rts_sidebar = self
+    var _grid = self
     var _cards := []
     var command = self
     var _dossier = self
@@ -70,6 +83,9 @@ class Figures extends RefCounted:
     var data={"0|artillery|12":original,"1|artillery|12":original,"0|tank|7":original}
     func cache(): return data
     func west(): return 0
+    var settings
+    func shop_settings(_team): return settings
+    func artillery_tool(): return 1
     func artillery(): return 12
 func get_vehicles(): return [v]
 func get_game(): return game
@@ -124,6 +140,13 @@ func run():
     root.add_child(mod)
     root.add_child(v)
     root.add_child(game)
+    var buy = BuyCard.new()
+    game.add_child(buy)
+    buy.add_child(buy._image)
+    var east = BuyCard.new()
+    east.label = "D-30"
+    game.add_child(east)
+    east.add_child(east._image)
     game.add_child(game._hull_card)
     game._cards.append(game._hull_card)
     game._hulls.append(v)
@@ -139,16 +162,39 @@ func run():
     rig._breech=Marker3D.new()
     v.add_child(rig._breech)
     mod._mod_init(self)
+    mod.figures.settings = game
     game._items.append(game._hull_card)
     v.set_meta("ctd_d30",true)
     mod._process(1)
     assert(mod.rigs.is_empty())
     v.remove_meta("ctd_d30")
+    assert(game.price_of(1)==800 and game.tool_cost[0]==123)
+    mod._pricing(null)
+    assert(game.price_of(1)==637)
+    game.factor=1.5
+    mod._pricing(game)
+    assert(is_equal_approx(game.price_of(1),800))
+    game.tool_cost[1]=700
+    mod._pricing(null)
+    assert(game.tool_cost[1]==700)
+    game.tool_cost[1]=637
+    game.factor=1.0
+    print("PRICE_OK")
     v.kind=Hull.Kind.OTHER
     mod._process(1)
     assert(mod.rigs.is_empty())
     v.kind=Hull.Kind.ARTILLERY
     mod._process(1)
+    assert(mod.photo and mod.photo.get_width()==600)
+    assert(game._hull_card.tex==mod.photo and game._hull_card.vm.photo==mod.photo)
+    assert(east.label=="D-30" and not east.texture)
+    assert(buy.label=="PzH 2000" and buy.texture==mod.photo and buy._image.texture==mod.photo)
+    buy._image.texture=null
+    mod._process(0.001)
+    assert(buy._image.texture==mod.photo)
+    buy.label="M119\nHOWITZER"
+    mod._deployment(game)
+    assert(buy.label=="PzH 2000")
     assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
     var r=mod.rigs.values()[0]
     assert(v.launcher.reach_max()==650.0 and r.direct_limit==420.0)
@@ -229,8 +275,10 @@ func run():
     assert(gap>=0.999 and gap<1.1)
     online=true
     mod._process(1)
+    assert(game.tool_cost[1]==637)
     assert(figs.data["0|artillery|12"]==figs.original and game._baked_for==0.0)
     assert(stock.layers==1 and rig._muzzle==tip and not is_instance_valid(r.body))
+    assert(not game._hull_card.tex and not buy.texture and not buy._image.texture and buy.label=="M119\nHOWITZER")
     assert(game._hull_card.vm.name=="M119" and game._hull_card.card.name=="M119 105 mm")
     online=false
     var native=preload("res://pzh2000_mock_crew.gd").new(v.launcher,rig)
@@ -396,6 +444,7 @@ func run():
     v.route_queue.clear()
     print("DIRECT_OK")
     mod._mod_unload()
+    assert(game.tool_cost[1]==637)
     assert(figs.data["0|artillery|12"]==figs.original)
     assert(v.launcher.reach_max()==420.0 and v.launcher.rig==rig)
     print("MARK_OK")

@@ -1,4 +1,6 @@
-# Bundeswehr · Panzerhaubitze 2000 – Test 0.3.1
+# Bundeswehr · Panzerhaubitze 2000 – Test 0.3.3
+
+Im westlichen RTS-Einzelspieler kostet die PzH 2000 beim Einstieg 800 Versorgungspunkte. Die Mod verwendet den Artilleriepreis des Spiels. Spielmodi mit einer eigenen festen Preisliste behalten ihren Preis.
 
 Die maximale Reichweite manueller Artillerieaufträge beträgt 650 Spieleinheiten. Mindestreichweite, Sichtweite und automatisches Direktfeuer bleiben unverändert.
 
@@ -8,13 +10,13 @@ Die Automatik prüft die eigene Sicht der PzH, Rauch und Hindernisse. Eine Meldu
 
 Direktfeuer nutzt denselben Munitionsvorrat und dieselbe Nachladezeit wie die Artillerie. Es gibt keinen zusätzlichen Schalter. In DefiladeSE wird die Aktivierung als „Direktfeuer aktiv“ und ein ausgelöster Schuss als „PzH Direktfeuer … Ziel=…“ protokolliert.
 
-Das Symbol über dem Fahrzeug und in der Einheitenleiste verwendet eine aus der GLB erzeugte Seitenansicht mit angehobenem Rohr. Die Kaufbilder bleiben unverändert.
+Das Symbol über dem Fahrzeug und in der Einheitenleiste verwendet eine aus der GLB erzeugte Seitenansicht mit angehobenem Rohr. Kaufkarten und Fahrzeugdetails verwenden ein eigenes farbiges Bild aus derselben GLB.
 
 Turm und Rohr bewegen sich beim Zielen und beim Wechsel in Fahrstellung gleichzeitig. Der Turm dreht mit maximal 45°/s, das Rohr hebt und senkt sich mit maximal 22°/s. Beide Achsen beschleunigen und bremsen separat. Die Ladeautomatik kann währenddessen arbeiten.
 
 Die PzH verwendet eine interne Ladeautomatik. Die zwei Bediener der gezogenen Haubitze müssen zum Laden nicht aussteigen. Die Fahrzeugbesatzung bleibt separat. Das Spiel verwaltet weiterhin Munition und Feueraufträge. Die ersten beiden Schüsse je Fahrzeug nach Aktivierung werden mit der Zahl externer Bediener im DefiladeSE-Protokoll vermerkt.
 
-Eigenständige Einzelspieler-Mod für DefiladeSE. Nach Spielstart unter F9 als „Bundeswehr · Panzerhaubitze 2000 (Test)“ zu finden. In der Sandbox die westliche M119 auswählen. Die Aufstellungskarte heißt bei erkanntem M119-Namen „PzH 2000“. Andere Menüs und Vorschaubilder können weiterhin die M119 zeigen.
+Eigenständige Einzelspieler-Mod für DefiladeSE. Nach Spielstart unter F9 als „Bundeswehr · Panzerhaubitze 2000 (Test)“ zu finden. Im Einzelspieler heißt die westliche M119 auf den Kaufkarten „PzH 2000“.
 
 Die normalen Bewegungs- und Feuerbefehle bleiben erhalten. Die Fahrhilfe beschleunigt vorhandene Fahrbewegungen auf bis zu 8 Spieleinheiten pro Sekunde. Sie kann bei Fahrbefehl aus dem Stand anfahren, wenn die Haubitze in Transportstellung auf einen freien, geraden Weg ausgerichtet ist. Lenkung, Wegfindung, Besatzung, Wechsel der Feuerstellung, Kollisionsform, Schutz und Geschosswerte stammen von der M119. Die 18 Räder drehen sich, die Kettenbänder sind statisch. Die D-30 mit ctd_d30-Markierung bleibt ausgenommen.
 
