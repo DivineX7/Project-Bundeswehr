@@ -5,6 +5,13 @@ const SIZE = 0.87
 var api
 var template
 var icon
+var portrait
+var figures
+var mark
+var marks
+var originals := {}
+var figure_cache
+var logged := false
 var rigs := {}
 var cards := {}
 var selected
@@ -19,8 +26,22 @@ func _mod_init(a):
     if api.has_method("on"): api.on("vehicle_spawned",_spawned)
     var image := Image.load_from_file(api.mod_dir.path_join("Fuchs.png"))
     if image and not image.is_empty():
+        # Small cards overlay a count at top left and the label at the bottom.
+        # Reserve space for both without changing the full dossier portrait.
+        var framed := Image.create(800,480,false,Image.FORMAT_RGBA8)
+        image.convert(Image.FORMAT_RGBA8)
+        framed.blit_rect(image,Rect2i(Vector2i.ZERO,image.get_size()),Vector2i(124,48))
+        framed.generate_mipmaps()
+        icon = ImageTexture.create_from_image(framed)
         image.generate_mipmaps()
-        icon = ImageTexture.create_from_image(image)
+        portrait = ImageTexture.create_from_image(image)
+    var profile := Image.load_from_file(api.mod_dir.path_join("FuchsMark.png"))
+    if profile and not profile.is_empty():
+        profile.generate_mipmaps()
+        mark = ImageTexture.create_from_image(profile)
+        if api.has_method("load_script"):
+            var bridge = api.load_script("figures.gd")
+            if bridge: figures = bridge.new()
     template = api.load_gltf("Fuchs.glb")
     if not template or not template.find_child("DoorR",true,false):
         api.log_warn("TPz Fuchs model unavailable")
@@ -204,7 +225,43 @@ func _release(current):
         c.tooltip_text = old[4]
         c.queue_redraw()
 
+func _restore_marks():
+    if figure_cache is Dictionary:
+        for key in originals:
+            if figure_cache.get(key)==mark:
+                figure_cache[key] = originals[key]
+        if is_instance_valid(marks): marks.set("_baked_for",0.0)
+    originals.clear()
+    figure_cache = null
+    marks = null
+    logged = false
+
+func _sync_marks(cmd):
+    if not figures or not mark: return
+    var next = cmd.get("_unit_marks") if is_instance_valid(cmd) else null
+    if not is_instance_valid(cmd):
+        _restore_marks()
+        return
+    var cache = figures.cache()
+    if not cache is Dictionary: return
+    if not is_same(figure_cache,cache):
+        _restore_marks()
+        figures.prepare()
+        figure_cache = cache
+    var key = figures.key()
+    var dirty = marks != next
+    marks = next
+    if cache.has(key) and cache[key]!=mark:
+        originals[key] = cache[key]
+        cache[key] = mark
+        dirty = true
+    if dirty and is_instance_valid(marks): marks.set("_baked_for",0.0)
+    if not logged and is_instance_valid(marks) and cache.has(key):
+        api.log_info("Fuchs marker "+key+" ready. APC entries: "+str(cache.keys().filter(func(k): return str(k).begins_with("0|") and str(k).ends_with("|1"))))
+        logged = true
+
 func _scan(game,cmd,offline):
+    _sync_marks(cmd if offline else null)
     var current := {}
     var live := {}
     if is_instance_valid(game):
@@ -252,7 +309,7 @@ func _hud(cmd):
     vm.name = TITLE
     if vm.get("arms") is Array:
         vm.arms = vm.arms.filter(func(row): return not (row is Dictionary and str(row.get("word","")).to_upper() in ["HEAVY MG","HMG","MG3"]))
-    if icon: vm.photo = icon
+    if portrait: vm.photo = portrait
     c.show_hull(vm)
 
 func _process(dt):
@@ -274,6 +331,7 @@ func _process(dt):
 
 func _mod_unload():
     set_process(false)
+    _restore_marks()
     _clear_card()
     _release({})
     for id in rigs.keys(): _remove(id)

@@ -1,5 +1,8 @@
 extends SceneTree
 const APC = preload("res://vehicle_stub.gd")
+class Marks extends Node:
+    var _baked_for := 1.0
+    var _unit_marks = self
 class Card extends Control:
     var vm = {"name":"Utility Vehicle","arms":[{"word":"HEAVY MG"},{"word":"CRATES","n":7},{"word":"CABIN","say":"0 / 14"}]}
     var _hulls := []
@@ -7,6 +10,20 @@ class Card extends Control:
     var _dossier = self
     func show_hull(data): vm=data
 var mod_dir
+func load_script(file):
+    var script = GDScript.new()
+    var source = FileAccess.get_file_as_string(mod_dir.path_join(file))
+    script.source_code = source.replace("extends RefCounted", """extends RefCounted
+class Vehicle:
+    enum Kind {APC=1}
+class Faction:
+    enum Kind {BLUE=0}
+class UnitFigures:
+    static var _tex := {"0|apc|1":ImageTexture.new(),"1|apc|1":"east","0|bradley|9":"marder"}
+    static func texture(_side,_role,_kind): pass
+""")
+    assert(script.reload()==OK)
+    return script
 func log_info(s): print(s)
 func log_warn(s): print(s)
 func load_gltf(path):
@@ -23,6 +40,19 @@ func run():
     var mod = src.new()
     root.add_child(mod)
     mod._mod_init(self)
+    mod.set_process(false)
+    assert(mod.icon.get_size()==Vector2(800,480))
+    assert(mod.portrait.get_size()==Vector2(600,360))
+    var marks = Marks.new()
+    root.add_child(marks)
+    var cache = mod.figures.cache()
+    var stock = cache["0|apc|1"]
+    mod._sync_marks(marks)
+    assert(cache["0|apc|1"]==mod.mark and marks._baked_for==0.0)
+    assert(cache["1|apc|1"]=="east" and cache["0|bradley|9"]=="marder")
+    marks._baked_for = 1.0
+    mod._sync_marks(marks)
+    assert(marks._baked_for==1.0)
     var v = APC.new()
     root.add_child(v)
     var parent = v
@@ -97,8 +127,11 @@ func run():
     root.add_child(card)
     card._hulls = [v]
     mod._hud(card)
+    assert(card.vm.photo==mod.portrait)
     assert(card.vm.name=="TPz Fuchs" and card.vm.arms[0].n==7 and card.vm.arms[1].say=="0 / 14")
     mod._mod_unload()
+    assert(cache["0|apc|1"]==stock and marks._baked_for==0.0)
+    marks.free()
     assert(hull.layers==1 and parent.position.is_zero_approx() and card.vm.name=="Utility Vehicle" and card.vm.arms.size()==3)
     assert(v.get_script()==APC and v.passengers==1 and v.crates==7)
     assert(is_same(v.utility,utility) and v.utility.wounded.is_empty() and v.utility.prisoners.is_empty())
