@@ -3,3 +3,5 @@
 *.png binary
 *.wav binary
 *.dxt1 binary
+# Unified diffs prefix context lines with a space.
+werkzeug/patria-ctd-2.5.1.patch whitespace=-space-before-tab,-blank-at-eol

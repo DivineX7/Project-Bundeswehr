@@ -1,0 +1,69 @@
+--- a/features/vehicles/hull_07_bridge_crew_hits.inc
++++ b/features/vehicles/hull_07_bridge_crew_hits.inc
+@@ -108,6 +108,11 @@
+ 			ctx.bullet_source = self
+ 		var prior_kit := ctd_active_mg
+ 		ctd_active_mg = _mg_cls
++		if kind == Kind.STRYKER and has_meta(&"_bw_patria_hmg"):
++			var patria_audio: Callable = get_meta(&"_bw_patria_hmg")
++			if patria_audio.is_valid() and patria_audio.call(sound_db):
++				sound_db = -80.0
++			sound = Game.Sfx.HULL_HMG
+ 		var fired := super._shoot_mg_at(origin, at, smoke_every, reach, sound, sound_db)
+ 		ctd_active_mg = prior_kit
+ 		if ctx != null:
+--- a/features/vehicles/tanks_dossier.gd
++++ b/features/vehicles/tanks_dossier.gd
+@@ -168,7 +168,52 @@
+ 		hull_card.show_hull(vm)
+ 
+ 
++# Resolve only active replacements. Future bundeswehr_* mods can expose
++# TITLE and rigs keyed by vehicle instance ID, just like the single card.
++static func _bw_vehicle_title(hull: Vehicle) -> String:
++	if not Engine.has_meta(&"call_to_defilade"):
++		return ""
++	var ctd = Engine.get_meta(&"call_to_defilade")
++	if not is_instance_valid(ctd):
++		return ""
++	var api = ctd.get("api")
++	if not is_instance_valid(api) or api.is_online_mp():
++		return ""
++	var se = api.get("_se")
++	if not is_instance_valid(se) or not se.get("mods") is Dictionary:
++		return ""
++	var id := hull.get_instance_id()
++	var registry: Dictionary = se.mods
++	for key in registry:
++		if not str(key).begins_with("bundeswehr_"):
++			continue
++		var rec: Dictionary = registry[key]
++		var instance = rec.get("instance")
++		if rec.get("status") != "loaded" or not is_instance_valid(instance):
++			continue
++		# The older combined mod keeps both names in its display script.
++		if key == "bundeswehr_marder_test":
++			var ui = instance.get("_display")
++			if not is_instance_valid(ui):
++				continue
++			if instance._rigs.has(id):
++				return ui.TITLE
++			if instance._leopards.has(id) and not hull.has_meta(&"ctd_tank"):
++				return ui.LEO
++			continue
++		var rigs = instance.get("rigs")
++		if rigs is Dictionary and rigs.has(id):
++			var title = instance.get_script().get_script_constant_map().get("TITLE")
++			if title is String and not title.is_empty():
++				return title
++	return ""
++
++
+ static func _hull_row(row: Dictionary, hull: Vehicle) -> Dictionary:
++	var title := _bw_vehicle_title(hull)
++	if not title.is_empty():
++		row.name = title
++		return row
+ 	if hull.has_meta(&"ctd_zil131"):
+ 		row.name = hull.label()
+ 	elif hull.kind == Vehicle.Kind.EXCAVATOR:
