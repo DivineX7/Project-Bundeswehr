@@ -6,7 +6,7 @@ The MG fires at 600 rpm within bursts, with pauses of 0.45–0.95 seconds. It ke
 
 ## Install
 
-Copy this directory into the game's `mods` directory as `bundeswehr_patria`. Check that `mods/bundeswehr_patria/mod.json` exists.
+
 
 ## Call to Defilade 2.5.1
 

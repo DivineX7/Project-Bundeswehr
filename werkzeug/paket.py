@@ -1,21 +1,37 @@
-"""Package only runtime assets, with a byte-for-byte readback."""
-from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+"""Build the single DefiladeSE mod and verify the archived files."""
 import json
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 base = Path(__file__).resolve().parents[1]
-manifest = json.loads((base/"mod.json").read_text(encoding="utf-8"))
-names = ["mod.json", manifest["entry"], "balance.gd", "display.gd", "Marder-Icon.png", "Marder-Mark.png", "Leopard-Icon.png", "Marder.glb", "Leerlauf.wav", "Motor.wav", "Ketten.wav", "sounds/MILAN-C.wav", "sounds/Rampe-B-Oeffnen.wav", "sounds/Rampe-B-Schliessen.wav", "README.md"]
-names += [f"sounds/{weapon}-B-{i}.wav" for weapon,count in [("20mm",5),("MG3",8)] for i in range(1,count+1)]
-prefix = "mods/bundeswehr_marder_test/"
-assert manifest["id"] == "bundeswehr_marder_test" and manifest["entry"] == "main.gd"
-out = base/"Marder-Test.zip"
-with ZipFile(out,"w",compression=ZIP_DEFLATED) as z:
-    for name in names:
-        z.write(base/name, prefix+name)
-with ZipFile(out) as z:
-    assert z.testzip() is None
-    assert z.namelist() == [prefix+name for name in names]
-    for name in names:
-        assert z.read(prefix+name) == (base/name).read_bytes()
-print(out.name,out.stat().st_size,"bytes, ZIP OK")
+manifest = json.loads((base / "mod.json").read_text(encoding="utf-8"))
+prefix = "mods/bundeswehr/"
+if manifest["id"] != "bundeswehr":
+    raise ValueError("Unexpected mod ID")
+files = [base / name for name in ("mod.json", manifest["entry"], "README.md")]
+parts = sorted(p.parent for p in base.glob("*/quelle.json"))
+if len(parts) != 13:
+    raise ValueError(f"Expected 13 components, found {len(parts)}")
+for part in parts:
+    if not (part / "main.gd").is_file():
+        raise FileNotFoundError(part / "main.gd")
+    for path in sorted(part.rglob("*")):
+        if path.is_file() and path.suffix.lower() in {
+            ".gd", ".gdshader", ".glb", ".dxt1", ".png", ".wav", ".md", ".txt", ".json"
+        }:
+            if path.name == "mod.json":
+                raise ValueError(f"Duplicate mod manifest in {part}")
+            files.append(path)
+
+out = base / f"Bundeswehr-{manifest['version']}.zip"
+entries = {prefix + p.relative_to(base).as_posix(): p for p in files}
+with ZipFile(out, "w", compression=ZIP_DEFLATED) as archive:
+    for name, path in entries.items():
+        archive.write(path, name)
+with ZipFile(out) as archive:
+    if archive.namelist() != list(entries):
+        raise ValueError("Unexpected ZIP contents")
+    for name, path in entries.items():
+        if archive.read(name) != path.read_bytes():
+            raise ValueError(name)
+print(out.name, len(entries), "files, ZIP OK")

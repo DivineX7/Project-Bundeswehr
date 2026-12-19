@@ -7,7 +7,7 @@ Bearbeitung für Defilade mit neuer Ausrichtung, Skalierung, getrennten Rädern,
 
 ## Installation und Werkzeuge
 
-Den Ordner `zetros` als `mods/bundeswehr_zetros` neben Defilade.exe installieren.
+
 
 - `python werkzeug/zetros.py <Original-GLB>` erzeugt das Modell mit NumPy aus der oben verlinkten Quelle.
 - `node werkzeug/zetros-icon.cjs` rendert die beiden Icons mit Playwright und Edge.

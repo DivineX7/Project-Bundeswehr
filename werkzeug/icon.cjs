@@ -5,7 +5,7 @@ const {chromium} = require(process.argv[2] || 'playwright');
 const base = path.dirname(__dirname);
 const read = (file,enc='utf8') => fs.readFileSync(path.join(base,file),enc);
 const libs = read('Marder-3D.html').split('<script>')[1].split('</script>')[0];
-const bytes = read('Marder.glb','base64');
+const bytes = read('marder_test/Marder.glb','base64');
 (async()=>{
   const browser = await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']});
   try {
@@ -47,7 +47,7 @@ const bytes = read('Marder.glb','base64');
       const mark=take(12,.13,0,7.36,3.68,384,192);
       return {icon,rear,mark};
     },bytes);
-    for (const [file,key] of (process.argv.includes('--mark-only') ? [['Marder-Mark.png','mark']] : [['Marder-Icon.png','icon'],['werkzeug/Rampe.png','rear'],['Marder-Mark.png','mark']]))
+    for (const [file,key] of (process.argv.includes('--mark-only') ? [['marder_test/Marder-Mark.png','mark']] : [['marder_test/Marder-Icon.png','icon'],['werkzeug/Rampe.png','rear'],['marder_test/Marder-Mark.png','mark']]))
       fs.writeFileSync(path.join(base,file),Buffer.from(render[key],'base64'));
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

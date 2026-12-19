@@ -26,7 +26,7 @@ func _mod_init(service):
 func _provider(key):
     var provider = providers.get(key)
     if not is_instance_valid(provider):
-        provider = api.get_se().get_node_or_null("Mod_bundeswehr_"+key)
+        provider = get_parent().get_node_or_null("Mod_bundeswehr_"+key)
         providers[key] = provider
     return provider
 

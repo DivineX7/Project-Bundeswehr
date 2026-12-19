@@ -1,7 +1,7 @@
 # Bundeswehr – Tiger UHT 0.1.1
 
-Eigenständige Einzelspieler-Mod für DefiladeSE. Der Ordner `tiger` wird als
-`mods/bundeswehr_tiger` installiert. Die anderen Bundeswehr-Module sind optional.
+
+
 
 Das Modell stammt aus der bereitgestellten Datei
 `tiger_uht_pars_atgm__bundeswehr_warno_mod.glb` von rran81.

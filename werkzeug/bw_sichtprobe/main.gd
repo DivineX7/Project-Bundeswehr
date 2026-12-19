@@ -28,7 +28,7 @@ func _process(_delta):
         return
     next = Time.get_ticks_msec()+300
     var g = api.get_game()
-    var mod = api.get_se().get_node_or_null("Mod_bundeswehr_marder_test")
+    var mod = api.get_se().get_node_or_null("Mod_bundeswehr/Mod_bundeswehr_marder_test")
     var sandbox = is_instance_valid(g) and api.is_in_match() and not api.is_online_mp() and g.get("cfg") != null and int(g.cfg.mode)==MatchConfig.Mode.SANDBOX and is_instance_valid(g.get("arena")) and not g.match_over
     var note = str("Sandbox=",sandbox," Mod=",is_instance_valid(mod))
     var v = null
@@ -69,8 +69,8 @@ func _process(_delta):
     var cmd = req.get_slice(" ",0)
     if cmd == "reload" and mod:
         var se = api.get_se()
-        se.unload_mod("bundeswehr_marder_test")
-        se._load_single_mod(se.mods["bundeswehr_marder_test"])
+        se.unload_mod("bundeswehr")
+        se._load_single_mod(se.mods["bundeswehr"])
     if v == null: return
     if mod and cmd in ["on","off"]:
         mod._toggle(cmd=="on")

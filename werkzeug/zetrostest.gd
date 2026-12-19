@@ -3,7 +3,7 @@ func _mod_init(api):
     if "--zetros-test" in OS.get_cmdline_user_args(): check.call_deferred(api)
 
 func check(api):
-    var mod = api.get_se().get_node("Mod_bundeswehr_zetros")
+    var mod = api.get_se().get_node("Mod_bundeswehr/Mod_bundeswehr_zetros")
     var v = Vehicle.new()
     v.kind = Vehicle.Kind.TRUCK
     v.team = 0

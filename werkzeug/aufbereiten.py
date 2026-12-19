@@ -152,5 +152,5 @@ meta = json.dumps(doc, separators=(",",":")).encode()
 meta += b" " * (-len(meta)%4)
 glb = struct.pack("<4sIII4s",b"glTF",2,28+len(meta)+len(blob),len(meta),b"JSON") + meta
 glb += struct.pack("<I4s", len(blob), b"BIN\0") + blob
-(BASE/"Marder.glb").write_bytes(glb)
+(BASE/"marder_test/Marder.glb").write_bytes(glb)
 print(f"{faces} triangles, {len(glb)} bytes, {len(doc['meshes'])} meshes")

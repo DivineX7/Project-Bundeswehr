@@ -1,5 +1,17 @@
 extends SceneTree
 const APC = preload("res://vehicle_stub.gd")
+class Truck extends Node3D:
+    var kind = 6
+    var team = 1
+    var crates = 12
+class Tile extends Control:
+    var tool = 22
+    var texture
+    var label = "AMMO TRUCK"
+    var _image = TextureRect.new()
+    var card
+    var tex
+    var _pic = self
 class Marks extends Node:
     var _baked_for := 1.0
     var _unit_marks = self
@@ -15,7 +27,11 @@ func load_script(file):
     var source = FileAccess.get_file_as_string(mod_dir.path_join(file))
     script.source_code = source.replace("extends RefCounted", """extends RefCounted
 class Vehicle:
-    enum Kind {APC=1}
+    enum Kind {APC=1, AMMO=6}
+class Game:
+    static func faction_of(team): return team
+class CommandLayer:
+    enum Tool {AMMO_TRUCK=22}
 class Faction:
     enum Kind {BLUE=0}
 class UnitFigures:
@@ -43,16 +59,74 @@ func run():
     mod.set_process(false)
     assert(mod.icon.get_size()==Vector2(800,480))
     assert(mod.portrait.get_size()==Vector2(600,360))
+    assert(mod.ammo_icon != mod.icon and mod.ammo_icon.get_size()==Vector2(800,480))
+    assert(mod.ammo_portrait != mod.portrait and mod.ammo_portrait.get_size()==Vector2(600,360))
     var marks = Marks.new()
     root.add_child(marks)
     var cache = mod.figures.cache()
     var stock = cache["0|apc|1"]
+    var stock_truck = ImageTexture.new()
+    cache["0|ammo|6"] = stock_truck
+    cache["1|ammo|6"] = "east"
     mod._sync_marks(marks)
     assert(cache["0|apc|1"]==mod.mark and marks._baked_for==0.0)
     assert(cache["1|apc|1"]=="east" and cache["0|bradley|9"]=="marder")
     marks._baked_for = 1.0
     mod._sync_marks(marks)
     assert(marks._baked_for==1.0)
+    assert(cache["0|ammo|6"]==mod.mark and cache["1|ammo|6"]=="east")
+    var truck = Truck.new()
+    root.add_child(truck)
+    assert(not mod._eligible(truck))
+    truck.team = 0
+    assert(mod._eligible(truck))
+    var model = Node3D.new()
+    model.name = "Model"
+    truck.add_child(model)
+    var cab = MeshInstance3D.new()
+    cab.mesh = BoxMesh.new()
+    model.add_child(cab)
+    mod._attach(truck)
+    var rig = mod.rigs[truck.get_instance_id()]
+    truck.position.z -= 1
+    mod._animate(rig,.2)
+    assert(cab.layers==0 and rig.parts.Roll6.rotation.x<0 and truck.crates==12)
+    var dossier = Card.new()
+    root.add_child(dossier)
+    dossier._hulls = [truck]
+    dossier.vm.name = "Ammo Truck"
+    mod._hud(dossier)
+    assert(dossier.vm.photo==mod.ammo_portrait and dossier.vm.name=="Ammo Truck" and dossier.vm.arms.size()==3)
+    mod._clear_card()
+    dossier.free()
+    mod._remove(truck.get_instance_id())
+    assert(cab.layers==1)
+    truck.free()
+    var tile = Tile.new()
+    root.add_child(tile)
+    tile.add_child(tile._image)
+    tile.tooltip_text = "Supply"
+    mod._patch([tile],{},false)
+    assert(tile.texture==null)
+    mod._patch([tile],{})
+    assert(tile.texture==mod.ammo_icon and tile.label=="AMMO TRUCK" and tile.tooltip_text=="Supply")
+    tile._image.texture = null
+    var stock_icon = ImageTexture.new()
+    var sidebar = {22:stock_icon}
+    mod._rts_cache = sidebar
+    mod._sync_rts_icons()
+    assert(sidebar[22]==mod.ammo_icon)
+    mod._bind_rts_cache(null)
+    assert(sidebar[22]==stock_icon)
+    assert(tile._image.texture==mod.ammo_icon)
+    mod._release({})
+    assert(tile.texture==null and tile._image.texture==null)
+    tile.card = {"name":"Ammo Truck","tool":22,"vehicle":true}
+    mod._patch([tile],{})
+    assert(tile.tex==mod.ammo_icon and tile.card.name=="Ammo Truck")
+    mod._release({})
+    assert(tile.tex==null)
+    tile.free()
     var v = APC.new()
     root.add_child(v)
     var parent = v
@@ -130,6 +204,7 @@ func run():
     assert(card.vm.photo==mod.portrait)
     assert(card.vm.name=="TPz Fuchs" and card.vm.arms[0].n==7 and card.vm.arms[1].say=="0 / 14")
     mod._mod_unload()
+    assert(cache["0|ammo|6"]==stock_truck)
     assert(cache["0|apc|1"]==stock and marks._baked_for==0.0)
     marks.free()
     assert(hull.layers==1 and parent.position.is_zero_approx() and card.vm.name=="Utility Vehicle" and card.vm.arms.size()==3)

@@ -1,9 +1,9 @@
 {
-  "id": "bundeswehr_marder_test",
-  "name": "Bundeswehr · Marder",
-  "version": "0.3.10",
-  "author": "Bundeswehr-Prototyp · Modell von LM3D (lm9241221)",
-  "description": "Einzelspieler. Ersetzt den Bradley durch den Marder 1A3 mit animiertem Laufwerk, dynamischen Motor- und Kettengeräuschen, Heckklappe mit Sound, MG3 und MILAN. Eigene Schussgeräusche für 20 mm, MG3 und MILAN. Das Balancing ist für das Grundspiel ausgelegt.",
+  "id": "bundeswehr",
+  "name": "Bundeswehr",
+  "version": "1.0.0",
+  "author": "Bundeswehr-Team · Modellnachweise in den Modulordnern",
+  "description": "Infanterie, Marder und Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado, MARS und Fahrzeugporträts. Für Einzelspieler. Infanterie im Multiplayer experimentell.",
   "priority": 150,
   "entry": "main.gd"
 }

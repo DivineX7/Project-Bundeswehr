@@ -42,8 +42,12 @@ const bytes = read('fuchs/Fuchs.glb','base64');
       scene.overrideMaterial = null;
       model.getObjectByName('DoorL').rotation.y=-1.7; model.getObjectByName('DoorR').rotation.y=1.7;
       const rear=take(6,3.8,11,10,6,900,540);
-      return {icon,rear,mark};
+      const ammo=take(10,4,9,8.7,5.22,600,360);
+      return {icon,rear,mark,ammo};
     },bytes);
+    if (!process.argv.includes('--mark-only'))
+      fs.writeFileSync(path.join(base,'fuchs/FuchsAmmo.png'),Buffer.from(render.ammo,'base64'));
+    if (process.argv.includes('--ammo-only')) return;
     fs.writeFileSync(path.join(base,'fuchs/FuchsMark.png'),Buffer.from(render.mark,'base64'));
     if (process.argv.includes('--mark-only')) return;
     for (const [file,key] of [['fuchs/Fuchs.png','icon'],['werkzeug/FuchsRear.png','rear']])

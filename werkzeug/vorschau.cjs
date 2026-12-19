@@ -8,5 +8,5 @@ const libs='/* '+get('LICENSE')+' */\n'+sources.map(get).join('\n;\n');
 const html=fs.readFileSync(path.join(__dirname,'vorschau.html'),'utf8')
   .replace('    scene.add(model);',()=>require('./tarnung.cjs')+'\n    scene.add(model);')
   .replace('/* THREE_LIBS */',()=>libs)
-  .replace('@@GLB@@',fs.readFileSync(path.join(root,'Marder.glb')).toString('base64'));
+  .replace('@@GLB@@',fs.readFileSync(path.join(root,'marder_test/Marder.glb')).toString('base64'));
 fs.writeFileSync(path.join(root,'Marder-3D.html'),html);

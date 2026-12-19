@@ -1,6 +1,6 @@
 # Bundeswehr · Infanterie
 
-Eigenständige Grafik-Mod für Defilade mit DefiladeSE. Den Ordner unter `mods/bundeswehr_infanterie` installieren. Im F9-Menü „Bundeswehr · Infanterie“ auswählen. Reguläre WEST Riflemen erscheinen automatisch als Panzergrenadiere.
+Reguläre WEST Riflemen erscheinen automatisch als Panzergrenadiere.
 
 Multiplayer ist experimentell. Die Mod wendet die lokale Darstellung auch in Online- und LAN-Partien an, wenn DefiladeSE die Soldaten bereitstellt. Ein Test mit mehreren Spielern steht aus.
 
