@@ -24,7 +24,7 @@ func _mod_init(mod_api):
     api.register_setting("panzergrenadier", {
         "type": "bool", "default": true,
         "label": "WEST-Flecktarn, G36 und G28",
-        "description": "Flecktarn für alle WEST-Rollen. Riflemen erhalten das G36, Sniper das G28. Multiplayer experimentell.",
+        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28. Multiplayer experimentell.",
         "callback": toggle
     })
     toggle(bool(api.get_setting("panzergrenadier", true)))
@@ -191,11 +191,11 @@ func _restore_sniper(id):
         r.gun.material_override = r.override
         r.gun.set_surface_override_material(0, r.surface)
 
-func _fit(model, id, west: bool, rifleman: bool):
+func _fit(model, id, west: bool, use_g36: bool):
     var body = model.find_child("Body" if west else "Soldier_body", true, false) as MeshInstance3D
     if not body or not body.mesh or body.material_override or body.mesh.get_surface_count() < 1:
         return
-    var gun := _rifle(model) if rifleman else null
+    var gun := _rifle(model) if use_g36 else null
     if not west and not gun:
         return
     var jacket := _west_skin(body) if west else _skin(body, false)
@@ -210,7 +210,7 @@ func _fit(model, id, west: bool, rifleman: bool):
         if not helmet:
             return
         clothes.append([head, head.get_surface_override_material(0), helmet])
-    var rig := {"model": model, "gun": gun, "rifleman": rifleman, "clothes": clothes}
+    var rig := {"model": model, "gun": gun, "use_g36": use_g36, "clothes": clothes}
     if gun:
         rig.mesh = gun.mesh
         rig.pose = gun.transform
@@ -276,20 +276,23 @@ func _process(delta):
         if s.cls.kind == SoldierClass.Kind.SNIPER:
             active_snipers[id] = true
             _fit_sniper(s, id)
-        var rifleman: bool = s.cls.kind == SoldierClass.Kind.RIFLEMAN
         var model = s.get("_model")
         if not is_instance_valid(model):
             continue
         var west = model.name in [&"mc_1", &"mc_2", &"mc_3", &"mc_4", &"mc_5", &"mc_crew"]
-        if not west and (not rifleman or model.name != &"Swat"):
+        if not west and (s.cls.kind != SoldierClass.Kind.RIFLEMAN or model.name != &"Swat"):
             continue
+        var use_g36: bool = s.cls.kind not in [
+            SoldierClass.Kind.LMG, SoldierClass.Kind.MARKSMAN,
+            SoldierClass.Kind.SNIPER, SoldierClass.Kind.SPOTTER
+        ]
         active[id] = true
         if rigs.has(id):
             var r = rigs[id]
-            if r.model == model and r.rifleman == rifleman and (r.gun == null or (is_instance_valid(r.gun) and r.gun.mesh == weapon and r.gun.is_inside_tree())):
+            if r.model == model and r.use_g36 == use_g36 and (r.gun == null or (is_instance_valid(r.gun) and r.gun.mesh == weapon and r.gun.is_inside_tree())):
                 continue
             _restore(id)
-        _fit(model, id, west, rifleman)
+        _fit(model, id, west, use_g36)
     for id in snipers.keys():
         if not active_snipers.has(id):
             _restore_sniper(id)

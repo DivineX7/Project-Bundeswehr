@@ -25,7 +25,8 @@ func load_gltf(path):
     loads += 1
     var doc := GLTFDocument.new()
     var state := GLTFState.new()
-    assert(doc.append_from_file(mod_dir.path_join(path),state) == OK)
+    var err := doc.append_from_file(mod_dir.path_join(path), state)
+    assert(err == OK)
     return doc.generate_scene(state)
 
 func load_script(file):
@@ -33,6 +34,7 @@ func load_script(file):
     var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
     var script := GDScript.new()
     script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7").replace("SoldierClass.Kind.SNIPER", "9")
+    script.source_code = script.source_code.replace("SoldierClass.Kind.LMG", "10").replace("SoldierClass.Kind.MARKSMAN", "11").replace("SoldierClass.Kind.SPOTTER", "12")
     assert(script.reload() == OK)
     return script
 
@@ -128,8 +130,28 @@ func run():
         west.cls.kind = 8
         unit._process(1)
         assert(body.get_active_material(0) is ShaderMaterial)
-        assert(west._model.get_node("blue_ac_g0").mesh is BoxMesh)
-        west._model.get_node("blue_ac_g0").free()
+        var m4 = west._model.get_node("blue_ac_g0")
+        assert(m4.mesh == gun.mesh)
+        var launcher := MeshInstance3D.new()
+        launcher.name = "Launcher"
+        var tube := CylinderMesh.new()
+        launcher.mesh = tube
+        west._model.add_child(launcher)
+        for special in [10, 11, 12, 9]:
+            west.cls.kind = special
+            unit._process(1)
+            assert(m4.mesh is BoxMesh and m4.position == Vector3(.1,.2,.3))
+            west.cls.kind = 8
+            unit._process(1)
+            assert(m4.mesh == gun.mesh and m4.transform == pose)
+            assert(launcher.mesh == tube)
+        west.team = 1
+        unit._process(1)
+        assert(m4.mesh is BoxMesh and m4.material_override is StandardMaterial3D)
+        west.team = 0
+        unit._process(1)
+        assert(m4.mesh == gun.mesh)
+        m4.free()
         west.dead = true
         unit._process(1)
         assert(body.get_active_material(0) == material)
