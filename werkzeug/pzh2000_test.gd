@@ -1,0 +1,419 @@
+extends SceneTree
+const DIR = "res://../pzh2000/"
+class Rig extends RefCounted:
+    var root: Node3D
+    var _muzzle: Marker3D
+    var _breech: Marker3D
+    func valid(): return true
+    func hitch_now(): pass
+class Gun extends Node3D:
+    enum State {IDLE,LAYING,FIRING}
+    var state := State.FIRING
+    var owed := 2
+    var masked_now := false
+    enum Stance {PACKED,DEPLOYED}
+    var _stance := Stance.PACKED
+    var target := Vector3.INF
+    var rig := Rig.new()
+    var rounds := 14
+    var crew
+    var fired := 0
+    var _reload_left := 0.0
+    var _want_heavy_elev := 0.6
+    func round_gap(): return 10.0
+    func reach_max(): return 420.0
+    func busy(): return state!=State.IDLE
+    func on_errand(): return false
+    func attempt_shot(dt):
+        crew.want_fire=false
+        crew.tick(dt)
+        if not crew.take_pull():
+            return false
+        fired+=1
+        owed-=1
+        rounds-=1
+        return true
+class Hull extends CharacterBody3D:
+    enum Kind {OTHER,ARTILLERY}
+    var kind := Kind.ARTILLERY
+    var clear := true
+    func _corridor_clear(_a,_b): return clear
+    var launcher := Gun.new()
+    var dead := false
+    var tracks_dead := false
+    var fuel_dry := false
+    var mobility := 1.0
+    var net_puppet := false
+    var odometer := 0.0
+    var dest := Vector3(0,0,-80)
+    var game
+    var team := 0
+    var route_queue := []
+    var ordered := true
+    var eyes := true
+    var heli
+    func has_orders(): return ordered
+    func _can_see(_from,_who): return eyes
+    func _sees_hull(_from,_who): return eyes
+    func sight_point(): return global_position+Vector3.UP
+class Man extends Node3D:
+    var team := 1
+    var dead := false
+    var downed := false
+    var cuffed := false
+    var surrendered := false
+    var carrier
+    func stowed(): return false
+    func chest_position(): return global_position+Vector3.UP
+class DirectAdapter extends RefCounted:
+    func sight(_v): return 100.0
+    func shoot(g,_v,_from,_to,_bore):
+        g.rounds-=1
+        g.fired+=1
+        g._reload_left=g.round_gap()
+        return true
+class Card extends Control:
+    var card := {"name":"M119 105 mm"}
+    var vm := {"name":"M119"}
+    func show_hull(data): vm=data
+class UI extends Node:
+    var vehicles := []
+    var soldiers := []
+    var smoke := false
+    func smoke_blocks(_a,_b): return smoke
+    func near(_at,_range): return soldiers
+    var _unit_marks = self
+    var _baked_for = 2.0
+    var _unit_roster = self
+    var _items := []
+    var sandbox = self
+    var _tray = self
+    var _cards := []
+    var command = self
+    var _dossier = self
+    var _hulls := []
+    var _hull_card = Card.new()
+var game := UI.new()
+var v := Hull.new()
+var online := false
+var mod_dir=ProjectSettings.globalize_path(DIR).simplify_path()
+class Figures extends RefCounted:
+    var original=ImageTexture.new()
+    var data={"0|artillery|12":original,"1|artillery|12":original,"0|tank|7":original}
+    func cache(): return data
+    func west(): return 0
+    func artillery(): return 12
+func get_vehicles(): return [v]
+func get_game(): return game
+func get_player_team(): return 0
+func is_in_match(): return true
+func is_online_mp(): return online
+func log_info(s): print(s)
+func log_error(s): push_error(s)
+func log_warn(s): push_warning(s)
+func load_script(file):
+    if file=="direct_game.gd": return DirectAdapter
+    if file=="figures.gd":
+        return Figures
+    var script=GDScript.new()
+    script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+file).simplify_path()).replace("res://scripts/units/howitzer_crew.gd","res://pzh2000_mock_crew.gd")
+    if script.reload()!=OK:
+        return null
+    return script
+func load_gltf(file):
+    var doc=GLTFDocument.new()
+    var state=GLTFState.new()
+    var err=doc.append_from_file(ProjectSettings.globalize_path(DIR+file).simplify_path(),state)
+    assert(err==OK)
+    return doc.generate_scene(state)
+func _initialize():
+    call_deferred("run")
+func add_box(body):
+    var shape=CollisionShape3D.new()
+    shape.shape=BoxShape3D.new()
+    body.add_child(shape)
+func run():
+    var script=GDScript.new()
+    script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+"main.gd").simplify_path())
+    if script.reload()!=OK:
+        quit(1)
+        return
+    var mod=script.new()
+    for hz in [30,60,120]:
+        var axis={"yaw_speed":0.0}
+        var angle=deg_to_rad(170)
+        var elapsed=0.0
+        while elapsed<2.0 and abs(angle_difference(angle,deg_to_rad(-170)))>0.00001:
+            var next=mod._slew(axis,"yaw_speed",angle,deg_to_rad(-170),mod.TRAVERSE_RATE,1.0/hz)
+            var step=angle_difference(angle,next)
+            assert(step>=-0.00001 and step<=mod.TRAVERSE_RATE/hz+0.00001)
+            angle=next
+            elapsed+=1.0/hz
+        assert(elapsed>0.5 and elapsed<0.8)
+        print("Short arc at ",hz," Hz: ",elapsed)
+    root.add_child(mod)
+    root.add_child(v)
+    root.add_child(game)
+    game.add_child(game._hull_card)
+    game._cards.append(game._hull_card)
+    game._hulls.append(v)
+    v.add_child(v.launcher)
+    var rig=v.launcher.rig
+    rig.root=v.launcher.get_parent()
+    var stock=MeshInstance3D.new()
+    v.add_child(stock)
+    var tip=Marker3D.new()
+    v.add_child(tip)
+    tip.position.z=3
+    rig._muzzle=tip
+    rig._breech=Marker3D.new()
+    v.add_child(rig._breech)
+    mod._mod_init(self)
+    game._items.append(game._hull_card)
+    v.set_meta("ctd_d30",true)
+    mod._process(1)
+    assert(mod.rigs.is_empty())
+    v.remove_meta("ctd_d30")
+    v.kind=Hull.Kind.OTHER
+    mod._process(1)
+    assert(mod.rigs.is_empty())
+    v.kind=Hull.Kind.ARTILLERY
+    mod._process(1)
+    assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
+    var r=mod.rigs.values()[0]
+    var figs=mod.figures
+    assert(figs.data["0|artillery|12"]==mod.mark and mod.mark.get_width()==256)
+    assert(figs.data["1|artillery|12"]==figs.original and figs.data["0|tank|7"]==figs.original)
+    assert(game._baked_for==0.0)
+    game._baked_for=2.0
+    assert(stock.layers==0 and rig._muzzle==r.tip)
+    assert(r.turret.rotation.y==0 and r.tip.global_position.z < -7)
+    for m in r.body.find_children("*","MeshInstance3D",true,false):
+        if m.name.begins_with("hull") or m.name.begins_with("g_cannon_l"):
+            print(m.name," ",m.global_transform*m.get_aabb()," tip ",r.tip.global_position)
+            if m.name.begins_with("g_cannon_l"):
+                assert(abs((m.global_transform*m.get_aabb()).position.z-r.tip.global_position.z)<0.02)
+    v.clear=false
+    mod._physics_process(1.0/60)
+    assert(v.position.is_zero_approx())
+    v.clear=true
+    v.launcher._stance=Gun.Stance.DEPLOYED
+    mod._physics_process(1.0/60)
+    assert(r.turret.rotation.y==0)
+    v.launcher.target=Vector3(0,0,100)
+    mod._physics_process(1.0/60)
+    assert(abs(r.turret.rotation.y)>0 and abs(r.turret.rotation.y)<0.014)
+    for i in 300:
+        mod._physics_process(1.0/60)
+    assert(r.tip.global_position.z > 7)
+    assert(v.position.is_zero_approx())
+    v.launcher._stance=Gun.Stance.PACKED
+    for i in 60:
+        mod._physics_process(1.0/60)
+    assert(abs(r.turret.rotation.y)>2.0 and abs(r.turret.rotation.y)<3.0)
+    assert(v.position.z < -1.4)
+    print("From rest ",v.position)
+    for i in 120:
+        v.position.z-=0.04
+        mod._physics_process(1.0/60)
+    print("position ",v.position," wheels ",r.wheels.size())
+    assert(v.position.z < -9 and not r.wheels[0][0].rotation.is_zero_approx())
+    tip.position=Vector3(1,1,-1)
+    v.launcher._stance=Gun.Stance.DEPLOYED
+    v.launcher.target=Vector3(100,0,-100)
+    for i in 300:
+        mod._pose(r,1.0/60)
+    v.launcher.rounds-=1
+    mod._physics_process(0.016)
+    assert((r.tip.global_position-r.rear.global_position).normalized().dot(tip.position.normalized())>0.999)
+    assert(r.barrel.position.z>0)
+    v.launcher._stance=Gun.Stance.PACKED
+    var wall=StaticBody3D.new()
+    root.add_child(wall)
+    wall.position=v.position+Vector3.FORWARD*2
+    add_box(wall)
+    add_box(v)
+    mod.set_physics_process(false)
+    await physics_frame
+    await physics_frame
+    for i in 120:
+        mod._physics_process(1.0/60)
+    var gap=v.position.z-wall.position.z
+    print("Collision gap ",gap)
+    assert(gap>=0.999 and gap<1.1)
+    online=true
+    mod._process(1)
+    assert(figs.data["0|artillery|12"]==figs.original and game._baked_for==0.0)
+    assert(stock.layers==1 and rig._muzzle==tip and not is_instance_valid(r.body))
+    assert(game._hull_card.vm.name=="M119" and game._hull_card.card.name=="M119 105 mm")
+    online=false
+    var native=preload("res://pzh2000_mock_crew.gd").new(v.launcher,rig)
+    v.launcher.crew=native
+    v.launcher._stance=Gun.Stance.DEPLOYED
+    native.deploy(0.5)
+    v.launcher._reload_left=0.5
+    v.launcher.rotation.x=v.launcher._want_heavy_elev
+    mod._process(1)
+    var team=v.launcher.crew
+    assert(team!=native and native.men==[null,null])
+    var active=mod.rigs[v.get_instance_id()]
+    mod._pose(active,0.016)
+    assert(not team.on_target)
+    assert(active.pitch_pivot.rotation.x>0 and active.pitch_pivot.rotation.x<0.007)
+    for i in 90:
+        mod._pose(active,1.0/30)
+    assert(team.on_target)
+    var bore=(active.tip.global_position-active.rear.global_position).normalized()
+    assert(is_zero_approx(v.launcher.rotation.x))
+    assert(is_equal_approx(asin(bore.y),v.launcher._want_heavy_elev))
+    assert(team.ph==10 and team.deployed())
+    active.pitch_pivot.rotation.x=0.0
+    mod._pose(active,0.016)
+    assert(not v.launcher.attempt_shot(0.1))
+    assert(not team.loaded)
+    assert(not v.launcher.attempt_shot(0.5))
+    assert(team.loaded and v.launcher._reload_left==0.5)
+    v.launcher._reload_left=0.0
+    assert(not v.launcher.attempt_shot(0.1))
+    team.want_fire=true
+    assert(not team.take_pull())
+    for i in 150:
+        mod._pose(active,1.0/60)
+    assert(team.on_target)
+    v.launcher.masked_now=true
+    assert(not v.launcher.attempt_shot(0.1))
+    v.launcher.masked_now=false
+    v.launcher.state=Gun.State.IDLE
+    assert(not v.launcher.attempt_shot(0.1))
+    v.launcher.state=Gun.State.FIRING
+    assert(v.launcher.attempt_shot(0.1) and not team.take_pull())
+    mod._pose(active,0.016)
+    assert(not v.launcher.attempt_shot(9.0))
+    assert(v.launcher.attempt_shot(1.0))
+    assert(v.launcher.fired==2)
+    assert(not v.launcher.attempt_shot(12.0))
+    mod._pose(active,0.016)
+    team.pack()
+    v.launcher._stance=Gun.Stance.PACKED
+    var initial_yaw=abs(active.turret.rotation.y)
+    for i in 30:
+        mod._pose(active,1.0/60)
+    assert(abs(active.turret.rotation.y)>0.01 and abs(active.turret.rotation.y)<initial_yaw)
+    assert(active.pitch_pivot.rotation.x>0.01 and active.pitch_pivot.rotation.x<0.6)
+    print("Return after 0.5s ",rad_to_deg(active.turret.rotation.y)," ",rad_to_deg(active.pitch_pivot.rotation.x))
+    for i in 180:
+        mod._pose(active,1.0/60)
+    assert(is_zero_approx(active.turret.rotation.y) and is_zero_approx(active.pitch_pivot.rotation.x))
+    assert(not team.on_target)
+    print("SLEW_OK")
+    team.tick(1.0)
+    assert(not team.take_pull())
+    team.deploy(0.2)
+    assert(team.men==[null,null])
+    v.game=game
+    game.vehicles=[v]
+    var man=Man.new()
+    root.add_child(man)
+    man.position=v.position+Vector3(40,0,-40)
+    game.soldiers=[man]
+    var auto=active.direct
+    v.launcher.state=Gun.State.IDLE
+    v.launcher.target=Vector3.INF
+    v.ordered=false
+    v.eyes=false
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    v.eyes=true
+    man.position=v.position+Vector3.FORWARD*50
+    wall.position=v.position+Vector3.FORWARD*20+Vector3.UP*2.0
+    wall.get_child(0).shape.size=Vector3(10,6,1)
+    await physics_frame
+    await physics_frame
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    print("OCCLUSION_OK")
+    man.position=v.position+Vector3(40,0,-40)
+    game.smoke=true
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    game.smoke=false
+    auto.update(active,0.5)
+    assert(auto.contact==man)
+    v.launcher.state=Gun.State.FIRING
+    auto.update(active,0.01)
+    assert(auto.contact==null)
+    v.launcher.state=Gun.State.IDLE
+    v.ordered=true
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    v.ordered=false
+    var ally=Man.new()
+    root.add_child(ally)
+    ally.team=0
+    ally.position=man.position+Vector3.RIGHT*5
+    game.soldiers.append(ally)
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    ally.position=v.position+Vector3(20,0,-20)
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    ally.position=Vector3(300,0,300)
+    man.position=v.position+Vector3(140,0,-140)
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    man.position=v.position+Vector3(40,0,-40)
+    auto.update(active,0.5)
+    assert(auto.contact==man)
+    for i in 120: mod._pose(active,1.0/60)
+    v.eyes=false
+    auto.try_fire(active,0.5)
+    assert(auto.shots==0 and auto.contact==null)
+    v.eyes=true
+    for i in 120:
+        mod._physics_process(1.0/60)
+    assert(auto.shots==1)
+    man.dead=true
+    var enemy=Hull.new()
+    root.add_child(enemy)
+    enemy.add_child(enemy.launcher)
+    enemy.team=1
+    enemy.position=v.position+Vector3(60,0,0)
+    game.vehicles.append(enemy)
+    auto.update(active,0.5)
+    assert(auto.contact==enemy)
+    for i in 120: mod._physics_process(1.0/60)
+    assert(auto.shots==1)
+    for i in 600:
+        mod._physics_process(1.0/60)
+    assert(auto.shots==2 and auto.contact==enemy)
+    v.set_meta("direct_control",true)
+    auto.update(active,0.1)
+    assert(auto.contact==null)
+    v.remove_meta("direct_control")
+    v.set_meta("ctd_weapon_off",true)
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    v.remove_meta("ctd_weapon_off")
+    v.launcher.rounds=0
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    v.launcher.rounds=8
+    enemy.position=v.position+Vector3.RIGHT*12
+    auto.update(active,0.5)
+    assert(auto.contact==null)
+    enemy.position=v.position+Vector3.RIGHT*60
+    auto.update(active,0.5)
+    assert(auto.contact==enemy)
+    v.route_queue.append(Vector3.ONE)
+    auto.update(active,0.1)
+    assert(auto.contact==null)
+    v.route_queue.clear()
+    print("DIRECT_OK")
+    mod._mod_unload()
+    assert(figs.data["0|artillery|12"]==figs.original)
+    print("MARK_OK")
+    assert(v.launcher.crew==native and native.men[0]!=null)
+    print("INTERNAL_CREW_OK")
+    assert(stock.layers==1 and rig._muzzle==tip)
+    print("PZH_OK")
+    quit()
