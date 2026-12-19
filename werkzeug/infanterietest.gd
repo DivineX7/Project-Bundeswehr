@@ -14,6 +14,19 @@ var mod_dir: String
 var loads := 0
 var base := ImageTexture.new()
 
+class TestGame extends Node:
+    var command
+class Command extends Node:
+    var team := 0
+    var _rts_sidebar = self
+    var _grid = self
+class Tile extends Control:
+    var tool: int
+    var _image := TextureRect.new()
+var game := TestGame.new()
+
+func get_game(): return game
+
 func is_in_match(): return match_active
 func is_online_mp(): return online
 func get_soldiers(): return men
@@ -33,6 +46,8 @@ func load_script(file):
     assert(file == "main.gd")
     var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
     var script := GDScript.new()
+    code = code.replace("CommandLayer.Tool", "{MEDEVAC=0,SQ_RIFLES=1,SQ_MG=2,SQ_AT=3,SQ_RECON=4,SQ_SAPPERS=5,SQ_MANPADS=6,SQ_MORTARS=7,SQ_SNIPERS=8,SQ_ATGM=9,SQ_SUPPORT=10,SQ_SF=11}")
+    code = code.replace("Game.faction_of(cmd.team) == Faction.Kind.BLUE", "cmd.team == 0")
     script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7").replace("SoldierClass.Kind.SNIPER", "9")
     script.source_code = script.source_code.replace("SoldierClass.Kind.LMG", "10").replace("SoldierClass.Kind.MARKSMAN", "11").replace("SoldierClass.Kind.SPOTTER", "12")
     assert(script.reload() == OK)
@@ -71,6 +86,30 @@ func run():
     root.add_child(mod)
     mod._mod_init(self)
     var unit = mod
+    var cmd := Command.new()
+    game.command = cmd
+    for i in 13:
+        var tile := Tile.new()
+        tile.tool = i
+        tile.add_child(tile._image)
+        cmd.add_child(tile)
+    unit._process(1)
+    assert(unit.pictures.size() == 12 and not cmd.get_child(12)._image.material)
+    var first = cmd.get_child(0)
+    assert(first._image.material.get_shader_parameter("pattern") == unit.west_map)
+    first.tool = 99
+    unit._process(.01)
+    assert(not first._image.material)
+    first.tool = 0
+    cmd.team = 1
+    unit._process(.01)
+    assert(unit.pictures.is_empty() and not cmd.get_child(1)._image.material)
+    cmd.team = 0
+    unit._process(.01)
+    assert(first._image.material == unit.card_material)
+    unit.toggle(false)
+    assert(not first._image.material)
+    unit.toggle(true)
     # Helmet and belt may sample the same tape texel. Only the head should pass.
     var test_mesh := ArrayMesh.new()
     var arrays := []
@@ -172,6 +211,7 @@ func run():
         unit._process(1)
         assert(gun.transform == pose)
     mod._mod_unload()
+    assert(unit.pictures.is_empty() and not first._image.material)
     assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
     a.dead = true
     var before := loads
@@ -211,6 +251,9 @@ func run():
     unit._process(1)
     assert(unit.snipers.is_empty() and rifle.mesh == original[0] and unit.g28 == null)
     assert(unit.rigs.is_empty() and unit.skins.is_empty())
+    assert(unit.pictures.is_empty() and not first._image.material)
+    cmd.free()
+    game.free()
     mod._mod_unload()
     mod.free()
     for s in men:

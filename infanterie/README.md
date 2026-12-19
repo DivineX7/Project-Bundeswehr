@@ -11,3 +11,5 @@ Die Mod nutzt die Figur und ihre Texturen direkt aus Defilade. Alle Panzergrenad
 „[G36 with attachments](https://sketchfab.com/3d-models/g36-with-attachments-de744d8804ce4231ba3c76f791980832)“ von [Kelisei Ventura](https://sketchfab.com/frankestudios71), laut GLB-Metadaten [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bearbeitung für die Mod umfasst Ausrichtung, Skalierung, Vereinfachung der Geometrie, Zusammenführen der Anbauteile sowie Zusammenlegen und Komprimieren der Farbtexturen. Separate Normalen- und Materialtexturen des G36 entfallen.
 
 [HK G28 Sniper Rifle](https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085) von [trolosqlfod](https://sketchfab.com/trolosqlfod), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Die sieben Teile sind zu einer Oberfläche mit gemeinsamem Farbatlas zusammengefasst. Ausrichtung und Größe werden an das Originalgewehr angepasst.
+
+Die zwölf WEST-Infanteriekarten in der RTS-Seitenleiste zeigen Flecktarn aus West.dxt1. Der F9-Schalter stellt auch die Originalbilder wieder her.
