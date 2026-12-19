@@ -1,0 +1,57 @@
+extends SceneTree
+
+class Tile extends Control:
+    var tool: int
+    var label: String
+    var texture = GradientTexture1D.new()
+    var _image = TextureRect.new()
+    func _init(id, title):
+        tool = id
+        label = title
+        add_child(_image)
+        _image.texture = texture
+
+class Shop extends Node:
+    var command = self
+    var _rts_sidebar = self
+    var _grid = self
+    var team = 0
+    func west(t): return t == 0
+    func get_game(): return self
+
+func _initialize():
+    var mod = load("res://../tornado/main.gd").new()
+    var shop = Shop.new()
+    mod.api = shop
+    mod.game = shop
+    var img = Image.load_from_file(ProjectSettings.globalize_path("res://../tornado/Tornado-Icon.png").simplify_path())
+    assert(img and img.get_width() == 600)
+    mod.icon = ImageTexture.create_from_image(img)
+    var gun = Tile.new(1, "A-10 STRIKE")
+    var napalm = Tile.new(2, "NAPALM")
+    var other = Tile.new(3, "JDAM")
+    var stock = gun.texture
+    for tile in [gun,napalm,other]: shop.add_child(tile)
+    mod._process(0.2)
+    assert(gun.label == "GUN STRIKE" and napalm.label == "NAPALM")
+    assert(other.label == "JDAM" and other.texture != mod.icon)
+    for tile in [gun,napalm]:
+        assert(tile.texture == mod.icon and tile._image.texture == mod.icon)
+    gun.label = "A-10 STRIKE"
+    gun._image.texture = stock
+    mod._process(0.01)
+    assert(gun.label == "GUN STRIKE" and gun._image.texture == mod.icon)
+    shop.team = 1
+    mod._process(0.2)
+    assert(gun.label == "A-10 STRIKE" and gun.texture == stock and gun._image.texture == stock)
+    assert(napalm.texture != mod.icon)
+    shop.team = 0
+    mod._process(0.2)
+    assert(gun.label == "GUN STRIKE")
+    gun.free()
+    mod._scan([])
+    assert(mod.cards.is_empty() and napalm.texture != mod.icon)
+    shop.free()
+    mod.free()
+    print("TORNADO SHOP OK")
+    quit()
