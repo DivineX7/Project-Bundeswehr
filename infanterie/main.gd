@@ -1,0 +1,238 @@
+extends Node
+
+# Cosmetic only. Keep the existing weapon node, visibility, skeleton and gameplay.
+var gun_pose := Transform3D(Basis(Vector3.UP, .24) * Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(.003, .071, .097))
+var api
+var rigs := {}
+var cooldown := 0.0
+var failed := false
+var weapon: Mesh
+var fabric: Texture2D
+var shader: Shader
+var west_shader: Shader
+var west_map: Texture2D
+var skins := {}
+var reported := false
+
+func _mod_init(mod_api):
+    api = mod_api
+    api.register_setting("panzergrenadier", {
+        "type": "bool", "default": true,
+        "label": "WEST-Flecktarn und G36",
+        "description": "Flecktarn für alle WEST-Rollen. Nur Riflemen erhalten das G36. Multiplayer experimentell.",
+        "callback": toggle
+    })
+    toggle(bool(api.get_setting("panzergrenadier", true)))
+
+func toggle(enabled: bool):
+    set_process(enabled)
+    cooldown = 0.0
+    failed = false
+    if not enabled:
+        restore_all()
+
+func _mod_unload():
+    toggle(false)
+    api = null
+
+func _exit_tree():
+    restore_all()
+
+func _texture(path: String, width: int, expected: int, height := 1024) -> ImageTexture:
+    var data := FileAccess.get_file_as_bytes(api.mod_dir.path_join(path))
+    if data.size() != expected:
+        return null
+    var image := Image.create_from_data(width, height, true, Image.FORMAT_DXT1, data)
+    return ImageTexture.create_from_image(image)
+
+func _prepare(source: BaseMaterial3D) -> bool:
+    var atlas := _texture("G36.dxt1", 1536, 1048592)
+    fabric = _texture("Flecktarn.dxt1", 1024, 699064)
+    var code := FileAccess.get_file_as_string(api.mod_dir.path_join("uniform.gdshader"))
+    if not atlas or not fabric or code.is_empty():
+        return false
+    var model = api.load_gltf("G36.glb")
+    if not model:
+        return false
+    var meshes = model.find_children("*", "MeshInstance3D", true, false)
+    var mesh: Mesh = meshes[0].mesh if meshes.size() == 1 else null
+    model.free()
+    if not mesh or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != 6510:
+        return false
+    var mat = source.duplicate()
+    mat.albedo_texture = atlas
+    mat.metallic_specular = .24
+    mat.roughness = .76
+    mesh.surface_set_material(0, mat)
+    shader = Shader.new()
+    shader.code = code
+    weapon = mesh
+    return true
+
+func _skin(node: MeshInstance3D, helmet: bool) -> ShaderMaterial:
+    var src := node.get_active_material(0) as ShaderMaterial
+    if not src:
+        return null
+    var base = src.get_shader_parameter("albedo_tex")
+    var normal = src.get_shader_parameter("normal_tex")
+    if not base is Texture2D or not normal is Texture2D or not base.resource_path.ends_with("/Swat_0.png"):
+        return null
+    var key := [base, normal, helmet]
+    if not skins.has(key):
+        var mat := ShaderMaterial.new()
+        mat.shader = shader
+        mat.set_shader_parameter("base_tex", base)
+        mat.set_shader_parameter("normal_tex", normal)
+        mat.set_shader_parameter("uniform_map", fabric)
+        mat.set_shader_parameter("helmet", helmet)
+        skins[key] = mat
+    return skins[key]
+
+# Helmet and belt share UVs. Classify once in the mesh's unanimated pose.
+func _helmet_mask(mesh: Mesh) -> ImageTexture:
+    var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+    var rows := ceili(vertices.size() / 256.0)
+    var data := PackedByteArray()
+    data.resize(256 * rows)
+    for i in vertices.size():
+        var p := vertices[i]
+        if p.y > 1.63 and absf(p.x) < .19:
+            data[i] = 255
+    return ImageTexture.create_from_image(Image.create_from_data(256, rows, false, Image.FORMAT_R8, data))
+
+func _west_skin(body: MeshInstance3D) -> ShaderMaterial:
+    var src := body.get_active_material(0) as BaseMaterial3D
+    if not src or not src.albedo_texture:
+        return null
+    var base := src.albedo_texture
+    if not base.resource_path.ends_with("/West/west_mc_atlas.png"):
+        return null
+    if not west_map:
+        west_map = _texture("West.dxt1", 1024, 873840, 1280)
+        if not west_map:
+            return null
+        west_shader = Shader.new()
+        west_shader.code = FileAccess.get_file_as_string(api.mod_dir.path_join("west.gdshader"))
+    var key := [base, src.detail_mask, src.detail_albedo, src.detail_enabled, body.mesh if src.detail_enabled else null]
+    if not skins.has(key):
+        var mat := ShaderMaterial.new()
+        mat.shader = west_shader
+        if src.detail_enabled:
+            mat.set_shader_parameter("helmet_mask", _helmet_mask(body.mesh))
+        mat.set_shader_parameter("base_tex", base)
+        mat.set_shader_parameter("uniform_map", west_map)
+        mat.set_shader_parameter("tape", src.detail_mask)
+        mat.set_shader_parameter("team_color", src.detail_albedo)
+        mat.set_shader_parameter("has_tape", src.detail_enabled and src.detail_mask != null and src.detail_albedo != null)
+        skins[key] = mat
+    return skins[key]
+
+func _rifle(model) -> MeshInstance3D:
+    if failed:
+        return null
+    var gun = model.find_child("blue_ac_g0", true, false) as MeshInstance3D
+    if not gun or not gun.mesh or gun.mesh.get_surface_count() != 1:
+        return null
+    var original = gun.get_active_material(0) as BaseMaterial3D
+    if not original:
+        return null
+    if not weapon and not _prepare(original):
+        failed = true
+        api.log_warn("G36 oder Swat-Uniform fehlt. Originalwaffen bleiben erhalten.")
+        return null
+    return gun
+
+func _fit(model, id, west: bool, rifleman: bool):
+    var body = model.find_child("Body" if west else "Soldier_body", true, false) as MeshInstance3D
+    if not body or not body.mesh or body.material_override or body.mesh.get_surface_count() < 1:
+        return
+    var gun := _rifle(model) if rifleman else null
+    if not west and not gun:
+        return
+    var jacket := _west_skin(body) if west else _skin(body, false)
+    if not jacket:
+        return
+    var clothes = [[body, body.get_surface_override_material(0), jacket]]
+    if not west:
+        var head = model.find_child("Soldier_head", true, false) as MeshInstance3D
+        if not head or not head.mesh or head.material_override or head.mesh.get_surface_count() < 1:
+            return
+        var helmet := _skin(head, true)
+        if not helmet:
+            return
+        clothes.append([head, head.get_surface_override_material(0), helmet])
+    var rig := {"model": model, "gun": gun, "rifleman": rifleman, "clothes": clothes}
+    if gun:
+        rig.mesh = gun.mesh
+        rig.pose = gun.transform
+        rig.override = gun.material_override
+        rig.old_material = gun.get_surface_override_material(0)
+        gun.mesh = weapon
+        gun.material_override = null
+        gun.set_surface_override_material(0, null)
+        gun.transform = gun.transform * gun_pose
+    rigs[id] = rig
+    for slot in clothes:
+        slot[0].set_surface_override_material(0, slot[2])
+    if not reported and api.has_method("log_info"):
+        api.log_info("WEST-Flecktarn aktiv: " + str(model.name))
+        reported = true
+
+func _restore(id):
+    var r = rigs[id]
+    rigs.erase(id)
+    if is_instance_valid(r.gun) and r.gun.mesh == weapon:
+        r.gun.mesh = r.mesh
+        r.gun.material_override = r.override
+        r.gun.transform = r.pose
+        r.gun.set_surface_override_material(0, r.old_material)
+    for slot in r.clothes:
+        if is_instance_valid(slot[0]) and slot[0].get_surface_override_material(0) == slot[2]:
+            slot[0].set_surface_override_material(0, slot[1])
+
+func restore_all():
+    for id in rigs.keys():
+        _restore(id)
+    skins.clear()
+    weapon = null
+    shader = null
+    west_map = null
+    west_shader = null
+    reported = false
+    fabric = null
+
+func _process(delta):
+    if not is_processing():
+        return
+    cooldown -= delta
+    if cooldown > 0.0:
+        return
+    cooldown = .5
+    if not api.is_in_match():
+        if weapon or west_map or not rigs.is_empty():
+            restore_all()
+        return
+    var active := {}
+    for s in api.get_soldiers():
+        if not is_instance_valid(s) or not s.is_inside_tree() or s.dead or s.team != 0:
+            continue
+        if not s.cls:
+            continue
+        var rifleman: bool = s.cls.kind == SoldierClass.Kind.RIFLEMAN
+        var model = s.get("_model")
+        if not is_instance_valid(model):
+            continue
+        var west = model.name in [&"mc_1", &"mc_2", &"mc_3", &"mc_4", &"mc_5", &"mc_crew"]
+        if not west and (not rifleman or model.name != &"Swat"):
+            continue
+        var id = s.get_instance_id()
+        active[id] = true
+        if rigs.has(id):
+            var r = rigs[id]
+            if r.model == model and r.rifleman == rifleman and (r.gun == null or (is_instance_valid(r.gun) and r.gun.mesh == weapon and r.gun.is_inside_tree())):
+                continue
+            _restore(id)
+        _fit(model, id, west, rifleman)
+    for id in rigs.keys():
+        if not active.has(id):
+            _restore(id)
