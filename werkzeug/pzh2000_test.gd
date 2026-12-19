@@ -193,6 +193,11 @@ func run():
     mod._process(0.001)
     assert(buy._image.texture==mod.photo)
     buy.label="M119\nHOWITZER"
+    buy.texture=null
+    buy._image.texture=null
+    mod._process(0.001)
+    assert(buy.label=="PzH 2000" and buy.texture==mod.photo and buy._image.texture==mod.photo)
+    buy.label="M119\nHOWITZER"
     mod._deployment(game)
     assert(buy.label=="PzH 2000")
     assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
