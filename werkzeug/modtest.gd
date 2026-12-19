@@ -103,7 +103,7 @@ func _test():
     mod._scan()
     assert(leo.old.get_active_material(0)!=stock and stock.next_pass==null)
     assert(leo.old.get_active_material(0).next_pass.get_shader_parameter("hull"))
-    assert(mod._paint_shader.get_shader_uniform_list().size()==4)
+    assert(mod._paint_shader.get_shader_uniform_list().size()==5)
     mod._scan()
     assert(mod._leopards.size()==1)
     var first := Derived.new()
@@ -145,6 +145,13 @@ func _test():
     assert(strip.layers == 0 and other.layers == 3)
     assert(untouched.old.layers == 5 and api.models == 1 and mod._rigs.size() == 2)
     var turning = mod._rigs[first.get_instance_id()]
+    var painted_hull = turning.art.find_child("Hull",true,false)
+    for path in [".","Ramp","Turret","Turret/Gun"]:
+        var mat = painted_hull.get_node(path).get_active_material(0)
+        assert(mat is ShaderMaterial and mat.get_shader_parameter("finish_map") is Texture2D)
+        assert(mat.shader.get_shader_uniform_list().size()==2)
+    for path in ["TrackL","TrackR","WheelL0","Turret/MILAN"]:
+        assert(painted_hull.get_node(path).get_active_material(0) is StandardMaterial3D)
     assert(mod._shots["20mm"].size()==5 and mod._shots.MG3.size()==8)
     first.bw_mg = first._mg
     for weapon in ["20mm","MG3"]:

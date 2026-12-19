@@ -121,6 +121,7 @@ func _west_skin(body: MeshInstance3D) -> ShaderMaterial:
         west_map = _texture("West.dxt1", 1024, 873840, 1280)
         if not west_map:
             return null
+    if not west_shader:
         west_shader = Shader.new()
         west_shader.code = FileAccess.get_file_as_string(api.mod_dir.path_join("west.gdshader"))
     var key := [base, src.detail_mask, src.detail_albedo, src.detail_enabled, body.mesh if src.detail_enabled else null]
@@ -397,6 +398,42 @@ func _restore(id):
         if is_instance_valid(slot[0]) and slot[0].get_surface_override_material(0) == slot[2]:
             slot[0].set_surface_override_material(0, slot[1])
 
+const T = CommandLayer.Tool
+const INFANTRY_CARDS := [
+    T.MEDEVAC, T.SQ_RIFLES, T.SQ_MG, T.SQ_AT, T.SQ_RECON, T.SQ_SAPPERS,
+    T.SQ_MANPADS, T.SQ_MORTARS, T.SQ_SNIPERS, T.SQ_ATGM, T.SQ_SUPPORT, T.SQ_SF
+]
+var card_material: ShaderMaterial
+var pictures := {}
+
+func _update_cards(grid):
+    var current := {}
+    if is_instance_valid(grid):
+        for tile in grid.get_children():
+            if tile.get("tool") not in INFANTRY_CARDS:
+                continue
+            var pic = tile.get("_image")
+            if not pic is TextureRect or (pic.material and pic.material != card_material):
+                continue
+            if not card_material:
+                if not west_map:
+                    west_map = _texture("West.dxt1", 1024, 873840, 1280)
+                var code := FileAccess.get_file_as_string(api.mod_dir.path_join("karten.gdshader"))
+                if not west_map or code.is_empty():
+                    return
+                var shader_2d := Shader.new()
+                shader_2d.code = code
+                card_material = ShaderMaterial.new()
+                card_material.shader = shader_2d
+                card_material.set_shader_parameter("pattern", west_map)
+            if pic.material != card_material:
+                pic.material = card_material
+            current[pic] = true
+    for pic in pictures:
+        if is_instance_valid(pic) and not current.has(pic) and pic.material == card_material:
+            pic.material = null
+    pictures = current
+
 func restore_all():
     _restore_audio()
     for id in gunners.keys():
@@ -405,6 +442,8 @@ func restore_all():
     mg3_samples.clear()
     mg3_audio_checked = false
     mg3_failed = false
+    _update_cards(null)
+    card_material = null
     for id in snipers.keys():
         _restore_sniper(id)
     g28 = null
@@ -422,11 +461,16 @@ func restore_all():
 func _process(delta):
     if not is_processing():
         return
+    var in_match = api.is_in_match()
+    var game = api.get_game() if in_match else null
+    var cmd = game.get("command") if is_instance_valid(game) else null
+    var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) and cmd.team >= 0 and Game.faction_of(cmd.team) == Faction.Kind.BLUE else null
+    _update_cards(bar.get("_grid") if is_instance_valid(bar) else null)
     cooldown -= delta
     if cooldown > 0.0:
         return
     cooldown = .5
-    if not api.is_in_match():
+    if not in_match:
         if weapon or west_map or g28 or g28_failed or mg3 or mg3_failed or not rigs.is_empty():
             restore_all()
         return

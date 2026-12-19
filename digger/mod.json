@@ -1,0 +1,8 @@
+{
+  "id": "bundeswehr_digger",
+  "name": "Bundeswehr - Digger",
+  "version": "1.0.1",
+  "priority": 158,
+  "author": "Bundeswehr",
+  "entry": "main.gd"
+}

@@ -1,6 +1,15 @@
 extends SceneTree
 
 const TYPES = """
+class Faction:
+    enum Kind {BLUE}
+class UnitFigures:
+    static var _tex := {}
+    static func texture(team,category,kind):
+        var key = "%d|%s|%d" % [team,category,kind]
+        if not _tex.has(key):
+            _tex[key] = ImageTexture.new()
+        return _tex[key]
 class MenuMusic:
     static func sfx_bus(): return &"SFX"
 class CommandLayer:
@@ -17,6 +26,7 @@ class CannonShell extends Node:
 class Rocket extends CannonShell:
     var tow := true
 class Vehicle extends Node3D:
+    enum Kind {BRADLEY=9}
     const RICOCHET_BLEED = 0.1
     var _tow_t := 0.0
     var tows_fired := 0
@@ -77,6 +87,8 @@ class Game extends Control:
     var _dossier = self
     var _hulls := []
     var _hull_card
+    var _unit_marks = self
+    var _baked_for := 1.0
 
 func _initialize(): call_deferred("run")
 func run():
@@ -126,7 +138,21 @@ func run():
     ui.source_code = FileAccess.get_file_as_string(folder.path_join("display.gd"))
     assert(ui.reload()==OK)
     var u = ui.new()
-    u.setup(folder,b.tool_id())
+    u.setup(folder,b.tool_id(),b)
+    b.prepare_figure()
+    var marks = b.figure_cache()
+    var original = marks["0|bradley|9"]
+    marks["0|apc|1"]=original
+    marks["1|bradley|9"]=original
+    u.bind_game(g)
+    u.refresh({})
+    assert(u.mark!=null and marks["0|bradley|9"]==u.mark and g._baked_for==0.0)
+    assert(marks["0|apc|1"]==original and marks["1|bradley|9"]==original)
+    g._baked_for=1.0
+    u.refresh({})
+    assert(g._baked_for==1.0)
+    u.restore()
+    assert(marks["0|bradley|9"]==original and g._baked_for==0.0)
     u.bind_game(g)
     var c := Card.new()
     g.add_child(c)

@@ -17,3 +17,5 @@ Die Mod nutzt die Figur und ihre Texturen direkt aus Defilade. Alle Panzergrenad
 Ab Version 0.2.7 hat das MG3 eine dunkle Stahloberfläche. Die Messingfarbe der Patronen bleibt erhalten. Bei WEST-LMG-Schützen wechseln acht räumliche Schussgeräusche aus der Marder-Mod pro Schütze. Seit Version 0.2.9 ersetzt jede Variante den Originalschuss des tragbaren WEST-MG. Stationäre Waffen, andere Teams und andere Geräusche bleiben beim Spielton. Bei fehlenden Aufnahmen oder einem inkompatiblen Audiomixer bleibt der Originalton aktiv. Die Infanterie-Mod enthält alle acht WAV-Dateien und läuft auch ohne Marder. Der zweite Impuls ist Teil der Aufnahme. Feuerrate und Projektile bleiben unverändert.
 
 Die bearbeiteten Tonaufnahmen stammen vom Schießplatz mit MG3 und M240B. Quelle ist [Matthias Fruth, DVIDS 659199](https://www.dvidshub.net/video/659199/m240b-machine-gun-and-german-mg-3-machine-gun-weapons-qualification).
+
+Die zwölf WEST-Infanteriekarten in der RTS-Seitenleiste zeigen Flecktarn aus West.dxt1. Der F9-Schalter stellt auch die Originalbilder wieder her.
