@@ -1,9 +1,9 @@
 {
   "id": "bundeswehr_infanterie",
   "name": "Bundeswehr · Infanterie",
-  "version": "0.2.2",
-  "author": "Bundeswehr-Prototyp · G36 von Kelisei Ventura",
-  "description": "Flecktarn, Deutschlandflaggen und blaue Bänder an Helm und Beinen für alle WEST-Rollen. Riflemen erhalten das G36. Multiplayer experimentell.",
+  "version": "0.2.3",
+  "author": "Bundeswehr-Prototyp · G36 von Kelisei Ventura · G28 von trolosqlfod",
+  "description": "Flecktarn, Deutschlandflaggen und blaue Bänder an Helm und Beinen für alle WEST-Rollen. Riflemen erhalten das G36, Sniper das G28. Multiplayer experimentell.",
   "priority": 160,
   "entry": "main.gd"
 }

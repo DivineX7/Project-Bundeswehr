@@ -32,7 +32,7 @@ func load_script(file):
     assert(file == "main.gd")
     var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
     var script := GDScript.new()
-    script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7")
+    script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7").replace("SoldierClass.Kind.SNIPER", "9")
     assert(script.reload() == OK)
     return script
 
@@ -156,8 +156,38 @@ func run():
     unit._mod_init(self)
     unit._process(1)
     assert(unit.rigs.size() == 6 and unit.weapon == null and loads == before)
+    var sniper = men.back()
+    sniper.cls.kind = 9
+    unit._process(1)
+    assert(unit.g28 == null)
+    var rifle := MeshInstance3D.new()
+    rifle.name = "sniper"
+    rifle.mesh = BoxMesh.new()
+    rifle.mesh.resource_path = "res://Assets/Rifles/sniper.glb::mock"
+    rifle.material_override = StandardMaterial3D.new()
+    rifle.set_surface_override_material(0, StandardMaterial3D.new())
+    sniper._model.add_child(rifle)
+    var original = [rifle.mesh, rifle.transform, rifle.material_override, rifle.get_surface_override_material(0)]
+    sniper.team = 1
+    unit._process(1)
+    assert(unit.g28 == null and rifle.mesh == original[0])
+    sniper.team = 0
+    unit._process(1)
+    var fitted = rifle.transform
+    assert(rifle.mesh == unit.g28 and rifle.mesh.surface_get_array_index_len(0) == 81861)
+    assert(rifle.get_active_material(0).albedo_texture != null)
+    assert((fitted * rifle.get_aabb()).size.z > 1.1)
+    unit._process(1)
+    assert(rifle.transform == fitted and loads == before + 1)
+    sniper.cls.kind = 8
+    unit._process(1)
+    assert(original == [rifle.mesh, rifle.transform, rifle.material_override, rifle.get_surface_override_material(0)])
+    sniper.cls.kind = 9
+    unit._process(1)
+    assert(rifle.mesh == unit.g28 and loads == before + 1)
     match_active = false
     unit._process(1)
+    assert(unit.snipers.is_empty() and rifle.mesh == original[0] and unit.g28 == null)
     assert(unit.rigs.is_empty() and unit.skins.is_empty())
     mod._mod_unload()
     mod.free()
