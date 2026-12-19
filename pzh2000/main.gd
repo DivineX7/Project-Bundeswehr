@@ -478,8 +478,16 @@ func _owns_card(c,old):
 func _sync_icons():
     if not photo: return
     for c in cards:
-        if _owns_card(c,cards[c]):
-            _card_image(c,cards[c].menu,photo,photo)
+        if not is_instance_valid(c): continue
+        var old = cards[c]
+        # update_view restores the M119 label between deployment scans.
+        if not old.menu and c.get("tool") == figures.artillery_tool() and c.get("label") == old.stock:
+            c.label = SHOP_NAME
+            c.tooltip_text = TITLE
+            if c.get("_face") is CanvasItem: c._face.queue_redraw()
+            c.queue_redraw()
+        if _owns_card(c,old):
+            _card_image(c,old.menu,photo,photo)
 
 func _deployment(game,offline=true):
     var active := {}

@@ -287,6 +287,7 @@ func _ui(offline, scene):
                 for i in mini(rows.size(), sides.size()):
                     if sides[i] == game.west(): _patch(rows[i], current)
     _release(current)
+    _bind_rts_cache(cmd)
 
 # The game can rebuild the dossier between two vehicle scans.
 func _selection(scene):
@@ -310,6 +311,49 @@ func _selection(scene):
     vm.photo = photo
     card.show_hull(vm)
 
+# RtsSidebar._texture_for(tool) supplies the next update_view and rebuilt tiles.
+var _rts_cache
+var _rts_originals := {}
+
+func _bind_rts_cache(cmd):
+    var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) else null
+    var cache = bar.get("_texture_cache") if is_instance_valid(bar) else null
+    if not is_same(cache, _rts_cache):
+        for tool in _rts_originals:
+            if _rts_cache.get(tool) == icon:
+                _rts_cache[tool] = _rts_originals[tool]
+        _rts_originals.clear()
+        _rts_cache = cache
+
+# The RTS sidebar refreshes its picture independently of the card label.
+# Check only tracked tiles after the HUD update, between full vehicle scans.
+func _sync_rts_icons():
+    if not icon: return
+    for c in cards:
+        if not is_instance_valid(c) or cards[c][0] or c.get("tool") != game.tool(): continue
+        if _rts_cache is Dictionary and c.tool is int and c.tool >= 0:
+            var stock = _rts_cache.get(c.tool)
+            if stock is Texture2D and stock != icon:
+                _rts_originals[c.tool] = stock
+                _rts_cache[c.tool] = icon
+            # A newly built tile can already contain our icon. Keep undo clean.
+            if _rts_originals.has(c.tool):
+                var saved = cards[c]
+                if saved[2] == icon: saved[2] = _rts_originals[c.tool]
+                if saved[3] == icon: saved[3] = _rts_originals[c.tool]
+        if not c.is_visible_in_tree(): continue
+        var pic = c.get("_image")
+        # update_view can reset just the name while the cached icon stays correct.
+        var rename = c.label != TITLE.to_upper()
+        var repaint = c.texture != icon or (pic is TextureRect and pic.texture != icon)
+        if not rename and not repaint: continue
+        if rename: c.label = TITLE.to_upper()
+        if repaint:
+            c.texture = icon
+            if pic is TextureRect: pic.texture = icon
+        if c.get("_face") is CanvasItem: c._face.queue_redraw()
+        c.queue_redraw()
+
 func _process(dt):
     var active = api and api.is_in_match() and not api.is_online_mp()
     var scene = api.get_game() if active else null
@@ -321,6 +365,7 @@ func _process(dt):
                 if _eligible(v) and not rigs.has(v.get_instance_id()):
                     _attach(v)
         if icon: _ui(not api.is_online_mp(), scene)
+    if active: _sync_rts_icons()
     for id in rigs.keys():
         var r = rigs[id]
         if not active or not _eligible(r.v) or not is_instance_valid(r.f) or r.v.heli != r.f \
@@ -332,6 +377,7 @@ func _process(dt):
     if photo: _selection(scene)
 
 func _mod_unload():
+    _bind_rts_cache(null)
     set_process(false)
     _selection(null)
     _ui(false, null)
