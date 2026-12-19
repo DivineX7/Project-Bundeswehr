@@ -7,6 +7,11 @@ var rigs := {}
 var cooldown := 0.0
 var failed := false
 var weapon: Mesh
+var g28: Mesh
+var g28_failed := false
+var snipers := {}
+# The stock sniper mesh points along +Z. Keep the grip at the hand pivot.
+var g28_pose := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT).scaled(Vector3.ONE * .057), Vector3(0, -.011, 0))
 var fabric: Texture2D
 var shader: Shader
 var west_shader: Shader
@@ -18,8 +23,8 @@ func _mod_init(mod_api):
     api = mod_api
     api.register_setting("panzergrenadier", {
         "type": "bool", "default": true,
-        "label": "WEST-Flecktarn und G36",
-        "description": "Flecktarn für alle WEST-Rollen. Nur Riflemen erhalten das G36. Multiplayer experimentell.",
+        "label": "WEST-Flecktarn, G36 und G28",
+        "description": "Flecktarn für alle WEST-Rollen. Riflemen erhalten das G36, Sniper das G28. Multiplayer experimentell.",
         "callback": toggle
     })
     toggle(bool(api.get_setting("panzergrenadier", true)))
@@ -142,6 +147,50 @@ func _rifle(model) -> MeshInstance3D:
         return null
     return gun
 
+func _sniper_gun(s) -> MeshInstance3D:
+    for gun in s.find_children("sniper", "MeshInstance3D", true, false):
+        if gun.mesh and gun.mesh.resource_path.begins_with("res://Assets/Rifles/sniper.glb::") and gun.mesh.get_surface_count() == 1:
+            return gun
+    return null
+
+func _fit_sniper(s, id):
+    if g28_failed:
+        return
+    if snipers.has(id):
+        var current = snipers[id].gun
+        if is_instance_valid(current) and current.mesh == g28 and s.is_ancestor_of(current) and current.is_inside_tree():
+            return
+        _restore_sniper(id)
+    var gun := _sniper_gun(s)
+    if not gun:
+        return
+    if not g28:
+        var model = api.load_gltf("G28.glb")
+        if model:
+            var parts = model.find_children("*", "MeshInstance3D", true, false)
+            if parts.size() == 1 and parts[0].mesh and parts[0].mesh.get_surface_count() == 1:
+                g28 = parts[0].mesh
+            model.free()
+        if not g28:
+            g28_failed = true
+            api.log_warn("G28 fehlt oder ist inkompatibel. Sniper behalten das Originalgewehr.")
+            return
+    snipers[id] = {"gun": gun, "mesh": gun.mesh, "pose": gun.transform,
+        "override": gun.material_override, "surface": gun.get_surface_override_material(0)}
+    gun.mesh = g28
+    gun.material_override = null
+    gun.set_surface_override_material(0, null)
+    gun.transform = gun.transform * g28_pose
+
+func _restore_sniper(id):
+    var r = snipers[id]
+    snipers.erase(id)
+    if is_instance_valid(r.gun) and r.gun.mesh == g28:
+        r.gun.mesh = r.mesh
+        r.gun.transform = r.pose
+        r.gun.material_override = r.override
+        r.gun.set_surface_override_material(0, r.surface)
+
 func _fit(model, id, west: bool, rifleman: bool):
     var body = model.find_child("Body" if west else "Soldier_body", true, false) as MeshInstance3D
     if not body or not body.mesh or body.material_override or body.mesh.get_surface_count() < 1:
@@ -191,6 +240,10 @@ func _restore(id):
             slot[0].set_surface_override_material(0, slot[1])
 
 func restore_all():
+    for id in snipers.keys():
+        _restore_sniper(id)
+    g28 = null
+    g28_failed = false
     for id in rigs.keys():
         _restore(id)
     skins.clear()
@@ -209,15 +262,20 @@ func _process(delta):
         return
     cooldown = .5
     if not api.is_in_match():
-        if weapon or west_map or not rigs.is_empty():
+        if weapon or west_map or g28 or g28_failed or not rigs.is_empty():
             restore_all()
         return
     var active := {}
+    var active_snipers := {}
     for s in api.get_soldiers():
         if not is_instance_valid(s) or not s.is_inside_tree() or s.dead or s.team != 0:
             continue
         if not s.cls:
             continue
+        var id = s.get_instance_id()
+        if s.cls.kind == SoldierClass.Kind.SNIPER:
+            active_snipers[id] = true
+            _fit_sniper(s, id)
         var rifleman: bool = s.cls.kind == SoldierClass.Kind.RIFLEMAN
         var model = s.get("_model")
         if not is_instance_valid(model):
@@ -225,7 +283,6 @@ func _process(delta):
         var west = model.name in [&"mc_1", &"mc_2", &"mc_3", &"mc_4", &"mc_5", &"mc_crew"]
         if not west and (not rifleman or model.name != &"Swat"):
             continue
-        var id = s.get_instance_id()
         active[id] = true
         if rigs.has(id):
             var r = rigs[id]
@@ -233,6 +290,9 @@ func _process(delta):
                 continue
             _restore(id)
         _fit(model, id, west, rifleman)
+    for id in snipers.keys():
+        if not active_snipers.has(id):
+            _restore_sniper(id)
     for id in rigs.keys():
         if not active.has(id):
             _restore(id)
