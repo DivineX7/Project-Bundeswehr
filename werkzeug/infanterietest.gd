@@ -1,0 +1,167 @@
+extends SceneTree
+
+class Man extends Node3D:
+    var team := 0
+    var dead := false
+    var cls := {"kind": 7}
+    var _model := Node3D.new()
+
+var men := []
+var online := false
+var match_active := true
+var settings := {}
+var mod_dir: String
+var loads := 0
+var base := ImageTexture.new()
+
+func is_in_match(): return match_active
+func is_online_mp(): return online
+func get_soldiers(): return men
+func get_vehicles(): return []
+func register_setting(key, spec): settings[key] = spec.callback
+func get_setting(_key, fallback): return fallback
+func log_warn(note): push_error(note)
+func load_gltf(path):
+    loads += 1
+    var doc := GLTFDocument.new()
+    var state := GLTFState.new()
+    assert(doc.append_from_file(mod_dir.path_join(path),state) == OK)
+    return doc.generate_scene(state)
+
+func load_script(file):
+    assert(file == "main.gd")
+    var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
+    var script := GDScript.new()
+    script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7")
+    assert(script.reload() == OK)
+    return script
+
+func soldier():
+    var s := Man.new()
+    root.add_child(s)
+    s._model.name = "Swat"
+    s.add_child(s._model)
+    for part in ["Soldier_head", "Soldier_body", "blue_ac_g0"]:
+        var node := MeshInstance3D.new()
+        node.name = part
+        node.mesh = BoxMesh.new()
+        s._model.add_child(node)
+        if part == "blue_ac_g0":
+            node.material_override = StandardMaterial3D.new()
+            node.position = Vector3(.1,.2,.3)
+        else:
+            var mat := ShaderMaterial.new()
+            mat.shader = Shader.new()
+            mat.shader.code = "shader_type spatial; uniform sampler2D albedo_tex; uniform sampler2D normal_tex;"
+            mat.set_shader_parameter("albedo_tex", base)
+            mat.set_shader_parameter("normal_tex", base)
+            node.set_surface_override_material(0,mat)
+    men.append(s)
+    return s
+
+func _initialize(): call_deferred("run")
+
+func run():
+    quit(1)
+    mod_dir = OS.get_cmdline_user_args()[0].path_join("infanterie")
+    base.resource_path = "res://Assets/New soldier/Swat_0.png"
+    var mod = load_script("main.gd").new()
+    root.add_child(mod)
+    mod._mod_init(self)
+    var unit = mod
+    # Helmet and belt may sample the same tape texel. Only the head should pass.
+    var test_mesh := ArrayMesh.new()
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0,1.75,0), Vector3(0,1,0), Vector3(.35,1.7,0)])
+    test_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var mask: Image = unit._helmet_mask(test_mesh).get_image()
+    assert(mask.get_pixel(0,0).r == 1 and mask.get_pixel(1,0).r == 0 and mask.get_pixel(2,0).r == 0)
+    assert(settings.keys() == ["panzergrenadier"])
+    var a = soldier()
+    var b = soldier()
+    var east = soldier()
+    east.team = 1
+    var medic = soldier()
+    medic.cls.kind = 8
+    var gun = a._model.get_node("blue_ac_g0")
+    var coat = a._model.get_node("Soldier_body")
+    var old = [gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)]
+    online = true
+    unit._process(1)
+    assert(unit.rigs.size() == 2 and loads == 1 and gun.mesh == unit.weapon)
+    online = false
+    unit._process(1)
+    assert(unit.rigs.size() == 2 and loads == 1)
+    assert(gun.mesh == b._model.get_node("blue_ac_g0").mesh)
+    assert(gun.mesh.surface_get_array_index_len(0) == 2170*3)
+    assert(gun.mesh.surface_get_array_len(0) == 2723)
+    assert(gun.get_active_material(0).albedo_texture.get_image().get_format() == Image.FORMAT_DXT1)
+    assert(coat.get_active_material(0) != old[3] and unit.skins.size() == 2)
+    assert(east._model.get_node("blue_ac_g0").mesh is BoxMesh)
+    assert(medic._model.get_node("blue_ac_g0").mesh is BoxMesh)
+    var pose = gun.transform
+    unit._process(1)
+    assert(gun.transform == pose and loads == 1)
+    a.cls.kind = 8
+    unit._process(1)
+    assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
+    a.cls.kind = 7
+    unit._process(1)
+    b.free()
+    unit._process(1)
+    assert(unit.rigs.size() == 1)
+    var atlas := ImageTexture.new()
+    atlas.resource_path = "res://Assets/West/west_mc_atlas.png"
+    for i in range(1, 7):
+        var west = soldier()
+        west._model.name = "mc_crew" if i == 6 else "mc_%d" % i
+        west._model.get_node("Soldier_head").free()
+        var body = west._model.get_node("Soldier_body")
+        body.name = "Body"
+        var material := StandardMaterial3D.new()
+        material.albedo_texture = atlas
+        body.set_surface_override_material(0, material)
+        unit._process(1)
+        assert(west._model.get_node("blue_ac_g0").mesh == gun.mesh)
+        assert(body.get_active_material(0) is ShaderMaterial)
+        west.cls.kind = 8
+        unit._process(1)
+        assert(body.get_active_material(0) is ShaderMaterial)
+        assert(west._model.get_node("blue_ac_g0").mesh is BoxMesh)
+        west._model.get_node("blue_ac_g0").free()
+        west.dead = true
+        unit._process(1)
+        assert(body.get_active_material(0) == material)
+        west.dead = false
+        unit._process(1)
+        assert(body.get_active_material(0) is ShaderMaterial)
+    assert(unit.skins.size() == 3 and loads == 1)
+    online = true
+    unit._process(1)
+    assert(unit.rigs.size() == 7 and gun.transform == pose and loads == 1)
+    for reason in ["match", "setting"]:
+        if reason == "match": match_active = false
+        if reason == "setting": settings.panzergrenadier.call(false)
+        unit._process(1)
+        assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
+        match_active = true
+        settings.panzergrenadier.call(true)
+        unit._process(1)
+        assert(gun.transform == pose)
+    mod._mod_unload()
+    assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
+    a.dead = true
+    var before := loads
+    unit._mod_init(self)
+    unit._process(1)
+    assert(unit.rigs.size() == 6 and unit.weapon == null and loads == before)
+    match_active = false
+    unit._process(1)
+    assert(unit.rigs.is_empty() and unit.skins.is_empty())
+    mod._mod_unload()
+    mod.free()
+    for s in men:
+        if is_instance_valid(s): s.free()
+    print("INFANTERIE_OK")
+    quit(0)
