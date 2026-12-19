@@ -10,6 +10,11 @@ var weapon: Mesh
 var g28: Mesh
 var g28_failed := false
 var snipers := {}
+var mg3: Mesh
+var mg3_failed := false
+var gunners := {}
+var mg3_samples: Array[AudioStreamWAV] = []
+var mg3_audio_checked := false
 # The stock sniper mesh points along +Z. Keep the grip at the hand pivot.
 var g28_pose := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT).scaled(Vector3.ONE * .057), Vector3(0, -.011, 0))
 var fabric: Texture2D
@@ -23,8 +28,8 @@ func _mod_init(mod_api):
     api = mod_api
     api.register_setting("panzergrenadier", {
         "type": "bool", "default": true,
-        "label": "WEST-Flecktarn, G36 und G28",
-        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28. Multiplayer experimentell.",
+        "label": "WEST-Flecktarn, G36, G28 und MG3",
+        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das dunkle MG3 mit acht Schussvarianten. Multiplayer experimentell.",
         "callback": toggle
     })
     toggle(bool(api.get_setting("panzergrenadier", true)))
@@ -147,6 +152,159 @@ func _rifle(model) -> MeshInstance3D:
         api.log_warn("G36 oder Swat-Uniform fehlt. Originalwaffen bleiben erhalten.")
         return null
     return gun
+
+func _load_mg3() -> bool:
+    if mg3:
+        return true
+    if mg3_failed:
+        return false
+    var model = api.load_gltf("MG3.glb")
+    if model:
+        var parts = model.find_children("*", "MeshInstance3D", true, false)
+        if parts.size() == 1 and parts[0].mesh and parts[0].mesh.get_surface_count() == 1:
+            var mesh: Mesh = parts[0].mesh
+            if mesh.surface_get_array_index_len(0) == 72798:
+                var mat := mesh.surface_get_material(0) as BaseMaterial3D
+                if mat and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR:
+                    mat.vertex_color_use_as_albedo = true
+                    mg3 = mesh
+        model.free()
+    if not mg3:
+        mg3_failed = true
+        api.log_warn("MG3 fehlt oder ist inkompatibel. Original-MG bleibt erhalten.")
+    return mg3 != null
+
+# Both barrels point along +Z. Match the stock palm and muzzle (Y .065, Z .841).
+const MG3_POSE := Transform3D(Basis(Vector3(.94,0,0), Vector3(0,.94,0), Vector3(0,0,.94)), Vector3(0,-.034,-.05))
+
+var mg3_original
+var mg3_router
+var mg3_output
+
+# Preserve the active sound banks, pending events, counters and user settings.
+func _copy_audio_state(source, target):
+    for prop in mg3_original.get_script().get_script_property_list():
+        if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+            target.set(prop.name, source.get(prop.name))
+
+func _restore_audio():
+    if mg3_router != null:
+        mg3_router.bw_callback = Callable()
+        if is_instance_valid(mg3_output) and mg3_output.gunfire == mg3_router:
+            _copy_audio_state(mg3_router, mg3_original)
+            mg3_output.gunfire = mg3_original
+    mg3_output = null
+    mg3_router = null
+    mg3_original = null
+
+func _ensure_audio():
+    if gunners.is_empty():
+        return
+    if not mg3_audio_checked:
+        mg3_audio_checked = true
+        for i in range(1, 9):
+            var sample := api.load_audio("sounds/MG3-B-%d.wav" % i) as AudioStreamWAV
+            if sample:
+                sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
+                mg3_samples.append(sample)
+        if mg3_samples.is_empty():
+            api.log_warn("MG3-Sounds fehlen. Originalton bleibt aktiv.")
+    if mg3_samples.is_empty():
+        return
+    var game = api.get_game()
+    var output = game.get("audio") if is_instance_valid(game) else null
+    if not is_instance_valid(output) or not is_instance_valid(output.get("gunfire")):
+        return
+    if output == mg3_output and output.gunfire == mg3_router:
+        return
+    _restore_audio()
+    # Do not displace another mod's custom mixer.
+    if output.gunfire.get_script().resource_path != "res://scripts/fx/gunfire.gd":
+        return
+    var script = api.load_script("mg3_audio.gd")
+    if not script:
+        return
+    mg3_original = output.gunfire
+    mg3_output = output
+    mg3_router = script.new(output)
+    _copy_audio_state(mg3_original, mg3_router)
+    mg3_router.bw_callback = _mg3_shot
+    output.gunfire = mg3_router
+
+func _mg3_shot(s, origin: Vector3) -> bool:
+    var r = gunners.get(s.get_instance_id())
+    if not r or s.dead or s.team != 0 or not s.cls or s.cls.kind != SoldierClass.Kind.LMG or is_instance_valid(s.get("on_gun")):
+        return false
+    if not is_instance_valid(r.gun) or r.gun.mesh != mg3 or mg3_samples.is_empty():
+        return false
+    if not mg3_output.enabled:
+        return true
+    var speaker: AudioStreamPlayer3D
+    for voice in r.voices:
+        if not voice.playing:
+            speaker = voice
+            break
+    if not speaker:
+        if r.voices.size() >= 9:
+            speaker = r.voices.pop_front()
+            speaker.stop()
+        else:
+            speaker = AudioStreamPlayer3D.new()
+            speaker.bus = MenuMusic.sfx_bus()
+            speaker.unit_size = 34.0
+            speaker.max_distance = 420.0
+            speaker.max_db = -9.33
+            speaker.volume_db = speaker.max_db
+            add_child(speaker)
+        r.voices.append(speaker)
+    speaker.global_position = origin
+    speaker.stream = mg3_samples[r.sequence]
+    r.sequence = (r.sequence + 1) % mg3_samples.size()
+    speaker.play()
+    return true
+
+func _fit_mg3(s, id):
+    if gunners.has(id):
+        var current = gunners[id].gun
+        if is_instance_valid(current) and current.mesh == mg3 and s.is_ancestor_of(current):
+            return
+        _restore_mg3(id)
+    var gun: MeshInstance3D
+    var hidden := []
+    for part in s.find_children("*", "MeshInstance3D", true, false):
+        if not part.mesh or not part.mesh.resource_path.begins_with("res://Assets/models/pkm.glb::"):
+            continue
+        if part.name == &"Gun_steel":
+            gun = part
+        else:
+            hidden.append([part, part.layers])
+    if not gun or gun.mesh.get_surface_count() != 1 or not _load_mg3():
+        return
+    gunners[id] = {"gun": gun, "mesh": gun.mesh, "pose": gun.transform, "hidden": hidden,
+        "override": gun.material_override, "surface": gun.get_surface_override_material(0)}
+    for slot in hidden:
+        slot[0].layers = 0
+    gun.mesh = mg3
+    gun.material_override = null
+    gun.set_surface_override_material(0, null)
+    gun.transform = gun.transform * MG3_POSE
+    gunners[id].voices = []
+    gunners[id].sequence = 0
+
+func _restore_mg3(id):
+    var r = gunners[id]
+    gunners.erase(id)
+    for voice in r.voices:
+        voice.stop()
+        voice.queue_free()
+    for slot in r.hidden:
+        if is_instance_valid(slot[0]) and slot[0].layers == 0:
+            slot[0].layers = slot[1]
+    if is_instance_valid(r.gun) and r.gun.mesh == mg3:
+        r.gun.mesh = r.mesh
+        r.gun.transform = r.pose
+        r.gun.material_override = r.override
+        r.gun.set_surface_override_material(0, r.surface)
 
 func _sniper_gun(s) -> MeshInstance3D:
     for gun in s.find_children("sniper", "MeshInstance3D", true, false):
@@ -277,6 +435,13 @@ func _update_cards(grid):
     pictures = current
 
 func restore_all():
+    _restore_audio()
+    for id in gunners.keys():
+        _restore_mg3(id)
+    mg3 = null
+    mg3_samples.clear()
+    mg3_audio_checked = false
+    mg3_failed = false
     _update_cards(null)
     card_material = null
     for id in snipers.keys():
@@ -306,17 +471,21 @@ func _process(delta):
         return
     cooldown = .5
     if not in_match:
-        if weapon or west_map or g28 or g28_failed or not rigs.is_empty():
+        if weapon or west_map or g28 or g28_failed or mg3 or mg3_failed or not rigs.is_empty():
             restore_all()
         return
     var active := {}
     var active_snipers := {}
+    var active_gunners := {}
     for s in api.get_soldiers():
         if not is_instance_valid(s) or not s.is_inside_tree() or s.dead or s.team != 0:
             continue
         if not s.cls:
             continue
         var id = s.get_instance_id()
+        if s.cls.kind == SoldierClass.Kind.LMG:
+            active_gunners[id] = true
+            _fit_mg3(s, id)
         if s.cls.kind == SoldierClass.Kind.SNIPER:
             active_snipers[id] = true
             _fit_sniper(s, id)
@@ -337,6 +506,10 @@ func _process(delta):
                 continue
             _restore(id)
         _fit(model, id, west, use_g36)
+    for id in gunners.keys():
+        if not active_gunners.has(id):
+            _restore_mg3(id)
+    _ensure_audio()
     for id in snipers.keys():
         if not active_snipers.has(id):
             _restore_sniper(id)
