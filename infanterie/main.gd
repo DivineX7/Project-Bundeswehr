@@ -28,8 +28,8 @@ func _mod_init(mod_api):
     api = mod_api
     api.register_setting("panzergrenadier", {
         "type": "bool", "default": true,
-        "label": "WEST-Flecktarn, G36, G28 und MG3",
-        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das dunkle MG3 mit acht Schussvarianten. Multiplayer experimentell.",
+        "label": "WEST-Flecktarn, G36, G28, MG3 und Panzerfaust 3",
+        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das MG3. WEST-Raketenschützen tragen die Panzerfaust 3. Multiplayer experimentell.",
         "callback": toggle
     })
     toggle(bool(api.get_setting("panzergrenadier", true)))
@@ -152,6 +152,164 @@ func _rifle(model) -> MeshInstance3D:
         api.log_warn("G36 oder Swat-Uniform fehlt. Originalwaffen bleiben erhalten.")
         return null
     return gun
+
+# Keep the game's separate loaded round, sling, grip markers and firing logic.
+var pzf_meshes := {}
+var pzf_slots := {}
+var pzf_failed := false
+
+func _load_pzf() -> bool:
+    if pzf_failed or not pzf_meshes.is_empty():
+        return not pzf_failed
+    var model = api.load_gltf("PzF3.glb")
+    if model:
+        for part in model.find_children("*", "MeshInstance3D", true, false):
+            var mesh: Mesh = part.mesh
+            if part.name not in [&"Launcher", &"Rocket"] or not mesh or mesh.get_surface_count() != 1:
+                continue
+            var mat := mesh.surface_get_material(0) as BaseMaterial3D
+            if mat and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR:
+                mat.vertex_color_use_as_albedo = true
+                pzf_meshes[part.name] = mesh
+        model.free()
+    if pzf_meshes.size() != 2:
+        pzf_meshes.clear()
+        pzf_failed = true
+        api.log_warn("PzF3 fehlt oder ist inkompatibel. Original-RPG bleibt erhalten.")
+    return not pzf_failed
+
+# The two cosmetic spares share one mesh and the loaded round's material.
+var reserve_mesh: ArrayMesh
+
+func _reserve_piece(st: SurfaceTool, shape: PrimitiveMesh, at: Vector3, color: Color):
+    var a = shape.get_mesh_arrays()
+    for i in a[Mesh.ARRAY_INDEX]:
+        st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+        st.set_color(color)
+        st.add_vertex(a[Mesh.ARRAY_VERTEX][i] + at)
+
+
+func _reserve_geometry():
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var black := Color(.014,.017,.019)
+    var steel := Color(.083,.092,.098)
+    var brass := Color(.68,.53,.138)
+    var rim := Color(.88,.72,.24)
+    # Short brass tail with a dark collar and a ribbed end, in model space.
+    for band in [
+        [-.006,.012,.040,black],[-.016,.008,.032,steel],
+        [-.058,.078,.029,brass],[-.031,.004,.030,black],
+        [-.036,.003,.030,rim],[-.086,.004,.030,rim],
+        [-.094,.008,.028,black],[-.141,.088,.021,brass],
+        [-.101,.006,.029,steel],[-.139,.005,.029,black],
+        [-.177,.006,.029,steel],[-.185,.009,.029,brass],
+        [-.192,.005,.032,rim],[-.196,.003,.030,black]
+    ]:
+        var ring := CylinderMesh.new()
+        ring.rings = 0
+        ring.radial_segments = 24
+        ring.height = band[1]
+        ring.top_radius = band[2]
+        ring.bottom_radius = band[2]
+        _reserve_piece(st, ring, Vector3.UP * band[0], band[3])
+    var rib := CylinderMesh.new()
+    rib.rings = 0
+    rib.radial_segments = 6
+    rib.height = .082
+    rib.top_radius = .0032
+    rib.bottom_radius = .0032
+    for i in 8:
+        var angle := TAU * i / 8.0
+        _reserve_piece(st, rib, Vector3(.026*cos(angle),-.139,.026*sin(angle)), steel)
+    # Keep the attachment behind the cartridge, leaving the brass visible.
+    var strap := BoxMesh.new()
+    strap.size = Vector3(.046,.032,.102)
+    for y in [.086,-.073]:
+        _reserve_piece(st, strap, Vector3(0,y,.077), black)
+    st.index()
+    reserve_mesh = st.commit()
+    reserve_mesh.surface_set_material(0, pzf_meshes[&"Rocket"].surface_get_material(0))
+
+var reserve_slots := {}
+
+func _fit_reserves(carrier: MeshInstance3D, active: Dictionary):
+    var rounds := []
+    for i in 3:
+        var part := carrier.get_node_or_null("SpareRound%d" % i) as MeshInstance3D
+        if not part or not part.mesh or not part.mesh.resource_path.begins_with("res://Assets/models/rpg7.glb::"):
+            return
+        rounds.append(part)
+    if not _load_pzf():
+        return
+    if not reserve_mesh:
+        _reserve_geometry()
+    for i in 3:
+        var part: MeshInstance3D = rounds[i]
+        var key := part.get_instance_id()
+        active[key] = true
+        if reserve_slots.has(key):
+            continue
+        var tube: MeshInstance3D
+        if i < 2:
+            # Follow stock carrier motion and visibility without moving gameplay nodes.
+            tube = MeshInstance3D.new()
+            tube.name = "PzF3Reserve"
+            tube.mesh = reserve_mesh
+            tube.layers = part.layers
+            var pose := Transform3D((Basis(Vector3.BACK, .215) * Basis(Vector3.RIGHT, -.02)).scaled(Vector3.ONE * .895),
+                Vector3(.044 + i * .112, .246, -.168))
+            tube.transform = part.transform.affine_inverse() * pose
+            part.add_child(tube)
+            var head := MeshInstance3D.new()
+            head.mesh = pzf_meshes[&"Rocket"]
+            head.layers = part.layers
+            head.rotation.x = -PI / 2
+            tube.add_child(head)
+        reserve_slots[key] = [part, part.layers, tube]
+        part.layers = 0
+
+func _restore_reserve(key):
+    var slot = reserve_slots[key]
+    reserve_slots.erase(key)
+    if is_instance_valid(slot[2]):
+        slot[2].free()
+    if is_instance_valid(slot[0]) and slot[0].layers == 0:
+        slot[0].layers = slot[1]
+
+func _fit_pzf(s, active: Dictionary):
+    if pzf_failed:
+        return
+    for part in s.find_children("*", "MeshInstance3D", true, false):
+        if part.name == &"RocketCarrier":
+            _fit_reserves(part, active)
+            continue
+        if part.name not in [&"Launcher", &"Rocket"] or not part.mesh:
+            continue
+        var key = part.get_instance_id()
+        if pzf_slots.has(key):
+            if part.mesh == pzf_slots[key].replacement:
+                active[key] = true
+                continue
+            pzf_slots.erase(key)
+        if not part.mesh.resource_path.begins_with("res://Assets/models/rpg7.glb::") or part.mesh.get_surface_count() != 1:
+            continue
+        if not _load_pzf():
+            return
+        active[key] = true
+        pzf_slots[key] = {"part": part, "mesh": part.mesh, "replacement": pzf_meshes[part.name],
+            "override": part.material_override, "surface": part.get_surface_override_material(0)}
+        part.mesh = pzf_meshes[part.name]
+        part.material_override = null
+        part.set_surface_override_material(0, null)
+
+func _restore_pzf(key):
+    var slot = pzf_slots[key]
+    pzf_slots.erase(key)
+    if is_instance_valid(slot.part) and slot.part.mesh == slot.replacement:
+        slot.part.mesh = slot.mesh
+        slot.part.material_override = slot.override
+        slot.part.set_surface_override_material(0, slot.surface)
 
 func _load_mg3() -> bool:
     if mg3:
@@ -436,14 +594,21 @@ func _update_cards(grid):
 
 func restore_all():
     _restore_audio()
+    _update_cards(null)
+    card_material = null
+    for key in pzf_slots.keys():
+        _restore_pzf(key)
+    for key in reserve_slots.keys():
+        _restore_reserve(key)
+    reserve_mesh = null
+    pzf_meshes.clear()
+    pzf_failed = false
     for id in gunners.keys():
         _restore_mg3(id)
     mg3 = null
     mg3_samples.clear()
     mg3_audio_checked = false
     mg3_failed = false
-    _update_cards(null)
-    card_material = null
     for id in snipers.keys():
         _restore_sniper(id)
     g28 = null
@@ -471,10 +636,11 @@ func _process(delta):
         return
     cooldown = .5
     if not in_match:
-        if weapon or west_map or g28 or g28_failed or mg3 or mg3_failed or not rigs.is_empty():
+        if pzf_failed or not pzf_meshes.is_empty() or weapon or west_map or g28 or g28_failed or mg3 or mg3_failed or not rigs.is_empty():
             restore_all()
         return
     var active := {}
+    var active_pzf := {}
     var active_snipers := {}
     var active_gunners := {}
     for s in api.get_soldiers():
@@ -483,6 +649,8 @@ func _process(delta):
         if not s.cls:
             continue
         var id = s.get_instance_id()
+        if s.cls.kind == SoldierClass.Kind.ROCKET:
+            _fit_pzf(s, active_pzf)
         if s.cls.kind == SoldierClass.Kind.LMG:
             active_gunners[id] = true
             _fit_mg3(s, id)
@@ -506,6 +674,12 @@ func _process(delta):
                 continue
             _restore(id)
         _fit(model, id, west, use_g36)
+    for key in reserve_slots.keys():
+        if not active_pzf.has(key):
+            _restore_reserve(key)
+    for key in pzf_slots.keys():
+        if not active_pzf.has(key):
+            _restore_pzf(key)
     for id in gunners.keys():
         if not active_gunners.has(id):
             _restore_mg3(id)

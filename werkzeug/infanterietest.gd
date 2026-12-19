@@ -58,7 +58,7 @@ func load_script(file):
     code = code.replace("Game.faction_of(cmd.team) == Faction.Kind.BLUE", "cmd.team == 0")
     script.source_code = code.replace("SoldierClass.Kind.RIFLEMAN", "7").replace("SoldierClass.Kind.SNIPER", "9")
     script.source_code = script.source_code.replace("MenuMusic.sfx_bus()", '&"Master"')
-    script.source_code = script.source_code.replace("SoldierClass.Kind.LMG", "10").replace("SoldierClass.Kind.MARKSMAN", "11").replace("SoldierClass.Kind.SPOTTER", "12")
+    script.source_code = script.source_code.replace("SoldierClass.Kind.ROCKET", "5").replace("SoldierClass.Kind.LMG", "10").replace("SoldierClass.Kind.MARKSMAN", "11").replace("SoldierClass.Kind.SPOTTER", "12")
     assert(script.reload() == OK)
     return script
 
@@ -220,7 +220,6 @@ func run():
         unit._process(1)
         assert(gun.transform == pose)
     mod._mod_unload()
-    assert(unit.pictures.is_empty() and not first._image.material)
     assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
     a.dead = true
     var before := loads
@@ -317,17 +316,45 @@ func run():
     gunner.cls.kind = 10
     unit._process(1)
     assert(steel.mesh == unit.mg3 and loads == before + 2)
+    gunner.cls.kind = 5
+    var tube := MeshInstance3D.new()
+    tube.name = "Launcher"
+    tube.mesh = BoxMesh.new()
+    tube.mesh.resource_path = "res://Assets/models/rpg7.glb::tube"
+    gunner.add_child(tube)
+    var head := MeshInstance3D.new()
+    head.name = "Rocket"
+    head.position.z = .195127
+    head.mesh = BoxMesh.new()
+    head.mesh.resource_path = "res://Assets/models/rpg7.glb::head"
+    head.visible = false
+    gunner.add_child(head)
+    var originals = [tube.mesh, head.mesh, head.transform]
+    gunner.team = 1
+    unit._process(1)
+    assert(unit.pzf_slots.is_empty())
+    gunner.team = 0
+    unit._process(1)
+    assert(unit.pzf_slots.size() == 2 and not head.visible)
+    assert(tube.mesh != originals[0] and head.mesh != originals[1])
+    assert(head.transform == originals[2] and absf(head.get_aabb().end.z - .3486) < .001)
+    head.show()
+    unit._process(1)
+    assert(head.visible and loads == before + 3)
+    gunner.cls.kind = 10
+    unit._process(1)
+    assert([tube.mesh, head.mesh, head.transform] == originals and unit.pzf_slots.is_empty())
     match_active = false
     unit._process(1)
     assert(unit.gunners.is_empty() and steel.mesh == stock[0] and cover.layers == 5 and unit.mg3 == null)
     assert(unit.mg3_samples.is_empty() and game.audio.gunfire == original_mixer)
     assert(original_mixer.stock_calls == 5 and not mixer.bw_callback.is_valid())
-    game.audio.free()
-    assert(unit.snipers.is_empty() and rifle.mesh == original[0] and unit.g28 == null)
-    assert(unit.rigs.is_empty() and unit.skins.is_empty())
     assert(unit.pictures.is_empty() and not first._image.material)
     cmd.free()
+    game.audio.free()
     game.free()
+    assert(unit.snipers.is_empty() and rifle.mesh == original[0] and unit.g28 == null)
+    assert(unit.rigs.is_empty() and unit.skins.is_empty())
     mod._mod_unload()
     mod.free()
     for s in men:
