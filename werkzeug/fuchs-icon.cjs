@@ -37,10 +37,15 @@ const bytes = read('fuchs/Fuchs.glb','base64');
         return gl.domElement.toDataURL().split(',')[1];
       }
       const icon=take(11,4,-8,8.35,5.01,600,360);
+      scene.overrideMaterial = new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
+      const mark=take(14,0.55,-0.75,7.5,3.75,384,192);
+      scene.overrideMaterial = null;
       model.getObjectByName('DoorL').rotation.y=-1.7; model.getObjectByName('DoorR').rotation.y=1.7;
       const rear=take(6,3.8,11,10,6,900,540);
-      return {icon,rear};
+      return {icon,rear,mark};
     },bytes);
+    fs.writeFileSync(path.join(base,'fuchs/FuchsMark.png'),Buffer.from(render.mark,'base64'));
+    if (process.argv.includes('--mark-only')) return;
     for (const [file,key] of [['fuchs/Fuchs.png','icon'],['werkzeug/FuchsRear.png','rear']])
       fs.writeFileSync(path.join(base,file),Buffer.from(render[key],'base64'));
   } finally {await browser.close()}
