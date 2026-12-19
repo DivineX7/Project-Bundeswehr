@@ -2,8 +2,8 @@
   "id": "bundeswehr_infanterie",
   "name": "Bundeswehr · Infanterie",
   "version": "0.2.9",
-  "author": "Bundeswehr-Prototyp · G36 von Kelisei Ventura · G28 von trolosqlfod · MG3 von GoldbergR",
-  "description": "Flecktarn, Deutschlandflaggen und blaue Bänder an Helm und Beinen für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das dunkle MG3 mit acht Schussvarianten. Multiplayer experimentell.",
+  "author": "Bundeswehr-Prototyp · G36 von Kelisei Ventura · G28 von trolosqlfod · MG3 von GoldbergR · Panzerfaust 3 von TastyTony",
+  "description": "Flecktarn, Deutschlandflaggen und blaue Bänder an Helm und Beinen für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das dunkle MG3 mit acht Schussvarianten. WEST-Raketenschützen tragen die Panzerfaust 3. Multiplayer experimentell.",
   "priority": 160,
   "entry": "main.gd"
 }
