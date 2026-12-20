@@ -26,23 +26,13 @@ var reported := false
 
 func _mod_init(mod_api):
     api = mod_api
-    api.register_setting("panzergrenadier", {
-        "type": "bool", "default": true,
-        "label": "WEST-Flecktarn, G36, G28, MG3 und Panzerfaust 3",
-        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das MG3. WEST-Raketenschützen tragen die Panzerfaust 3. Multiplayer experimentell.",
-        "callback": toggle
-    })
-    toggle(bool(api.get_setting("panzergrenadier", true)))
-
-func toggle(enabled: bool):
-    set_process(enabled)
+    set_process(true)
     cooldown = 0.0
     failed = false
-    if not enabled:
-        restore_all()
 
 func _mod_unload():
-    toggle(false)
+    set_process(false)
+    restore_all()
     api = null
 
 func _exit_tree():

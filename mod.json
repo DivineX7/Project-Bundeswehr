@@ -2,8 +2,8 @@
   "id": "bundeswehr",
   "name": "Bundeswehr",
   "version": "1.0.0",
-  "author": "Bundeswehr-Team · Modellnachweise in den Modulordnern",
-  "description": "Infanterie, Marder und Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado, MARS und Fahrzeugporträts. Für Einzelspieler. Infanterie im Multiplayer experimentell.",
+  "author": "Divine",
+  "description": "Bundeswehr infantry, vehicle portraits and equipment including the Marder, Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado and MARS.\n\nDesigned for single-player. Multiplayer support for infantry is experimental.\n\nSee each module folder for model credits.",
   "priority": 150,
   "entry": "main.gd"
 }
