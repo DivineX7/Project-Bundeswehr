@@ -116,9 +116,9 @@ func run():
     cmd.team = 0
     unit._process(.01)
     assert(first._image.material == unit.card_material)
-    unit.toggle(false)
+    unit._mod_unload()
     assert(not first._image.material)
-    unit.toggle(true)
+    unit._mod_init(self)
     # Helmet and belt may sample the same tape texel. Only the head should pass.
     var test_mesh := ArrayMesh.new()
     var arrays := []
@@ -127,7 +127,7 @@ func run():
     test_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     var mask: Image = unit._helmet_mask(test_mesh).get_image()
     assert(mask.get_pixel(0,0).r == 1 and mask.get_pixel(1,0).r == 0 and mask.get_pixel(2,0).r == 0)
-    assert(settings.keys() == ["panzergrenadier"])
+    assert(settings.is_empty() and unit.is_processing())
     var a = soldier()
     var b = soldier()
     var east = soldier()
@@ -210,15 +210,12 @@ func run():
     online = true
     unit._process(1)
     assert(unit.rigs.size() == 7 and gun.transform == pose and loads == 1)
-    for reason in ["match", "setting"]:
-        if reason == "match": match_active = false
-        if reason == "setting": settings.panzergrenadier.call(false)
-        unit._process(1)
-        assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
-        match_active = true
-        settings.panzergrenadier.call(true)
-        unit._process(1)
-        assert(gun.transform == pose)
+    match_active = false
+    unit._process(1)
+    assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
+    match_active = true
+    unit._process(1)
+    assert(gun.transform == pose)
     mod._mod_unload()
     assert([gun.mesh,gun.transform,gun.material_override,coat.get_active_material(0)] == old)
     a.dead = true
