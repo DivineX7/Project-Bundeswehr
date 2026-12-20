@@ -50,11 +50,17 @@ func _spawn_ready(v):
         _attach(v)
 
 func _attach(v):
-    var body = v.get_node_or_null("Model/Sprung")
-    if not body or not body.has_node("Hull") or not v._mg or not v._mg_barrel or not v._mg_muzzle: return
+    var model = v.get_node_or_null("Model")
+    if not model: return
+    # Depending on suspension, the hull sits directly under Model or under Sprung.
+    var body = model.get_node_or_null("Sprung")
+    if not body or not body.has_node("Hull"): body = model
+    if not body.has_node("Hull") or not v._mg or not v._mg_barrel or not v._mg_muzzle: return
     var hidden := {}
-    for m in body.get_parent().find_children("*","MeshInstance3D",true,false):
-        if m.layers: hidden[m] = m.layers
+    var meshes = model.find_children("*","MeshInstance3D",true,false)
+    if v.get("_mark_plates") is Array: meshes.append_array(v._mark_plates)
+    for m in meshes:
+        if is_instance_valid(m) and m is MeshInstance3D and m.layers: hidden[m] = m.layers
     var art = template.duplicate()
     art.name = "BundeswehrDingo"
     # GLB forward is +X. Keep the imported root transform.

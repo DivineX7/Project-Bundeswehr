@@ -16,6 +16,9 @@ func prepare_figure():
 func figure_key():
     return "%d|bradley|%d" % [Faction.Kind.BLUE,Vehicle.Kind.BRADLEY]
 
+func west_sidebar(cmd) -> bool:
+    return cmd.team >= 0 and Game.faction_of(cmd.team) == Faction.Kind.BLUE
+
 func tool_id() -> int:
     return CommandLayer.Tool.BRADLEY
 

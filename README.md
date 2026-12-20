@@ -1,6 +1,6 @@
 # Bundeswehr 1.0.0
 
-Eine gemeinsame Mod für Defilade mit DefiladeSE. Im F9-Menü schaltet **Bundeswehr** alle 13 Komponenten zusammen ein oder aus. Die Infanterie hat zusätzlich eine eigene Einstellung. Die bestehenden Multiplayer-Einschränkungen der Komponenten gelten weiterhin.
+Eine gemeinsame Mod für Defilade mit DefiladeSE. Im F9-Menü schaltet **Bundeswehr** alle 13 Komponenten zusammen ein oder aus. Über **Get latest version** öffnest du die neueste GitHub-Version, über **Report a bug** die Fehlerübersicht. Die bestehenden Multiplayer-Einschränkungen der Komponenten gelten weiterhin.
 
 ## Installation
 

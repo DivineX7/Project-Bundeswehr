@@ -71,12 +71,14 @@ func _scan(tiles):
     for tile in tiles:
         if cards.has(tile) or not tile is Control or not tile.get("label") is String: continue
         var title = tile.label.strip_edges().to_upper()
-        if title not in ["A-10 STRIKE", "A10 STRIKE", "NAPALM"] or not "texture" in tile: continue
+        var gun_strike = title in ["A-10 STRIKE", "A10 STRIKE"]
+        if not gun_strike and title not in ["AIR STRIKE", "MINE DROP", "NAPALM"]: continue
+        if not "texture" in tile: continue
         var pic = tile.get("_image")
         cards[tile] = {
             "tool": tile.tool, "label": tile.label, "texture": tile.texture,
             "picture": pic.texture if pic is TextureRect else null,
-            "title": tile.label if title == "NAPALM" else "GUN STRIKE"
+            "title": "GUN STRIKE" if gun_strike else tile.label
         }
 
 func _added(node: Node):

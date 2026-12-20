@@ -86,6 +86,142 @@ func bind_game(g):
 var deployment_cards := {}
 var headings := {}
 var west_id := 0
+var bundle
+var painted := {}
+var paints := {}
+var menu_icons := {}
+var gepard_labels := {}
+var rts_materials := {}
+var rts_shaders := {}
+const GEPARD_TOOL = 48
+const DIGGER_TOOL = 75
+
+# The army picker paints a separate child, unlike the RTS TextureRects.
+func _sandbox_art(c, current, in_menu):
+    if not is_instance_valid(bundle): return
+    var tool = c.card.get("tool")
+    var vehicle = c.card.get("vehicle",false)
+    if vehicle and tool in [18,23]:
+        if not in_menu: return # In battle the vehicle modules own these tiles.
+        var part = bundle.get_node_or_null("Mod_bundeswehr_pzh2000_test" if tool==18 else "Mod_bundeswehr_tiger")
+        if not is_instance_valid(part): return
+        var image = part.photo if tool==18 else part.icon
+        if not image: return
+        var title = part.SHOP_NAME if tool==18 else part.TITLE.to_upper()
+        if not menu_icons.has(c) or not is_same(c.card,menu_icons[c].copy):
+            var copy = c.card.duplicate()
+            menu_icons[c] = {"stock":c.card,"copy":copy,"tex":c.tex,"pic":c._pic.tex,"tip":c.tooltip_text}
+            c.card = copy
+        current[c] = true
+        if c.card.name!=title or c.tex!=image or c._pic.tex!=image:
+            c.card.name = title
+            c.tooltip_text = part.TITLE if tool==18 else part.TOOLTIP
+            c.tex = image
+            c._pic.tex = image
+            c._pic.queue_redraw()
+            c.queue_redraw()
+        return
+    if vehicle and tool not in [GEPARD_TOOL,DIGGER_TOOL]: return
+    _paint_picture(c._pic,vehicle,current)
+
+func _paint_picture(pic,vehicle,current):
+    if not is_instance_valid(bundle): return
+    var infantry = bundle.get_node_or_null("Mod_bundeswehr_infanterie")
+    if not is_instance_valid(infantry) or (not vehicle and not infantry.is_processing()): return
+    if pic.material and pic.material!=painted.get(pic): return
+    if not paints.has(vehicle):
+        var shader = Shader.new()
+        shader.code = FileAccess.get_file_as_string(infantry.api.mod_dir.path_join("karten.gdshader"))
+        var mat = ShaderMaterial.new()
+        mat.shader = shader
+        if not infantry.west_map:
+            infantry.west_map = infantry._texture("West.dxt1",1024,873840,1280)
+        mat.set_shader_parameter("pattern",infantry.west_map)
+        mat.set_shader_parameter("vehicle",vehicle)
+        mat.set_shader_parameter("sandbox",true)
+        paints[vehicle] = mat
+    current[pic] = true
+    painted[pic] = paints[vehicle]
+    if pic.material!=paints[vehicle]: pic.material = paints[vehicle]
+
+func _gepard_label(c, title):
+    if c.label == title: return
+    c.label = title
+    if c.get("_face") is CanvasItem: c._face.queue_redraw()
+    c.queue_redraw()
+
+# ProductionCard drives pick, lift and clipping on its own ShaderMaterial.
+# Keep that material and replace only its shader, never the shared shader's code.
+const RTS_PAINT = """
+    vec2 bw_pos = UV * vec2(23.0,17.0);
+    float bw_field = sin(bw_pos.y + 1.6*sin(bw_pos.x))
+        + 0.68*cos(1.6*bw_pos.x - bw_pos.y) + 0.36*sin(3.1*bw_pos.y + bw_pos.x);
+    vec3 bw_tint = mix(vec3(0.57,0.72,0.45), vec3(0.69,0.46,0.32), smoothstep(0.59,0.65,bw_field));
+    bw_tint = mix(vec3(0.26,0.27,0.26),bw_tint,smoothstep(-0.84,-0.78,bw_field));
+    float bw_lum = dot(c.rgb,vec3(0.30,0.58,0.12));
+    c.rgb = mix(c.rgb,bw_lum*bw_tint,smoothstep(0.04,0.19,bw_lum));
+"""
+
+func _paint_rts(pic, current):
+    var mat = pic.material
+    if not mat:
+        _paint_picture(pic,true,current)
+        return
+    if not mat is ShaderMaterial or not mat.shader: return
+    if rts_materials.has(mat) and mat.shader==rts_materials[mat][1]:
+        current[mat] = true
+        return
+    var source = mat.shader
+    if not rts_shaders.has(source):
+        const START = "vec4 c = COLOR;"
+        if not START in source.code or not "uniform float pick" in source.code: return
+        var shader = Shader.new()
+        var code = source.code.replace(START,START+RTS_PAINT)
+        # Keep the camouflage legible even while the tile is unselected.
+        shader.code = code.replace("0.28 + pick * 0.72","0.85 + pick * 0.15")
+        rts_shaders[source] = shader
+    rts_materials[mat] = [source,rts_shaders[source]]
+    mat.shader = rts_shaders[source]
+    current[mat] = true
+
+func _rts_art(grid, current):
+    for c in grid.get_children():
+        if not c is Control or c.get("tool") not in [GEPARD_TOOL,DIGGER_TOOL]: continue
+        if c.get("_image") is TextureRect:
+            _paint_rts(c._image,current)
+        if c.tool!=GEPARD_TOOL or not c.get("label") is String: continue
+        if not gepard_labels.has(c) or c.label!="GEPARD":
+            gepard_labels[c] = c.label
+        current[c] = true
+        _gepard_label(c,"GEPARD")
+
+func _release_art(current):
+    for mat in rts_materials.keys():
+        if current.has(mat): continue
+        var pair = rts_materials[mat]
+        if mat.shader==pair[1]: mat.shader = pair[0]
+        rts_materials.erase(mat)
+    for c in gepard_labels.keys():
+        if current.has(c): continue
+        if is_instance_valid(c) and c.get("label")=="GEPARD":
+            _gepard_label(c,gepard_labels[c])
+        gepard_labels.erase(c)
+    for pic in painted.keys():
+        if current.has(pic): continue
+        if is_instance_valid(pic) and pic.material==painted[pic]: pic.material = null
+        painted.erase(pic)
+    for c in menu_icons.keys():
+        if current.has(c): continue
+        var old = menu_icons[c]
+        menu_icons.erase(c)
+        if not is_instance_valid(c) or not is_same(c.get("card"),old.copy): continue
+        c.card = old.stock
+        c.tooltip_text = old.tip
+        c.tex = old.tex
+        if is_instance_valid(c.get("_pic")):
+            c._pic.tex = old.pic
+            c._pic.queue_redraw()
+        c.queue_redraw()
 
 func _deployment_card(c: Control):
     if not deployment_cards.has(c):
@@ -175,15 +311,23 @@ func _deployment():
     var current := {}
     if is_instance_valid(tray) and tray.get("_faction")==west_id and tray.get("_cards") is Array:
         _patch_row(tray._cards,current)
+    var cmd = game.get("command")
+    var sidebar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) else null
+    if is_instance_valid(sidebar) and sidebar.get("_grid") is Node and figures and figures.west_sidebar(cmd):
+        _rts_art(sidebar._grid,current)
     _sync_panels(current,[tray,bar],_paint_west)
 
-func _patch_row(cards: Array,current: Dictionary):
+func _patch_row(cards: Array,current: Dictionary,in_menu=false):
     for c in cards:
-        if is_instance_valid(c) and c is Control and c.get("card") is Dictionary and (c.card.get("tool")==tool_id or (c.card.get("tool")==LEO_TOOL and c.card.get("hull")==LEO_HULL)) and c.card.get("vehicle",false) and is_instance_valid(c.get("_pic")):
+        if not is_instance_valid(c) or not c is Control or not c.get("card") is Dictionary or not is_instance_valid(c.get("_pic")): continue
+        if (c.card.get("tool")==tool_id or (c.card.get("tool")==LEO_TOOL and c.card.get("hull")==LEO_HULL)) and c.card.get("vehicle",false):
             current[c] = true
             _deployment_card(c)
+        else:
+            _sandbox_art(c,current,in_menu)
 
 func _sync_panels(current: Dictionary,panels: Array,paint: Callable):
+    _release_art(current)
     for c in deployment_cards.keys():
         if not current.has(c):
             _release_card(c)
@@ -249,6 +393,8 @@ func _clear_selection():
         overlay.hide()
 
 func restore():
+    _release_art({})
+    rts_shaders.clear()
     _restore_marks()
     picker = null
     for panel in headings.keys():
@@ -410,7 +556,7 @@ func army_menu(root: Node):
     if factions is Array and rows is Array:
         for i in mini(factions.size(),rows.size()):
             if factions[i]==west_id and rows[i] is Array:
-                _patch_row(rows[i],current)
+                _patch_row(rows[i],current,true)
     var tabs = picker.get("_tabs")
     _sync_panels(current,tabs if tabs is Array else [],_paint_picker)
 

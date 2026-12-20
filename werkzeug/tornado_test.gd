@@ -30,21 +30,34 @@ func _initialize():
     var gun = Tile.new(1, "A-10 STRIKE")
     var napalm = Tile.new(2, "NAPALM")
     var other = Tile.new(3, "JDAM")
+    var air = Tile.new(4, "AIR STRIKE")
+    var mines = Tile.new(5, "MINE DROP")
+    var air_stock = air.texture
+    mines.texture = air_stock
+    mines._image.texture = air_stock
     var stock = gun.texture
-    for tile in [gun,napalm,other]: shop.add_child(tile)
+    for tile in [gun,napalm,other,air,mines]: shop.add_child(tile)
     mod._process(0.2)
     assert(gun.label == "GUN STRIKE" and napalm.label == "NAPALM")
     assert(other.label == "JDAM" and other.texture != mod.icon)
-    for tile in [gun,napalm]:
+    assert(air.label == "AIR STRIKE" and air.tool == 4)
+    assert(mines.label == "MINE DROP" and mines.tool == 5)
+    for tile in [gun,napalm,air,mines]:
         assert(tile.texture == mod.icon and tile._image.texture == mod.icon)
     gun.label = "A-10 STRIKE"
     gun._image.texture = stock
+    air._image.texture = air_stock
+    mines._image.texture = air_stock
     mod._process(0.01)
+    assert(mines._image.texture == mod.icon and mines.label == "MINE DROP")
+    assert(air._image.texture == mod.icon and air.label == "AIR STRIKE")
     assert(gun.label == "GUN STRIKE" and gun._image.texture == mod.icon)
     shop.team = 1
     mod._process(0.2)
     assert(gun.label == "A-10 STRIKE" and gun.texture == stock and gun._image.texture == stock)
     assert(napalm.texture != mod.icon)
+    assert(air.texture == air_stock and air._image.texture == air_stock)
+    assert(mines.texture == air_stock and mines._image.texture == air_stock)
     shop.team = 0
     mod._process(0.2)
     assert(gun.label == "GUN STRIKE")
