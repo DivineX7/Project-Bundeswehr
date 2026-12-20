@@ -118,6 +118,35 @@ func run():
     assert(first._image.material == unit.card_material)
     unit.toggle(false)
     assert(not first._image.material)
+    # The current RTS HUD already has a material before the mod sees the card.
+    var hud := ShaderMaterial.new()
+    hud.shader = Shader.new()
+    hud.shader.code = "shader_type canvas_item; uniform float pick; uniform float lift; uniform vec2 px; uniform float cut;"
+    hud.set_shader_parameter("lift", 0.25)
+    var second = cmd.get_child(1)._image
+    var foreign := CanvasItemMaterial.new()
+    first._image.material = hud
+    second.material = hud.duplicate()
+    cmd.get_child(2)._image.material = foreign
+    unit.toggle(true)
+    unit._process(.01)
+    var painted = first._image.material
+    assert(painted != hud and painted != second.material)
+    assert(painted.get_shader_parameter("hud") and painted.get_shader_parameter("pattern") == unit.west_map)
+    assert(painted.get_shader_parameter("lift") == 0.25)
+    assert(cmd.get_child(2)._image.material == foreign)
+    painted.set_shader_parameter("pick", 1.0)
+    unit._process(.01)
+    assert(first._image.material == painted and second.material.get_shader_parameter("pick") != 1.0)
+    cmd.team = 1
+    unit._process(.01)
+    assert(first._image.material == hud and hud.get_shader_parameter("pick") == 1.0)
+    cmd.team = 0
+    unit._process(.01)
+    unit.toggle(false)
+    assert(first._image.material == hud)
+    for i in 3:
+        cmd.get_child(i)._image.material = null
     unit.toggle(true)
     # Helmet and belt may sample the same tape texel. Only the head should pass.
     var test_mesh := ArrayMesh.new()

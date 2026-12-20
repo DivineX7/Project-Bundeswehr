@@ -564,6 +564,21 @@ const INFANTRY_CARDS := [
 var card_material: ShaderMaterial
 var pictures := {}
 
+# The RTS HUD gives each picture its own material for hover and selection.
+const HUD_PARAMS := ["pick", "lift", "px", "cut"]
+
+func _hud_card(mat) -> bool:
+    if not mat is ShaderMaterial or not mat.shader:
+        return false
+    var code: String = mat.shader.code
+    return "uniform float pick" in code and "uniform float lift" in code and "uniform vec2 px" in code and "uniform float cut" in code
+
+func _copy_hud_params(src, dst):
+    for key in HUD_PARAMS:
+        var value = src.get_shader_parameter(key)
+        if value != null:
+            dst.set_shader_parameter(key, value)
+
 func _update_cards(grid):
     var current := {}
     if is_instance_valid(grid):
@@ -571,7 +586,12 @@ func _update_cards(grid):
             if tile.get("tool") not in INFANTRY_CARDS:
                 continue
             var pic = tile.get("_image")
-            if not pic is TextureRect or (pic.material and pic.material != card_material):
+            if not pic is TextureRect:
+                continue
+            if pictures.has(pic) and pic.material == pictures[pic].applied:
+                current[pic] = pictures[pic]
+                continue
+            if pic.material and not _hud_card(pic.material):
                 continue
             if not card_material:
                 if not west_map:
@@ -584,12 +604,20 @@ func _update_cards(grid):
                 card_material = ShaderMaterial.new()
                 card_material.shader = shader_2d
                 card_material.set_shader_parameter("pattern", west_map)
-            if pic.material != card_material:
-                pic.material = card_material
-            current[pic] = true
+            var original = pic.material
+            var applied = card_material
+            if original:
+                applied = card_material.duplicate()
+                applied.set_shader_parameter("hud", true)
+                _copy_hud_params(original, applied)
+            current[pic] = {"original": original, "applied": applied}
+            pic.material = applied
     for pic in pictures:
-        if is_instance_valid(pic) and not current.has(pic) and pic.material == card_material:
-            pic.material = null
+        if is_instance_valid(pic) and not current.has(pic) and pic.material == pictures[pic].applied:
+            var original = pictures[pic].original
+            if original:
+                _copy_hud_params(pic.material, original)
+            pic.material = original
     pictures = current
 
 func restore_all():
