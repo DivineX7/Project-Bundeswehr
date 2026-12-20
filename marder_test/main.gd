@@ -217,6 +217,8 @@ func _exit_tree() -> void:
     _mod_unload()
 
 func _bradley(v: Node3D) -> bool:
+    if v.has_meta(&"bw_unit_id"):
+        return false
     # Call to Defilade can add a derived vehicle script. Resolve the actual enum
     # on its base instead of assuming a numeric ID that may change after a patch.
     var vehicle_script := v.get_script() as Script

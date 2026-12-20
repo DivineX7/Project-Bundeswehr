@@ -1,9 +1,9 @@
 {
   "id": "bundeswehr",
   "name": "Bundeswehr",
-  "version": "1.0.0",
+  "version": "1.0.0-wiesel.2",
   "author": "Bundeswehr-Team · Modellnachweise in den Modulordnern",
-  "description": "Infanterie, Marder und Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado, MARS und Fahrzeugporträts. Für Einzelspieler. Infanterie im Multiplayer experimentell.",
+  "description": "Infanterie, Wiesel 1 MK20, Marder und Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado, MARS und Fahrzeugporträts. Für Einzelspieler. Infanterie im Multiplayer experimentell.",
   "priority": 150,
   "entry": "main.gd"
 }

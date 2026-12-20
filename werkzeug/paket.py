@@ -10,8 +10,8 @@ if manifest["id"] != "bundeswehr":
     raise ValueError("Unexpected mod ID")
 files = [base / name for name in ("mod.json", manifest["entry"], "README.md")]
 parts = sorted(p.parent for p in base.glob("*/quelle.json"))
-if len(parts) != 13:
-    raise ValueError(f"Expected 13 components, found {len(parts)}")
+if len(parts) != 14:
+    raise ValueError(f"Expected 14 components, found {len(parts)}")
 for part in parts:
     if not (part / "main.gd").is_file():
         raise FileNotFoundError(part / "main.gd")

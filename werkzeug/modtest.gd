@@ -115,6 +115,12 @@ func _test():
         api.vehicles.append(v)
         if v != missing:
             v.build()
+    var wiesel := SampleVehicle.new()
+    root.add_child(wiesel)
+    wiesel.build()
+    wiesel.set_meta(&"bw_unit_id","bw_wiesel_mk20")
+    api.vehicles.append(wiesel)
+    assert(not mod._bradley(wiesel))
     var flat = second.get_node("Model")
     second.old.reparent(flat)
     second._mg.reparent(flat)
@@ -144,6 +150,7 @@ func _test():
     assert(first.old.layers == 0 and second.old.layers == 0)
     assert(strip.layers == 0 and other.layers == 3)
     assert(untouched.old.layers == 5 and api.models == 1 and mod._rigs.size() == 2)
+    assert(wiesel.old.layers == 5 and not mod._rigs.has(wiesel.get_instance_id()))
     var turning = mod._rigs[first.get_instance_id()]
     var painted_hull = turning.art.find_child("Hull",true,false)
     for path in [".","Ramp","Turret","Turret/Gun"]:

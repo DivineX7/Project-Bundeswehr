@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node
 var mod_dir
 func is_online_mp(): return false
 func log_warn(s): print(s)
@@ -17,9 +17,15 @@ class Tile extends Control:
     var label = "MRAP"
     var texture
     var _image = TextureRect.new()
-func run(node):
-    mod_dir = OS.get_executable_path().get_base_dir().path_join("Bundeswehr-Dingo/dingo")
-    var f = FileAccess.open(node.path+"/test.txt",FileAccess.WRITE)
+func _mod_init(api):
+    if DisplayServer.get_name() == "headless" and "--bw-dingo-test" in OS.get_cmdline_user_args():
+        get_tree().create_timer(15).timeout.connect(get_tree().quit.bind(2))
+        run.call_deferred(api)
+
+func run(api):
+    var node = self
+    mod_dir = api.get_se().get_node("Mod_bundeswehr/Mod_bundeswehr_dingo").api.mod_dir
+    var f = FileAccess.open("user://dingo-probe.txt",FileAccess.WRITE)
     f.store_line("start")
     f.flush()
     var mod = load_script("main.gd").new()
@@ -33,6 +39,7 @@ func run(node):
     v._build_visual()
     v.process_mode = Node.PROCESS_MODE_DISABLED
     node.add_child(v)
+    var ok = mod._eligible(v)
     var original = v._mg_muzzle.position
     var kit = v._mg_cls
     mod._attach(v)
@@ -41,6 +48,7 @@ func run(node):
         v._mg.rotation.y = a
         v._mg_barrel.rotation.x = a*.1
         mod._animate(r,.02)
+        ok = ok and r.tip.global_position.distance_to(v._mg_muzzle.global_position) < 0.001 and kit == v._mg_cls
         f.store_line(str("tip ",r.tip.global_position," error ",r.tip.global_position.distance_to(v._mg_muzzle.global_position)," aim ",r.tip.global_basis.x.dot(-v._mg_barrel.global_basis.z)," kit ",kit==v._mg_cls," belt ",v._mg_belt))
     var target = Vehicle.new()
     target.kind = Vehicle.Kind.KOZAK
@@ -50,16 +58,24 @@ func run(node):
     target.position = r.tip.global_position+r.tip.global_basis.x*25
     f.store_line(str("eligible ",mod._eligible(v)," kozak ",mod._eligible(target)))
     f.flush()
+    ok = ok and not mod._eligible(target)
     v._mg_fire(target)
     f.store_line(str("fired ",v._mg_rounds," belt ",v._mg_belt," cd ",v._mg_cd))
     target.queue_free()
     var c = Tile.new()
     mod._patch([c],{})
     f.store_line(str(c.label," ",c.texture.get_size()," hidden ",v.get_node("Model/Sprung/Hull").layers))
+    ok = ok and c.texture != null and c.label != "MRAP"
     mod._mod_unload()
+    ok = ok and v._mg_muzzle.position == original and c.label == "MRAP"
     f.store_line(str("restored ",v._mg_muzzle.position==original," ",c.label," ",v.get_node("Model/Sprung/Hull").layers))
     f.close()
     c._image.free()
     c.free()
     v.queue_free()
     mod.queue_free()
+
+    if ok: print("DINGO_OK")
+    api.get_se().get_node("Mod_bundeswehr")._mod_unload()
+    await get_tree().process_frame
+    get_tree().quit(0 if ok else 1)

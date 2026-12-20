@@ -1,0 +1,205 @@
+"""Run the current checkout, never the installed Bundeswehr mod."""
+import argparse
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+TOOLS = Path(__file__).resolve().parent
+ROOT = TOOLS.parent
+RESULTS = ROOT / "Spieltest" / "results"
+LOGS = RESULTS / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+# A process exit of zero alone is not proof: several probes return early.
+LOCAL = {
+    "pruefen": ("GODOT_CHECK=true", "marder_test/Marder.glb"),
+    "modtest": ("MARDER_MOD_TEST_OK", "marder_test"),
+    "gepard_test": ("GEPARD OK", "marder_test"),
+    "koax_test": ("MARDER_COAX_TEST_OK", "marder_test"),
+    "uitest": ("MARDER_UI_BALANCE_OK", "marder_test"),
+    "fuchstest": ("FUCHS_OK", "fuchs"),
+    "tigertest": ("TIGER TEST OK", "tiger"),
+    "infanterietest": ("INFANTERIE_OK", ""),
+    "reservetest": ("RESERVEN_OK", ""),
+    "nh90test": ("NH90_OK", ""),
+    "patriatest": ("PATRIA_MOD_OK", ""),
+    "pzh2000_test": ("PZH_OK", ""),
+    "rts_cards_test": ("PASS 6 scripts", ""),
+    "tornado_test": ("TORNADO SHOP OK", ""),
+    "registry_test": ("REGISTRY_OK", ""),
+}
+if (TOOLS / "icon_test.gd").is_file():
+    LOCAL["icon_test"] = ("ICON_TEST_DONE failures=0", "")
+
+GAME = {
+    "sandbox_save": ("--bw-save-test", "SAVE_ROUNDTRIP_OK"),
+    "dingotest": ("--bw-dingo-test", "DINGO_OK"),
+    "wiesel_sandbox_test": ("--bw-sandbox-test", "SANDBOX true"),
+    "wiesel_native_test": ("--bw-wiesel-test", "WIESEL_NATIVE_OK"),
+    "wiesel_card_test": ("--bw-check", "WIESEL_CARD_OK"),
+    "zetrostest": ("--zetros-test", "TEST_DONE"),
+}
+# Each module with definition() must declare coverage in all four modes.
+VEHICLES = {
+    "bw_wiesel_mk20": dict(native="wiesel_native_test", rts="wiesel_card_test",
+                           sandbox="wiesel_sandbox_test", save="sandbox_save")
+}
+results = {}
+
+
+def coverage():
+    found = set()
+    for path in (ROOT / "units").rglob("*.gd"):
+        source = path.read_text(encoding="utf8")
+        if not re.search(r"^func definition\(", source, re.M):
+            continue
+        match = re.search(r'"id"\s*:\s*"([^"]+)"', source)
+        if not match or match[1] in found:
+            report(path.name, "FAIL", "missing or duplicate vehicle id")
+            continue
+        found.add(match[1])
+    for key in sorted(found | VEHICLES.keys()):
+        cases = VEHICLES.get(key, {})
+        missing = [mode for mode in ("native", "rts", "sandbox", "save")
+                   if cases.get(mode) not in GAME]
+        if key not in found or missing:
+            report(key, "FAIL", "missing tests: " + ", ".join(missing) if missing else "missing definition")
+        else:
+            report(key, "PASS", "test mapping")
+
+
+def report(name, status, reason=""):
+    results[name] = dict(status=status, reason=reason)
+    print(status, name, reason, flush=True)
+
+
+def execute(name, command, folder, marker, timeout, profile):
+    log = LOGS / (name + ".log")
+    log.write_text("", encoding="utf8")
+    env = dict(os.environ, APPDATA=str(profile / "roaming"), LOCALAPPDATA=str(profile / "local"))
+    for key in ("APPDATA", "LOCALAPPDATA"):
+        Path(env[key]).mkdir(parents=True, exist_ok=True)
+    print("RUN", name, flush=True)
+    try:
+        with (LOGS / (name + ".console.log")).open("wb") as out:
+            run = subprocess.run([command[0], "--headless", "--log-file", log, *command[1:]],
+                cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=timeout,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        evaluate(name, marker, log.read_text(encoding="utf8", errors="replace"), -1)
+        results[name]["timeout_seconds"] = timeout
+        if results[name]["reason"] == "exit -1":
+            results[name]["reason"] = f"timeout after {timeout}s"
+        return
+    except OSError as exc:
+        report(name, "FAIL", str(exc))
+        return
+    evaluate(name, marker, log.read_text(encoding="utf8", errors="replace"), run.returncode)
+
+
+def evaluate(name, marker, text, exit_code):
+    # Defilade's headless menu sometimes frees a dummy texture before SE starts.
+    boot, sep, body = text.partition("[boot] tester menu up")
+    if sep and name in GAME:
+        boot = boot.replace('ERROR: Parameter "t" is null.\n'
+                            '   at: texture_2d_initialize (./servers/rendering/dummy/storage/texture_storage.h:85)\n'
+                            'ERROR: Parameter "texture" is null.\n'
+                            '   at: texture_free (./servers/rendering/dummy/storage/texture_storage.h:78)\n', '')
+        text = boot + sep + body
+    error = re.search(r"(?m)^(?:SCRIPT ERROR:|ERROR:|.*\[ERROR\]|\[saves\] the load refused).*", text)
+    reason = error[0] if error else (f"exit {exit_code}" if exit_code else "")
+    if name == "sandbox_save" and "[saves] the load refused" in text:
+        reason = next(line for line in text.splitlines() if "[saves] the load refused" in line)
+    if not reason and marker not in text:
+        reason = "missing " + marker
+    if name == "wiesel_native_test" and not reason:
+        ids = re.search(r"(?m)^BW_REGISTRY (.+)$", text)
+        try:
+            actual = set(json.loads(ids[1])) if ids else set()
+        except (ValueError, TypeError):
+            actual = set()
+        if actual != set(VEHICLES):
+            reason = "runtime registry differs from test mapping"
+    report(name, "FAIL" if reason else "PASS", reason)
+    results[name]["exit_code"] = exit_code
+    version = re.search(r"(?m)^\[version\] (.+)$", text)
+    if version:
+        results[name]["game"] = version[1]
+
+
+def prepare(game, stage):
+    needed = sum((game / name).stat().st_size for name in ("Defilade.pck", "Defilade.exe"))
+    needed += sum(p.stat().st_size for part in ROOT.glob("*/quelle.json")
+                  for p in part.parent.rglob("*") if p.is_file())
+    if shutil.disk_usage(stage).free < needed + 10 * 1024**3:
+        raise OSError("Insufficient space for isolated game plus 10 GiB reserve. Use --scratch on another drive.")
+    for name in ("Defilade.exe", "Defilade.pck", "crashpad_wer.dll", "steam_api64.dll",
+                 "libgodotsteam.windows.template_release.x86_64.dll", "libsentry.windows.release.x86_64.dll"):
+        shutil.copyfile(game / name, stage / name)
+    mods = stage / "mods"
+    shutil.copytree(game / "mods/DefiladeSE", mods / "DefiladeSE", ignore=shutil.ignore_patterns("*.log"))
+    dest = mods / "bundeswehr"
+    dest.mkdir()
+    for name in ("main.gd", "mod.json"):
+        shutil.copyfile(ROOT / name, dest / name)
+    for part in ROOT.glob("*/quelle.json"):
+        shutil.copytree(part.parent, dest / part.parent.name)
+    probe = mods / "bw_probe"
+    probe.mkdir()
+    (probe / "mod.json").write_text(json.dumps(dict(id="bw_probe", name="BW Probe",
+        version="0.1.0", entry="main.gd", priority=900)), encoding="utf8")
+    return probe
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    parser.add_argument("--game", type=Path, default=ROOT.parent)
+    parser.add_argument("--scratch", type=Path, default=RESULTS)
+    parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--only", nargs="+", choices=[*LOCAL, *GAME])
+    args = parser.parse_args()
+    if args.quick and args.only and set(GAME).intersection(args.only):
+        parser.error("--quick excludes game tests")
+    LOGS.mkdir(parents=True)
+    print("Logs:", LOGS, flush=True)
+    coverage()
+    for path in TOOLS.glob("*test*.gd"):
+        if path.stem not in LOCAL and path.stem not in GAME and path.stem not in {"test_gunfire"}:
+            report(path.stem, "FAIL", "unregistered test")
+    if not args.scratch.is_dir():
+        parser.error("--scratch must point to an existing directory")
+    with tempfile.TemporaryDirectory(prefix="bw-test-", dir=args.scratch.resolve()) as tmp:
+        stage = Path(tmp)
+        for name, (marker, arg) in LOCAL.items():
+            if args.only and name not in args.only:
+                continue
+            execute(name, [args.godot, "--path", TOOLS, "--script", name+".gd", "--", ROOT / arg],
+                    TOOLS, marker, 75, stage / name)
+        if args.quick or (args.only and not set(GAME).intersection(args.only)):
+            for name in GAME:
+                if not args.only or name in args.only:
+                    report(name, "SKIP", "--quick")
+        else:
+            try:
+                probe = prepare(args.game.resolve(), stage)
+                for name, (flag, marker) in GAME.items():
+                    if args.only and name not in args.only:
+                        continue
+                    script = "wiesel_sandbox_test" if name == "sandbox_save" else name
+                    shutil.copyfile(TOOLS / (script + ".gd"), probe / "main.gd")
+                    execute(name, [stage / "Defilade.exe", "--audio-driver", "Dummy",
+                            "--max-fps", "40", "--", flag], stage, marker, 480, stage / name)
+            except OSError as exc:
+                report("Defilade", "FAIL", str(exc))
+                for name in (GAME.keys() & set(args.only or GAME)) - results.keys():
+                    report(name, "SKIP", "setup failed")
+    (LOGS / "summary.json").write_text(json.dumps(results, indent=2), encoding="utf8")
+    print(" ".join(f"{key}={sum(v['status']==key for v in results.values())}" for key in ("PASS","FAIL","SKIP")), LOGS)
+    return int(any(v["status"] == "FAIL" for v in results.values()))
+
+if __name__ == "__main__":
+    raise SystemExit(main())

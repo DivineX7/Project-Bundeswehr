@@ -3,7 +3,7 @@ extends Node
 # Original DefiladeSE order (priority, then ID). Portraits depend on the vehicles.
 const PARTS = [
     "marder_test", "fuchs", "patria", "digger", "dingo", "infanterie",
-    "tiger", "nh90", "zetros", "pzh2000_test", "tornado", "mars", "portraits"
+    "tiger", "nh90", "zetros", "pzh2000_test", "tornado", "mars", "portraits", "units"
 ]
 
 func _mod_init(api):
