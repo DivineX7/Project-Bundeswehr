@@ -1,6 +1,8 @@
 extends SceneTree
 
 const TYPES = """
+class Game:
+    static func faction_of(team): return team
 class Faction:
     enum Kind {BLUE}
 class UnitFigures:
@@ -74,6 +76,7 @@ class Tray extends Control:
     var _sides := [[0,Rect2(10,10,57,32)]]
     var _spans := [Vector2(22,175),Vector2(231,67)]
 class Game extends Control:
+    var team := 0
     var sandbox
     var side := 0
     var cfg = self

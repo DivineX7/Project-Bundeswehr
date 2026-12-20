@@ -17,6 +17,8 @@ var active_texture
 var prior_texture
 var prior_region
 var prior_mask
+var group_rows := {}
+var roster
 const FULL_MASK = Vector4(0,0,1,1)
 
 func _mod_init(service):
@@ -30,6 +32,67 @@ func _provider(key):
         providers[key] = provider
     return provider
 
+# Group rows are built independently of the single-vehicle photo. Match the
+# actual replacement by instance ID, even when two vehicles share a base class.
+func _group_title(v) -> String:
+    if not is_instance_valid(v) or v.get("dead") or v.has_meta("bw_unit_id"): return ""
+    var id = v.get_instance_id()
+    for key in SOURCES:
+        var mod = _provider(key)
+        if not is_instance_valid(mod): continue
+        if key=="marder_test":
+            var display = mod.get("_display")
+            if not is_instance_valid(display): continue
+            if mod._rigs.has(id): return display.TITLE
+            if mod._leopards.has(id):
+                if v.get("kind")==display.LEO_KIND: return display.LEO
+                if mod._is_gepard(v): return "Gepard"
+            continue
+        if key=="tornado": continue
+        var rigs = mod.get("rigs")
+        if not rigs is Dictionary or not rigs.has(id): continue
+        if key=="fuchs" and rigs[id].get("ammo",false): return ""
+        if key=="mars": return "MARS"
+        return mod.TITLE
+    var digger = _provider("digger")
+    if is_instance_valid(digger) and digger.painted.has(id): return "Digger"
+    return ""
+
+func _restore_row(saved):
+    if saved.row.get("body")==saved.body and saved.row.get("name")==saved.title:
+        saved.row.name = saved.original
+
+func _sync_group(d):
+    var widget = d.get("_roster") if is_instance_valid(d) else null
+    var rows = widget.get("rows") if is_instance_valid(widget) else null
+    var current := {}
+    var changed = false
+    if rows is Array and d.get("_hulls") is Array and d._hulls.size()>1:
+        for row in rows:
+            if not row is Dictionary or not row.get("hull",false): continue
+            var body = row.get("body")
+            if not is_instance_valid(body) or not row.get("name") is String: continue
+            var id = body.get_instance_id()
+            var title = _group_title(body)
+            if title.is_empty(): continue
+            var saved = group_rows.get(id)
+            if saved and is_same(saved.row,row) and row.name==saved.title and saved.title==title:
+                current[id] = saved
+                continue
+            if row.name==title: continue
+            current[id] = {"row":row,"body":body,"original":row.name,"title":title}
+            row.name = title
+            changed = true
+    for id in group_rows:
+        if not current.has(id) or not is_same(current[id].row,group_rows[id].row):
+            _restore_row(group_rows[id])
+            changed = true
+    if changed:
+        if is_instance_valid(roster) and roster!=widget: roster.queue_redraw()
+        if is_instance_valid(widget): widget.queue_redraw()
+    group_rows = current
+    roster = widget if not current.is_empty() else null
+
 func _source(v):
     var id = v.get_instance_id()
     for key in SOURCES:
@@ -40,6 +103,11 @@ func _source(v):
             if not is_instance_valid(display): continue
             if mod._rigs.has(id): return display.icon
             if mod._leopards.has(id) and v.get("kind")==display.LEO_KIND: return display.leo_icon
+            if mod._leopards.has(id) and mod._is_gepard(v):
+                return display.native_icon(display.GEPARD_TOOL)
+            var digger = _provider("digger")
+            if is_instance_valid(digger) and digger.painted.has(id):
+                return display.native_icon(display.DIGGER_TOOL)
             continue
         if key=="tornado":
             if mod.replacements.has(id): return mod.icon
@@ -55,6 +123,7 @@ func _fit(source: Texture2D):
     # Three times the 160 x 104 card size keeps the portrait sharp at high UI scales.
     var image = source.get_image()
     if not image or image.is_empty(): return null
+    image = image.duplicate()
     if image.is_compressed() and image.decompress()!=OK: return null
     image.clear_mipmaps()
     image.convert(Image.FORMAT_RGBA8)
@@ -114,12 +183,14 @@ func _paint(redraw):
     if picture.tex==active_texture and picture.region==region: return
     if picture.tex!=active_texture:
         prior_texture = picture.tex
-        prior_region = picture.region
+        if prior_region==null or picture.region!=region:
+            prior_region = picture.region
     picture.tex = active_texture
     picture.region = region
     if redraw: picture.queue_redraw()
 
 func _sync(d):
+    _sync_group(d)
     var v = _selected(d)
     var c = d.get("_hull_card") if v else null
     var p = c.get("_photo") if is_instance_valid(c) and c.is_visible_in_tree() else null
@@ -146,6 +217,7 @@ func _process(_dt):
     _sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
 
 func _mod_unload():
+    _sync_group(null)
     _release()
     providers.clear()
     portraits.clear()

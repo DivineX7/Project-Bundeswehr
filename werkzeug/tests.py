@@ -105,8 +105,8 @@ def evaluate(name, marker, text, exit_code):
     boot, sep, body = text.partition("[boot] tester menu up")
     if sep and name in GAME:
         boot = boot.replace('ERROR: Parameter "t" is null.\n'
-                            '   at: texture_2d_initialize (./servers/rendering/dummy/storage/texture_storage.h:85)\n'
-                            'ERROR: Parameter "texture" is null.\n'
+                            '   at: texture_2d_initialize (./servers/rendering/dummy/storage/texture_storage.h:85)\n', '')
+        boot = boot.replace('ERROR: Parameter "texture" is null.\n'
                             '   at: texture_free (./servers/rendering/dummy/storage/texture_storage.h:78)\n', '')
         text = boot + sep + body
     error = re.search(r"(?m)^(?:SCRIPT ERROR:|ERROR:|.*\[ERROR\]|\[saves\] the load refused).*", text)

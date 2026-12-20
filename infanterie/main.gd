@@ -26,23 +26,13 @@ var reported := false
 
 func _mod_init(mod_api):
     api = mod_api
-    api.register_setting("panzergrenadier", {
-        "type": "bool", "default": true,
-        "label": "WEST-Flecktarn, G36, G28, MG3 und Panzerfaust 3",
-        "description": "Flecktarn für alle WEST-Rollen. Alle 14 WEST-Rollen mit M4 erhalten das G36, Sniper das G28 und LMG-Schützen das MG3. WEST-Raketenschützen tragen die Panzerfaust 3. Multiplayer experimentell.",
-        "callback": toggle
-    })
-    toggle(bool(api.get_setting("panzergrenadier", true)))
-
-func toggle(enabled: bool):
-    set_process(enabled)
+    set_process(true)
     cooldown = 0.0
     failed = false
-    if not enabled:
-        restore_all()
 
 func _mod_unload():
-    toggle(false)
+    set_process(false)
+    restore_all()
     api = null
 
 func _exit_tree():
@@ -563,6 +553,50 @@ const INFANTRY_CARDS := [
 ]
 var card_material: ShaderMaterial
 var pictures := {}
+var card_art
+
+func card_icon(source):
+    if not source or not api: return null
+    if not card_art:
+        var script = api.load_script("karten.gd")
+        if not script: return null
+        card_art = script.new()
+        card_art.setup(api.mod_dir)
+    return card_art.icon(source)
+
+# The RTS HUD gives each picture its own material for hover and selection.
+const HUD_PARAMS := ["pick", "lift", "px", "cut"]
+
+func _hud_card(mat) -> bool:
+    if not mat is ShaderMaterial or not mat.shader:
+        return false
+    var code: String = mat.shader.code
+    return "uniform float pick" in code and "uniform float lift" in code and "uniform vec2 px" in code and "uniform float cut" in code
+
+func _copy_hud_params(src, dst):
+    for key in HUD_PARAMS:
+        var value = src.get_shader_parameter(key)
+        if value != null:
+            dst.set_shader_parameter(key, value)
+
+func _sync_picture(pic, state):
+    if pic.texture!=state.icon:
+        var old = state.icon
+        state.stock = pic.texture
+        state.icon = card_icon(pic.texture)
+        if state.icon: pic.texture = state.icon
+        state.applied.set_shader_parameter("baked",state.icon!=null)
+        if old and state.tile.get("texture")==old:
+            state.tile.texture = state.stock
+    if state.icon and state.tile.get("texture")==state.stock:
+        state.tile.texture = state.icon
+
+func _restore_picture(pic,state):
+    if not state.icon: return
+    if is_instance_valid(pic) and pic.texture==state.icon:
+        pic.texture = state.stock
+    if is_instance_valid(state.tile) and state.tile.get("texture")==state.icon:
+        state.tile.texture = state.stock
 
 func _update_cards(grid):
     var current := {}
@@ -571,7 +605,15 @@ func _update_cards(grid):
             if tile.get("tool") not in INFANTRY_CARDS:
                 continue
             var pic = tile.get("_image")
-            if not pic is TextureRect or (pic.material and pic.material != card_material):
+            if not pic is TextureRect:
+                continue
+            if pictures.has(pic) and pic.material == pictures[pic].applied:
+                _sync_picture(pic,pictures[pic])
+                current[pic] = pictures[pic]
+                continue
+            if pictures.has(pic):
+                _restore_picture(pic,pictures[pic])
+            if pic.material and not _hud_card(pic.material):
                 continue
             if not card_material:
                 if not west_map:
@@ -584,18 +626,29 @@ func _update_cards(grid):
                 card_material = ShaderMaterial.new()
                 card_material.shader = shader_2d
                 card_material.set_shader_parameter("pattern", west_map)
-            if pic.material != card_material:
-                pic.material = card_material
-            current[pic] = true
+            var original = pic.material
+            var applied = card_material.duplicate()
+            if original:
+                applied.set_shader_parameter("hud", true)
+                _copy_hud_params(original, applied)
+            current[pic] = {"original":original, "applied":applied, "stock":null, "icon":null, "tile":tile}
+            _sync_picture(pic,current[pic])
+            pic.material = applied
     for pic in pictures:
-        if is_instance_valid(pic) and not current.has(pic) and pic.material == card_material:
-            pic.material = null
+        if not current.has(pic):
+            _restore_picture(pic,pictures[pic])
+        if is_instance_valid(pic) and not current.has(pic) and pic.material == pictures[pic].applied:
+            var original = pictures[pic].original
+            if original:
+                _copy_hud_params(pic.material, original)
+            pic.material = original
     pictures = current
 
 func restore_all():
     _restore_audio()
     _update_cards(null)
     card_material = null
+    card_art = null
     for key in pzf_slots.keys():
         _restore_pzf(key)
     for key in reserve_slots.keys():

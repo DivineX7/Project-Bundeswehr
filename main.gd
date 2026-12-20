@@ -6,12 +6,17 @@ const PARTS = [
     "tiger", "nh90", "zetros", "pzh2000_test", "tornado", "mars", "portraits", "units"
 ]
 
+const REPO_URL = "https://github.com/DivineX7/Defilade-Bundeswehr"
+const RELEASE_URL = REPO_URL + "/releases/latest"
+const ISSUES_URL = REPO_URL + "/issues"
+
 func _mod_init(api):
+    _register_info(api)
     var scripts := {}
     for key in PARTS:
         var entry = api.load_script(key + "/main.gd")
         if entry == null:
-            api.log_error("Bundeswehr: Fehler beim Laden von " + key)
+            api.log_error("Bundeswehr: Failed to load " + key)
             return
         scripts[key] = entry
 
@@ -22,7 +27,17 @@ func _mod_init(api):
         part.name = "Mod_bundeswehr_" + key
         add_child(part)
         part._mod_init(service)
-    api.log_info("Bundeswehr: %d Module initialisiert." % get_child_count())
+    api.log_info("Bundeswehr: %d modules initialized." % get_child_count())
+
+func _register_info(api):
+    api.register_setting("github", {
+        "type": "action", "label": "Get latest version", "description": RELEASE_URL,
+        "callback": func(_pressed): OS.shell_open(RELEASE_URL)
+    })
+    api.register_setting("issues", {
+        "type": "action", "label": "Report a bug", "description": ISSUES_URL,
+        "callback": func(_pressed): OS.shell_open(ISSUES_URL)
+    })
 
 func _mod_unload():
     var parts := get_children()

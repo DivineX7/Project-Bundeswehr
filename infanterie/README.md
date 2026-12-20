@@ -4,7 +4,7 @@ Reguläre WEST Riflemen erscheinen automatisch als Panzergrenadiere.
 
 Multiplayer ist experimentell. Die Mod wendet die lokale Darstellung auch in Online- und LAN-Partien an, wenn DefiladeSE die Soldaten bereitstellt. Ein Test mit mehreren Spielern steht aus.
 
-Der F9-Schalter „WEST-Flecktarn, G36, G28, MG3 und Panzerfaust 3“ ist standardmäßig aktiv. Alle 18 WEST-Rollen einschließlich der Fahrzeugbesatzung erhalten auf mc_1 bis mc_5 und mc_crew Flecktarn und Deutschlandflaggen. Die Teammarkierungen bleiben am Helm und an den Oberschenkeln sichtbar. Alle 14 WEST-Rollen mit dem M4-Modell `blue_ac_g0` erhalten das G36, einschließlich der Fahrzeugbesatzung. WEST-Sniper erhalten das G28. WEST-LMG-Schützen erhalten das MG3. Marksman und Spotter behalten ihre Waffen. Die ältere Swat-Variante wird weiterhin nur für Riflemen unterstützt. Klasse, Kosten, Schusswerte, Animationen und Spezialausrüstung bleiben erhalten.
+Die Infanterie ist zusammen mit der Bundeswehr-Mod aktiv. Alle 18 WEST-Rollen einschließlich der Fahrzeugbesatzung erhalten auf mc_1 bis mc_5 und mc_crew Flecktarn und Deutschlandflaggen. Die Teammarkierungen bleiben am Helm und an den Oberschenkeln sichtbar. Alle 14 WEST-Rollen mit dem M4-Modell `blue_ac_g0` erhalten das G36, einschließlich der Fahrzeugbesatzung. WEST-Sniper erhalten das G28. WEST-LMG-Schützen erhalten das MG3. Marksman und Spotter behalten ihre Waffen. Die ältere Swat-Variante wird weiterhin nur für Riflemen unterstützt. Klasse, Kosten, Schusswerte, Animationen und Spezialausrüstung bleiben erhalten.
 
 Die Mod nutzt die Figur und ihre Texturen direkt aus Defilade. Alle Panzergrenadiere teilen sich das G36 mit 2.170 Dreiecken und 2.723 Vertices. G36.dxt1 enthält den komprimierten Farbatlas mit Mipmaps (1.536 × 1.024), West.dxt1 das Muster für die sechs WEST-Varianten (1.024 × 1.280) und Flecktarn.dxt1 das Swat-Tarnmuster mit Ärmelabzeichen und Markierungen für Stiefel und Rücken (1.024 × 1.024). Die Abzeichen folgen den Texturkoordinaten der Uniform. Andere Teams und inkompatible Modelle behalten ihr Aussehen. Abschalten stellt die ursprünglichen Materialien und das Originalgewehr wieder her.
 
@@ -22,4 +22,4 @@ Ab Version 0.2.7 hat das MG3 eine dunkle Stahloberfläche. Die Messingfarbe der 
 
 Die bearbeiteten Tonaufnahmen stammen vom Schießplatz mit MG3 und M240B. Quelle ist [Matthias Fruth, DVIDS 659199](https://www.dvidshub.net/video/659199/m240b-machine-gun-and-german-mg-3-machine-gun-weapons-qualification).
 
-Ab Version 0.2.8 zeigen die zwölf WEST-Infanteriekarten in der RTS-Seitenleiste Flecktarn aus West.dxt1. Der F9-Schalter stellt auch die Originalbilder wieder her.
+Ab Version 0.2.8 zeigen die zwölf WEST-Infanteriekarten in der RTS-Seitenleiste Flecktarn aus West.dxt1. Das Deaktivieren der Bundeswehr-Mod stellt auch die Originalbilder wieder her.

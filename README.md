@@ -1,11 +1,11 @@
-# Bundeswehr 1.0.0-wiesel.2
+# Bundeswehr 1.0.0
 
-Eine gemeinsame Mod für Defilade mit DefiladeSE. Im F9-Menü schaltet **Bundeswehr** alle 14 Komponenten zusammen ein oder aus. Die Infanterie hat zusätzlich eine eigene Einstellung. Die bestehenden Multiplayer-Einschränkungen der Komponenten gelten weiterhin.
+Eine gemeinsame Mod für Defilade mit DefiladeSE. Im F9-Menü schaltet **Bundeswehr** alle 14 Komponenten zusammen ein oder aus. Über **Get latest version** öffnest du die neueste GitHub-Version, über **Report a bug** die Fehlerübersicht. Die bestehenden Multiplayer-Einschränkungen der Komponenten gelten weiterhin.
 
 ## Installation
 
 1. Defilade schließen und ältere Einzelmods mit dem Ordnernamen `bundeswehr_*` aus `mods` herausnehmen.
-2. Die mit `python werkzeug/paket.py` erstellte Datei `Bundeswehr-1.0.0-wiesel.2.zip` neben `Defilade.exe` entpacken. Das Manifest liegt dann unter `mods/bundeswehr/mod.json`.
+2. Die mit `python werkzeug/paket.py` erstellte Datei `Bundeswehr-1.0.0.zip` neben `Defilade.exe` entpacken. Das Manifest liegt dann unter `mods/bundeswehr/mod.json`.
 3. Defilade starten und im F9-Menü den Eintrag **Bundeswehr** prüfen.
 
 ## Inhalt

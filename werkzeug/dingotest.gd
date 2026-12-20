@@ -42,7 +42,11 @@ func run(api):
     var ok = mod._eligible(v)
     var original = v._mg_muzzle.position
     var kit = v._mg_cls
+    var hull = v.get_node_or_null("Model/Sprung/Hull")
+    if not hull: hull = v.get_node("Model/Hull")
+    var layers = hull.layers
     mod._attach(v)
+    ok = ok and mod.rigs.has(v.get_instance_id()) and hull.layers == 0
     var r = mod.rigs[v.get_instance_id()]
     for a in [0.0,1.2,-2.5]:
         v._mg.rotation.y = a
@@ -64,11 +68,11 @@ func run(api):
     target.queue_free()
     var c = Tile.new()
     mod._patch([c],{})
-    f.store_line(str(c.label," ",c.texture.get_size()," hidden ",v.get_node("Model/Sprung/Hull").layers))
+    f.store_line(str(c.label," ",c.texture.get_size()," hidden ",hull.layers))
     ok = ok and c.texture != null and c.label != "MRAP"
     mod._mod_unload()
-    ok = ok and v._mg_muzzle.position == original and c.label == "MRAP"
-    f.store_line(str("restored ",v._mg_muzzle.position==original," ",c.label," ",v.get_node("Model/Sprung/Hull").layers))
+    ok = ok and hull.layers == layers and v._mg_muzzle.position == original and c.label == "MRAP"
+    f.store_line(str("restored ",v._mg_muzzle.position==original," ",c.label," ",hull.layers))
     f.close()
     c._image.free()
     c.free()
