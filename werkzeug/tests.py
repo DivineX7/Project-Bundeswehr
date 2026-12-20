@@ -45,7 +45,9 @@ GAME = {
 # Each module with definition() must declare coverage in all four modes.
 VEHICLES = {
     "bw_wiesel_mk20": dict(native="wiesel_native_test", rts="wiesel_card_test",
-                           sandbox="wiesel_sandbox_test", save="sandbox_save")
+                           sandbox="wiesel_sandbox_test", save="sandbox_save"),
+    "bw_wiesel_tow": dict(native="wiesel_native_test", rts="wiesel_card_test",
+                          sandbox="wiesel_sandbox_test", save="sandbox_save")
 }
 results = {}
 

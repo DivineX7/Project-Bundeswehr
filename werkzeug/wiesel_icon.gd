@@ -3,6 +3,7 @@ const DIR = "res://../units/wiesel/"
 func _initialize():
     call_deferred("run")
 func run():
+    var tow = "--tow" in OS.get_cmdline_user_args()
     var vp=SubViewport.new()
     vp.size=Vector2i(2048,1280)
     vp.msaa_3d=Viewport.MSAA_4X
@@ -11,10 +12,14 @@ func run():
     root.add_child(vp)
     var doc=GLTFDocument.new()
     var state=GLTFState.new()
-    var err=doc.append_from_file(ProjectSettings.globalize_path(DIR+"wiesel_1_20mm.glb").simplify_path(),state)
+    var err=doc.append_from_file(ProjectSettings.globalize_path(DIR+("wiesel_tow_warno.glb" if tow else "wiesel_1_20mm.glb")).simplify_path(),state)
     assert(err==OK)
     var art=doc.generate_scene(state)
     vp.add_child(art)
+    if tow:
+        art.scale = Vector3.ONE * 0.47
+        art.rotation.y = PI/2
+        art.position.x = 0.02
     var env=Environment.new()
     env.background_mode=Environment.BG_COLOR
     env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -32,9 +37,9 @@ func run():
     cam.environment=env
     vp.add_child(cam)
     cam.projection=Camera3D.PROJECTION_ORTHOGONAL
-    cam.size=3.45
+    cam.size=3.95 if tow else 3.45
     cam.position=Vector3(6,4.0,9)
-    cam.look_at(Vector3(-0.15,0.84,0))
+    cam.look_at(Vector3(-0.1,1.05,0) if tow else Vector3(-0.15,0.84,0))
     await RenderingServer.frame_post_draw
     await RenderingServer.frame_post_draw
     var img=vp.get_texture().get_image()
@@ -45,4 +50,4 @@ func run():
     img.fix_alpha_edges()
     img.resize(420,roundi(420.0*img.get_height()/img.get_width()),Image.INTERPOLATE_LANCZOS)
     img.fix_alpha_edges()
-    quit(img.save_png(ProjectSettings.globalize_path(DIR+"MK20.png").simplify_path()))
+    quit(img.save_png(ProjectSettings.globalize_path(DIR+("TOW.png" if tow else "MK20.png")).simplify_path()))

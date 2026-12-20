@@ -3,3 +3,10 @@ https://sketchfab.com/3d-models/wiesel-1-20mm-192b4709ba7e4491b97c96b68f3af5ae
 CC BY-NC 4.0 (non-commercial)
 https://creativecommons.org/licenses/by-nc/4.0/
 Original GLB supplied unchanged. Runtime orientation, pivots and animation by Bundeswehr mod.
+
+Wiesel TOW (WARNO) by KojfDiscord (attribution from the supplied model)
+https://sketchfab.com/3d-models/wiesel-tow-warno-ba971a5f693b497c9ca85254aa5e7a16
+CC BY 4.0 as declared in the GLB metadata
+https://creativecommons.org/licenses/by/4.0/
+The launcher, pedestal and wheels were separated for animation.
+Scale, orientation, pivot points and card render by Bundeswehr mod.

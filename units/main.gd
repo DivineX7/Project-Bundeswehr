@@ -3,7 +3,7 @@ extends Node
 var api
 var registry
 var sandbox
-var module
+var models := {}
 var rules
 var icons := {}
 var buttons := {}
@@ -16,7 +16,7 @@ func _mod_init(service):
     api = service
     var catalog = api.load_script("registry.gd")
     var adapter = api.load_script("factory.gd")
-    var model = api.load_script("wiesel/mk20.gd")
+    var model = api.load_script("wiesel/chassis.gd")
     var balance = api.load_script("../marder_test/balance.gd")
     if not catalog or not adapter or not model or not balance:
         api.log_error("Zusatzfahrzeuge konnten nicht geladen werden.")
@@ -24,13 +24,20 @@ func _mod_init(service):
         return
     registry = catalog.new()
     rules = adapter.new()
-    module = model.new()
-    var spec = module.definition(api,balance.new())
-    if register_vehicle(spec):
-        var selection = api.load_script("sandbox.gd")
-        if selection:
-            sandbox = selection.new()
-            sandbox.setup(self,spec)
+    for variant in ["mk20","tow"]:
+        var entry = api.load_script("wiesel/"+variant+".gd")
+        if not entry:
+            api.log_error("Missing Wiesel variant: "+variant)
+            continue
+        var chassis = model.new()
+        chassis.setup(api,balance.new(),variant=="tow")
+        var spec = entry.new().definition(chassis)
+        if register_vehicle(spec):
+            models[spec.id] = chassis
+    var selection = api.load_script("sandbox.gd")
+    if selection and not models.is_empty():
+        sandbox = selection.new()
+        sandbox.setup(self,registry.definitions)
 
 func register_vehicle(spec: Dictionary) -> bool:
     if not registry.register_vehicle(spec):
@@ -111,6 +118,33 @@ func _refresh_cards(game):
         if failed:
             card.tooltip_text += "\n"+failed
 
+# Stock Bradley cards include the cannon, coax and troop bay for both variants.
+# Keep the selected vehicle's live values but only show its actual weapon.
+func _refresh_dossier(cmd):
+    var panel = cmd.get("_dossier") if is_instance_valid(cmd) else null
+    if not is_instance_valid(panel) or not panel.get("_hulls") is Array or panel._hulls.size()!=1:
+        return
+    var v = panel._hulls[0]
+    if not is_instance_valid(v) or not v.has_meta(&"bw_unit_id"):
+        return
+    var id = v.get_meta(&"bw_unit_id")
+    var card = panel.get("_hull_card")
+    if not models.has(id) or v.dead or not v.hull_ammo or not is_instance_valid(card) or not card.is_visible_in_tree():
+        return
+    if not card.has_method("show_hull") or not card.get("vm") is Dictionary or card.vm.is_empty():
+        return
+    var spec = registry.definitions[id]
+    var row = models[id].weapon_row(v)
+    var arms = [row]
+    if card.vm.get("name") == spec.title and card.vm.get("photo") == icons.get(id) and card.vm.get("arms") == arms:
+        return
+    var view = card.vm.duplicate()
+    view.name = spec.title
+    view.photo = icons.get(id)
+    view.notes = spec.note
+    view.arms = arms
+    card.show_hull(view)
+
 func _active():
     if not api or api.is_online_mp() or not api.is_in_match():
         return null
@@ -145,6 +179,8 @@ func _order(id: String):
 func _process(delta):
     if sandbox and cooldown <= delta:
         sandbox.refresh()
+        if is_instance_valid(sandbox.game) and not api.is_online_mp():
+            _refresh_dossier(sandbox.game.get("command"))
     cooldown -= delta
     if cooldown > 0 and pending.is_empty():
         return
@@ -193,15 +229,15 @@ func _round(shell):
         return
     var shooter = shell.get("shooter")
     if is_instance_valid(shooter) and shooter.get_meta(&"bw_unit_id","") == "bw_wiesel_mk20":
-        module.balance.fit_round(shell)
+        models["bw_wiesel_mk20"].balance.fit_round(shell)
 
 func _mod_unload():
     if is_instance_valid(battle) and battle.child_entered_tree.is_connected(_projectile):
         battle.child_entered_tree.disconnect(_projectile)
     if sandbox:
         sandbox.close()
-    if module:
-        module.close()
+    for chassis in models.values():
+        chassis.close()
     pending.clear()
     _clear_cards()
     set_process(false)

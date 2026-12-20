@@ -1,40 +1,48 @@
 extends RefCounted
 
 # The native roster has fixed hull indices. Keep one combined slot for
-# limits, totals and formation placement. Only the two tiles split the count.
+# limits, totals and formation placement. Only the individual tiles split the count.
 class Counts extends AutoBattle:
     var roster
-    var extra := 0
+    var extras := {}
 
     func count(side: int, card: Dictionary) -> int:
         var total = roster.count(side,card)
-        extra = mini(extra,total)
-        return extra if card.has("bw_id") else total-extra
+        var taken = 0
+        for n in extras.values():
+            taken += n
+        if taken > total:
+            extras.clear()
+            taken = 0
+        return extras.get(card.bw_id,0) if card.has("bw_id") else total-taken
 
 class Pair extends AutoBattlerPage:
     var picker
     var anchor
-    var tile
+    var tiles := {}
 
     func step_card(u: Control, n: int) -> void:
         var amount = maxi(n,-battle.count(u.side,u.card))
         if not amount:
             return
         var change = picker.battle.step(u.side,u.card,amount)
-        if u == tile:
-            battle.extra += change
+        if u.card.has("bw_id"):
+            var id = u.card.bw_id
+            battle.extras[id] = battle.extras.get(id,0) + change
         u.pulse = 1.0
         picker._refresh()
-        tile.queue_redraw()
+        for tile in tiles.values():
+            tile.queue_redraw()
         anchor.queue_redraw()
 
     func release():
         if is_instance_valid(anchor) and anchor.page == self:
             anchor.page = picker
             anchor.queue_redraw()
-        if is_instance_valid(tile):
-            tile.hide()
-            tile.queue_free()
+        for tile in tiles.values():
+            if is_instance_valid(tile):
+                tile.hide()
+                tile.queue_free()
         queue_free()
 
 var picker
@@ -42,13 +50,15 @@ var pairs := {}
 var plan := {}
 var game
 var units
-var spec
+var specs
+var anchor_spec
 var config
 var previous := {}
 
 func setup(owner, definition):
     units = owner
-    spec = definition
+    specs = definition
+    anchor_spec = specs.values()[0]
     game = owner.api.get_game()
 
 func _clear():
@@ -95,7 +105,7 @@ func refresh():
         var anchor
         if picker.battle.factions[side] == Faction.Kind.BLUE:
             for c in row:
-                if c.card.get("vehicle",false) and c.card.get("tool") == spec.tool:
+                if c.card.get("vehicle",false) and c.card.get("tool") == anchor_spec.tool:
                     anchor = c
                     break
         var pair = pairs.get(side)
@@ -111,28 +121,32 @@ func refresh():
             pair.battle = Counts.new()
             pair.battle.roster = picker.battle
             if restore:
-                pair.battle.extra = previous.get(side,0)
+                pair.battle.extras = previous.get(side,{}).duplicate()
             pair.anchor = anchor
             anchor.queue_redraw()
             anchor.page = pair
-            var tile = anchor.get_script().new()
-            pair.tile = tile
-            tile.name = spec.id + "_" + str(side)
-            tile.page = pair
-            tile.side = side
-            tile.card = anchor.card.duplicate()
-            tile.card.name = spec.card
-            tile.card.bw_id = spec.id
-            tile.tex = units.icons.get(spec.id)
-            tile.tooltip_text = spec.title + "\n" + spec.note
-            picker.add_child(tile)
+            for spec in specs.values():
+                var tile = anchor.get_script().new()
+                pair.tiles[spec.id] = tile
+                tile.name = spec.id + "_" + str(side)
+                tile.page = pair
+                tile.side = side
+                tile.card = anchor.card.duplicate()
+                tile.card.name = spec.card
+                tile.card.bw_id = spec.id
+                tile.tex = units.icons.get(spec.id)
+                tile.tooltip_text = spec.title + "\n" + spec.note
+                picker.add_child(tile)
             pairs[side] = pair
         var last = row.back()
-        pair.tile.size = last.size
-        pair.tile.position = last.position + (last.position-row[-2].position)
-        if pair.battle.extra > picker.battle.count(side,anchor.card):
-            pair.battle.extra = 0
-            pair.tile.queue_redraw()
+        var offset = last.position-row[-2].position
+        var position = last.position
+        pair.battle.count(side,anchor.card)
+        for tile in pair.tiles.values():
+            position += offset
+            tile.size = last.size
+            tile.position = position
+            tile.queue_redraw()
     if opening:
         previous.clear()
 
@@ -144,10 +158,14 @@ func _start(_spectate):
         var pair = pairs[side]
         if not is_instance_valid(pair.anchor) or not pair.anchor in picker._cards[side]:
             continue
-        var n = pair.battle.count(side,pair.tile.card)
-        if n > 0:
-            previous[side] = n
-            plan[side] = {"skip":pair.battle.count(side,pair.anchor.card),"left":n}
+        var skip = pair.battle.count(side,pair.anchor.card)
+        var queue := []
+        for id in pair.tiles:
+            for i in pair.battle.extras.get(id,0):
+                queue.append(id)
+        if not queue.is_empty():
+            previous[side] = pair.battle.extras.duplicate()
+            plan[side] = {"skip":skip,"queue":queue}
     if not plan.is_empty() and not game.child_entered_tree.is_connected(_spawn):
         game.child_entered_tree.connect(_spawn)
 
@@ -170,14 +188,14 @@ func _fit(v):
     if not is_instance_valid(v) or v.get_meta(&"bw_unit_id","") != "pending_sandbox":
         return
     v.remove_meta(&"bw_unit_id")
-    if v.kind != spec.kind or not plan.has(v.team) or game.cfg != config:
+    if v.kind != anchor_spec.kind or not plan.has(v.team) or game.cfg != config:
         return
     var entry = plan[v.team]
     if entry.skip > 0:
         entry.skip -= 1
         return
-    entry.left -= 1
-    if entry.left == 0:
+    var id = entry.queue.pop_front()
+    if entry.queue.is_empty():
         plan.erase(v.team)
-    if not units.registry.configure(spec.id,v):
-        units.api.log_error("Sandbox vehicle unavailable: " + spec.id)
+    if not units.registry.configure(id,v):
+        units.api.log_error("Sandbox vehicle unavailable: " + id)
