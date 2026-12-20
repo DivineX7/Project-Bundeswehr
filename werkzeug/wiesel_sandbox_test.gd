@@ -23,16 +23,25 @@ func check():
     await tree.create_timer(0.6).timeout
     for side in 2:
         var pair = units.sandbox.pairs[side]
-        if not pair.tile.is_visible_in_tree() or not pair.tile._pic.tex:
+        var mk = pair.tiles.bw_wiesel_mk20
+        var tow = pair.tiles.bw_wiesel_tow
+        if not mk.is_visible_in_tree() or not mk._pic.tex or not tow.is_visible_in_tree() or not tow._pic.tex:
+            return
+        if mk.get_global_rect().intersects(tow.get_global_rect()) or mk.tex == tow.tex:
             return
         var click = InputEventMouseButton.new()
         click.pressed = true
         click.button_index = MOUSE_BUTTON_LEFT
         for i in 2-side:
-            pair.tile._gui_input(click)
+            mk._gui_input(click)
+        tow._gui_input(click)
+        tow._gui_input(click)
+        click.button_index = MOUSE_BUTTON_RIGHT
+        tow._gui_input(click)
+        click.button_index = MOUSE_BUTTON_LEFT
         for i in 1+side:
             pair.anchor._gui_input(click)
-        if picker.battle.hulls(side) != 3 or pair.battle.extra != 2-side:
+        if picker.battle.hulls(side) != 4 or pair.battle.count(side,mk.card) != 2-side or pair.battle.count(side,tow.card) != 1:
             return
     picker._start(false)
     while not game.sandbox or not api.is_in_match():
@@ -45,18 +54,61 @@ func check():
     await tree.create_timer(1.5).timeout
     var wiesel = [0,0]
     var marder = [0,0]
+    var tow_counts = [0,0]
     for v in game.vehicles:
         if v.label() == "Wiesel 1 MK20" and v.max_hp() == 65 and not v.bay:
             wiesel[v.team] += 1
         elif v.label() == "Marder 1A3" and v.bay:
             marder[v.team] += 1
-    var ok = wiesel == [2,1] and marder == [1,2]
-    print("SANDBOX ",ok," Wiesel ",wiesel," Marder ",marder)
+        elif v.label() == "Wiesel 1 TOW" and v.hull_ammo.tows == 4 and not v.bay:
+            tow_counts[v.team] += 1
+    var ok = wiesel == [2,1] and marder == [1,2] and tow_counts == [1,1]
+    print("SANDBOX ",ok," Wiesel ",wiesel," Marder ",marder," TOW ",tow_counts)
     if ok and "--bw-save-test" in OS.get_cmdline_user_args():
         ok = await round_trip(game)
+    elif ok:
+        ok = await check_launcher(game)
     root._mod_unload()
     await tree.process_frame
     tree.quit(0 if ok else 1)
+
+# Let the original AI acquire a stationary armoured target. Move the
+# target to a clear lane because sandbox terrain is generated per match.
+func check_launcher(game):
+    var shooter
+    var target
+    for v in game.vehicles:
+        if v.label() == "Wiesel 1 TOW":
+            if v.team == 0:
+                shooter = v
+            else:
+                target = v
+    for v in game.vehicles:
+        if v != shooter:
+            v.set_physics_process(false)
+    var tree = get_tree()
+    tree.paused = false
+    var clear = false
+    for i in 16:
+        var direction = -shooter.global_basis.z.rotated(Vector3.UP,i*TAU/16)
+        target.global_position = shooter.global_position + direction*42
+        await tree.physics_frame
+        if shooter._ifv_hull_ok(target,shooter._tow_point(),shooter.hull_reach(),Vehicle.TOW_MIN_RANGE):
+            clear = true
+            break
+    if not clear:
+        print("No clear lane for TOW test")
+        return false
+    # The game pauses automatically just after deployment.
+    for i in 40:
+        tree.paused = false
+        await tree.create_timer(.25).timeout
+        if shooter.tows_fired: break
+    tree.paused = false
+    await tree.create_timer(2).timeout
+    print("TOW_RESULT ",shooter.tows_fired," remaining ",shooter.hull_ammo.tows,
+        " cannon ",shooter._mg_rounds," target HP ",target.hp," paused ",tree.paused)
+    return shooter.tows_fired == 1 and shooter.hull_ammo.tows == 3 and shooter._mg_rounds == 0
 
 func round_trip(game):
     var tree = get_tree()
@@ -84,12 +136,15 @@ func round_trip(game):
             continue
         var wiesel = [0,0]
         var marder = [0,0]
+        var tow_counts = [0,0]
         for v in game.vehicles:
             if v.get_meta(&"bw_unit_id","") == "bw_wiesel_mk20" and v.label() == "Wiesel 1 MK20" and not v.bay:
                 wiesel[v.team] += 1
             elif v.label() == "Marder 1A3" and v.bay:
                 marder[v.team] += 1
-        if wiesel == [2,1] and marder == [1,2]:
+            elif v.get_meta(&"bw_unit_id","") == "bw_wiesel_tow" and v.label() == "Wiesel 1 TOW" and not v.bay:
+                tow_counts[v.team] += 1
+        if wiesel == [2,1] and marder == [1,2] and tow_counts == [1,1]:
             print("SAVE_ROUNDTRIP_OK")
             return true
     print("LOAD_INCOMPLETE")

@@ -3,7 +3,7 @@
   "name": "Bundeswehr",
   "version": "1.0.0",
   "author": "Divine",
-  "description": "Bundeswehr infantry, vehicle portraits and equipment including the Wiesel 1 MK20, Marder, Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado and MARS.\n\nDesigned for single-player. Multiplayer support for infantry is experimental.\n\nSee each module folder for model credits.",
+  "description": "Bundeswehr infantry, vehicle portraits and equipment including the Wiesel 1 MK20, Wiesel 1 TOW, Marder, Leopard, Fuchs, Patria, Digger, Dingo, Tiger, NH90, Zetros, PzH 2000, Tornado and MARS.\n\nDesigned for single-player. Multiplayer support for infantry is experimental.\n\nSee each module folder for model credits.",
   "priority": 150,
   "entry": "main.gd"
 }

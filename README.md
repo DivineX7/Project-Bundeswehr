@@ -15,19 +15,23 @@ Eine gemeinsame Mod für Defilade mit DefiladeSE. Im F9-Menü schaltet **Bundesw
 - Tiger, NH90 und Tornado
 - Panzerhaubitze 2000, MARS und Fahrzeugporträts
 
-## Wiesel 1 MK20
+## Wiesel 1 MK20 und Wiesel 1 TOW
 
 **Spielstandwarnung für Defilade v0.1.256** – Spielstände mit umgebautem Wiesel oder Marder konnten im Test nicht geladen werden. Für Testpartien eigene Speicherplätze verwenden.
 
-Im Einzelspieler-RTS steht die Karte **WIESEL MK20** im WEST-Fahrzeugmenü direkt rechts vom Marder. Ohne fertige Fabrik bleibt sie gesperrt. Eine ausgewählte eigene Fahrzeugfabrik hat Vorrang. Andernfalls sucht die Mod eine freie, versorgte Fabrik oder zeigt einen laufenden Zusatzauftrag an. Ein zweiter Klick bricht den Auftrag ab. Pro Fabrik ist ein Zusatzauftrag möglich. Reguläre Bestellungen haben Vorrang. Ohne Versorgung pausiert der Auftrag. Die Kosten werden erst nach einem Fabrikzyklus bei Auslieferung abgebucht. Fehlen dann Ressourcen oder Personal, entfällt der Kauf.
+Im Einzelspieler-RTS stehen die Karten **WIESEL MK20** und **WIESEL TOW** im WEST-Fahrzeugmenü direkt rechts vom Marder. Ohne fertige Fabrik bleiben beide gesperrt. Eine ausgewählte eigene Fahrzeugfabrik hat Vorrang. Andernfalls sucht die Mod eine freie, versorgte Fabrik oder zeigt einen laufenden Zusatzauftrag an. Ein zweiter Klick bricht den Auftrag ab. Pro Fabrik ist ein Zusatzauftrag möglich. Reguläre Bestellungen haben Vorrang. Ohne Versorgung pausiert der Auftrag. Die Kosten werden erst nach einem Fabrikzyklus bei Auslieferung abgebucht. Fehlen dann Ressourcen oder Personal, entfällt der Kauf.
 
-In der Einzelspieler-Sandbox erscheint **WIESEL MK20** bei der Bundeswehr rechts vom Digger auf beiden Seiten. Marder und Wiesel haben eigene Zähler und teilen sich das Fahrzeuglimit. Die Mod merkt sich die Aufteilung beim erneuten Öffnen derselben Armeen in der laufenden Sitzung. Nach einem Neustart zählt das Spiel die gespeicherte Vorauswahl als Marder.
+In der Einzelspieler-Sandbox erscheinen **WIESEL MK20** und **WIESEL TOW** bei der Bundeswehr rechts vom Digger auf beiden Seiten. Marder und beide Wiesel haben eigene Zähler und teilen sich das Fahrzeuglimit. Die Mod merkt sich die Aufteilung beim erneuten Öffnen derselben Armeen in der laufenden Sitzung. Nach einem Neustart zählt das Spiel die gespeicherte Vorauswahl als Marder.
 
-Der Wiesel nutzt die Kettenfahrzeugsteuerung des Bradley, die 20-mm-Geschossanpassung des Marders und ein eigenes Modell. Er kostet 40 % des aktuellen Bradley-/Marder-Preises und bei aktiver Personalwirtschaft zwei Personalpunkte. Keine TOW, kein Transport. Die geringe Haltbarkeit und der Verzicht auf Abpraller machen ihn besonders verwundbar. Modell von 42manako, CC BY-NC 4.0, siehe [Nachweis](units/wiesel/CREDITS.txt).
+Der Wiesel MK20 nutzt die Kettenfahrzeugsteuerung des Bradley, die 20-mm-Geschossanpassung des Marders und ein eigenes Modell. Er kostet 40 % des aktuellen Bradley-/Marder-Preises und bei aktiver Personalwirtschaft zwei Personalpunkte. Keine TOW, kein Transport. Die geringe Haltbarkeit und der Verzicht auf Abpraller machen ihn besonders verwundbar. Modell von 42manako, CC BY-NC 4.0, siehe [Nachweis](units/wiesel/CREDITS.txt).
+
+Der Wiesel TOW kostet 55 % des Marder-Preises und bei aktiver Personalwirtschaft zwei Personalpunkte. Er tr�gt vier TOW-Lenkflugk�rper gegen Fahrzeuge. Er hat keine Bordkanone und keine Transportpl�tze. Beide Wiesel haben 65 Trefferpunkte. Modellnachweis und �nderungen am TOW stehen in den [Credits](units/wiesel/CREDITS.txt).
 
 Eigene Fahrzeuge werden über `register_vehicle` in `units/main.gd` angemeldet. Jede Definition nennt eine eindeutige ID, Titel, Basistyp, Kaufwerkzeug, Preisfaktor, Personalbedarf und eine Funktion zum Umbau einer frisch erzeugten Instanz. Die Kennung `bw_unit_id` bleibt an dieser Instanz. Das System ändert keine globalen Fahrzeugtabellen. Weitere Spielmodi, KI-Produktion und Netzwerksynchronisation gehören nicht zu dieser Version.
 
 ## Entwicklung
+
+Das Werkzeug `python werkzeug/wiesel_tow.py <Original.glb> units/wiesel/wiesel_tow_warno.glb` trennt Werfer, Sockel und R�der im gelieferten TOW-Modell. Es ist auf diesen Export zugeschnitten. F�r das Kartenbild `wiesel_icon.gd` im Godot-Projekt `werkzeug` mit dem Benutzerargument `--tow` starten.
 
 `main.gd` lädt die Komponenten in der bisherigen Reihenfolge. Die Unterordner enthalten jeweils Code, Ressourcen und Herkunftsangaben in `quelle.json`. Weitere Modellnachweise stehen in den jeweiligen README- und Credits-Dateien. Die Komponentenversionen beziehen sich auf die ursprünglichen Einzelmods.
 
@@ -51,4 +55,4 @@ Jeder Lauf schreibt Einzelprotokolle und `summary.json` unter `Spieltest/results
 
 Bei einer neuen Fahrzeugdefinition in `units/` die ID in `VEHICLES` in `werkzeug/tests.py` mit Prüfungen für Fahrzeugverhalten, RTS-Kauf, Sandbox und Laden eintragen. Der native Test vergleicht die registrierten IDs mit dieser Liste. Neue Testskripte mit `test` im Dateinamen gehören in `LOCAL` oder `GAME`. Die bisherigen Modellwechsel außerhalb der Registry behalten ihre eigenen Tests.
 
-`sandbox_save` speichert ein Gefecht mit drei Wieseln und drei Mardern. Nach dem Laden muss eine neu erzeugte Spielwelt dieselbe Aufteilung für beide Teams aufweisen. Der bekannte Ladefehler zählt als Fehler des Gesamtlaufs.
+`sandbox_save` speichert ein Gefecht mit drei MK20, zwei TOW und drei Mardern. Nach dem Laden muss eine neu erzeugte Spielwelt dieselbe Aufteilung für beide Teams aufweisen. Der bekannte Ladefehler zählt als Fehler des Gesamtlaufs.

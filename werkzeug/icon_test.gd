@@ -135,6 +135,14 @@ func run():
     check(units.register_vehicle(spec),"Register Wiesel card")
     var icon = units.icons.get(spec.id)
     check(icon and icon.get_image().get_used_rect().has_area() and icon != display.icon,"Wiesel card texture")
+    spec = spec.duplicate()
+    spec.id = "bw_wiesel_tow"
+    spec.title = "Wiesel 1 TOW"
+    spec.icon = "wiesel/TOW.png"
+    known.append("units/"+spec.icon)
+    check(units.register_vehicle(spec),"Register Wiesel TOW card")
+    var tow_icon = units.icons.get(spec.id)
+    check(tow_icon and tow_icon != icon and tow_icon.get_image().get_used_rect().has_area(),"TOW card texture")
     units.free()
     for key in ART: known.append(key+"/"+ART[key])
     for file in EXTRA_ART: asset(file)
@@ -375,9 +383,13 @@ func group_names():
     rows[3].name = "Wiesel 1 MK20"
     group_refresh(panel,rows)
     check(rows[3].name=="Wiesel 1 MK20","Wiesel retains its own name")
+    panel._hulls[0].set_meta("bw_unit_id","bw_wiesel_tow")
+    rows[3].name = "Wiesel 1 TOW"
+    group_refresh(panel,rows)
+    check(rows[3].name=="Wiesel 1 TOW","Wiesel TOW retains its own name")
     panel._hulls = [panel._hulls[3]]
     portraits._sync(panel)
-    check(rows[0].name=="AH-64" and rows[1].name=="UH-60" and rows[3].name=="Wiesel 1 MK20",
+    check(rows[0].name=="AH-64" and rows[1].name=="UH-60" and rows[3].name=="Wiesel 1 TOW",
         "Single selection releases only our group names")
     panel._hulls.clear()
     portraits._sync(panel)

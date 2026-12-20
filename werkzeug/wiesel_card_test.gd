@@ -1,5 +1,11 @@
 extends Node
 var api
+class WieselDossierFixture extends Control:
+    var _dossier = self
+    var _hulls := []
+    var _hull_card = self
+    var vm = {"name":"M2A3","arms":[]}
+    func show_hull(data): vm=data
 func _mod_init(a):
     if not "--bw-check" in OS.get_cmdline_user_args(): return
     api=a
@@ -18,7 +24,7 @@ func begin():
     g._menu_in_match=true
     g.tester_menu.hide()
     g._start_match(c)
-    get_tree().create_timer(175).timeout.connect(get_tree().quit)
+    get_tree().create_timer(260).timeout.connect(get_tree().quit)
     var u=api.get_se().get_node("Mod_bundeswehr/Mod_bundeswehr_units")
     var id="bw_wiesel_mk20"
     for i in 100:
@@ -49,6 +55,12 @@ func begin():
         print("BLOCK ",card.why," ",f.built," ",f.supplied())
         get_tree().quit(2)
         return
+    var tow_id="bw_wiesel_tow"
+    var tow=u.buttons[tow_id]
+    if tow.get_index()!=card.get_index()+1 or tow.men!=2 or tow.cost<=card.cost or tow._image.texture==card._image.texture:
+        get_tree().quit(3)
+        return
+    print("TOW_CARD ",tow.cost," ",tow.get_index()," ",tow.label)
     var count=grid.get_child_count()
     var balance=g.supply.balance(0,0)
     card.pressed.emit()
@@ -70,7 +82,32 @@ func begin():
     var units=g.vehicles.filter(func(v):return v.get_meta("bw_unit_id","")==id)
     print("DELIVERY ",units," ",g.supply.balance(0,0)," ",u.failed)
     if units.size()!=1 or units[0].hp!=65.0:return
-    print("WIESEL_CARD_OK ",units[0].label()," ",units[0].hull_ammo.tows)
+    await get_tree().create_timer(.6).timeout
+    # The opening budget only covers one Wiesel after building the factory.
+    # Fund the second order through the game's own supply ledger.
+    g.supply.credit(0,u.buttons[tow_id].cost,0)
+    u.rules.invalidate(0)
+    await get_tree().create_timer(.6).timeout
+    tow=u.buttons[tow_id]
+    if tow.disabled:
+        print("TOW_BLOCKED ",tow.why)
+        get_tree().quit(4)
+        return
+    tow.pressed.emit()
+    if u.pending.size()!=1 or u.pending.values()[0].id!=tow_id:return
+    while not u.pending.is_empty(): await get_tree().create_timer(.5).timeout
+    var launchers=g.vehicles.filter(func(v):return v.get_meta("bw_unit_id","")==tow_id)
+    if launchers.size()!=1 or launchers[0].hull_ammo.tows!=4 or launchers[0].hp!=65.0:return
+    var panel=WieselDossierFixture.new()
+    add_child(panel)
+    panel._hulls=launchers
+    u._refresh_dossier(panel)
+    if panel.vm.name!="Wiesel 1 TOW" or panel.vm.arms.size()!=1 or panel.vm.arms[0].word!="TOW  4/4":return
+    panel._hulls=units
+    u._refresh_dossier(panel)
+    if panel.vm.name!="Wiesel 1 MK20" or not panel.vm.arms[0].word.begins_with("20 mm"):return
+    panel.queue_free()
+    print("WIESEL_CARD_OK ",units[0].label()," ",launchers[0].label())
     api.get_se().get_node("Mod_bundeswehr")._mod_unload()
     await get_tree().process_frame
     get_tree().quit()

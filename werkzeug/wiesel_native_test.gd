@@ -59,6 +59,22 @@ func check(api):
     v.take_blast(90.0,Vector3(0,1,-1),false,Vector3.BACK)
     if not v.dead or original.dead:
         return
+    var tow = spawn_rts_vehicle(0,Vector3(20,0,0),Vehicle.Kind.BRADLEY,self)
+    if not units.registry.configure("bw_wiesel_tow",tow) or marder._bradley(tow):
+        return
+    if tow.label() != "Wiesel 1 TOW" or tow.hp != 65.0 or tow.bay or tow.hull_ammo.tows != 4 or tow.hull_ammo.stow_max != 0:
+        return
+    var mount = tow.get_node("Model/WieselTOW")
+    var origin = tow._tow_point()
+    tow._mg.rotation.y = PI/2
+    mount._process(0.1)
+    if mount.wheels.size()!=12 or origin.is_equal_approx(tow._tow_point()) or not mount.tip.global_position.is_equal_approx(tow._tow_point()):
+        return
+    var rounds = tow._mg_rounds
+    tow._ifv_fire(Vector3(0,0,-45))
+    if tow._mg_rounds != rounds: return
+    tow.take_blast(90.0,Vector3(0,1,-1),false,Vector3.BACK)
+    if not tow.dead or original.dead: return
     print("WIESEL_NATIVE_OK")
     for hull in vehicles:
         hull.queue_free()
