@@ -180,6 +180,7 @@ func _mod_init(api) -> void:
         if ui:
             _display = ui.new()
             _display.setup(api.mod_dir,_balance.tool_id() if _balance else 36,_balance)
+            _display.bundle = get_parent()
     _load_drive_audio(api)
     _load_ramp_audio(api)
     _load_shots(api)

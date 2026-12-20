@@ -86,6 +86,73 @@ func bind_game(g):
 var deployment_cards := {}
 var headings := {}
 var west_id := 0
+var bundle
+var painted := {}
+var paints := {}
+var menu_icons := {}
+
+# The army picker paints a separate child, unlike the RTS TextureRects.
+func _sandbox_art(c, current, in_menu):
+    if not is_instance_valid(bundle): return
+    var tool = c.card.get("tool")
+    var vehicle = c.card.get("vehicle",false)
+    if vehicle and tool in [18,23]:
+        if not in_menu: return # In battle the vehicle modules own these tiles.
+        var part = bundle.get_node_or_null("Mod_bundeswehr_pzh2000_test" if tool==18 else "Mod_bundeswehr_tiger")
+        if not is_instance_valid(part): return
+        var image = part.photo if tool==18 else part.icon
+        if not image: return
+        var title = part.SHOP_NAME if tool==18 else part.TITLE.to_upper()
+        if not menu_icons.has(c) or not is_same(c.card,menu_icons[c].copy):
+            var copy = c.card.duplicate()
+            menu_icons[c] = {"stock":c.card,"copy":copy,"tex":c.tex,"pic":c._pic.tex,"tip":c.tooltip_text}
+            c.card = copy
+        current[c] = true
+        if c.card.name!=title or c.tex!=image or c._pic.tex!=image:
+            c.card.name = title
+            c.tooltip_text = part.TITLE if tool==18 else part.TOOLTIP
+            c.tex = image
+            c._pic.tex = image
+            c._pic.queue_redraw()
+            c.queue_redraw()
+        return
+    if vehicle and tool not in [48,75]: return
+    var infantry = bundle.get_node_or_null("Mod_bundeswehr_infanterie")
+    if not is_instance_valid(infantry) or (not vehicle and not infantry.is_processing()): return
+    var pic = c._pic
+    if pic.material and pic.material!=painted.get(pic): return
+    if not paints.has(vehicle):
+        var shader = Shader.new()
+        shader.code = FileAccess.get_file_as_string(infantry.api.mod_dir.path_join("karten.gdshader"))
+        var mat = ShaderMaterial.new()
+        mat.shader = shader
+        if not infantry.west_map:
+            infantry.west_map = infantry._texture("West.dxt1",1024,873840,1280)
+        mat.set_shader_parameter("pattern",infantry.west_map)
+        mat.set_shader_parameter("vehicle",vehicle)
+        mat.set_shader_parameter("sandbox",true)
+        paints[vehicle] = mat
+    current[pic] = true
+    painted[pic] = paints[vehicle]
+    if pic.material!=paints[vehicle]: pic.material = paints[vehicle]
+
+func _release_art(current):
+    for pic in painted.keys():
+        if current.has(pic): continue
+        if is_instance_valid(pic) and pic.material==painted[pic]: pic.material = null
+        painted.erase(pic)
+    for c in menu_icons.keys():
+        if current.has(c): continue
+        var old = menu_icons[c]
+        menu_icons.erase(c)
+        if not is_instance_valid(c) or not is_same(c.get("card"),old.copy): continue
+        c.card = old.stock
+        c.tooltip_text = old.tip
+        c.tex = old.tex
+        if is_instance_valid(c.get("_pic")):
+            c._pic.tex = old.pic
+            c._pic.queue_redraw()
+        c.queue_redraw()
 
 func _deployment_card(c: Control):
     if not deployment_cards.has(c):
@@ -177,13 +244,17 @@ func _deployment():
         _patch_row(tray._cards,current)
     _sync_panels(current,[tray,bar],_paint_west)
 
-func _patch_row(cards: Array,current: Dictionary):
+func _patch_row(cards: Array,current: Dictionary,in_menu=false):
     for c in cards:
-        if is_instance_valid(c) and c is Control and c.get("card") is Dictionary and (c.card.get("tool")==tool_id or (c.card.get("tool")==LEO_TOOL and c.card.get("hull")==LEO_HULL)) and c.card.get("vehicle",false) and is_instance_valid(c.get("_pic")):
+        if not is_instance_valid(c) or not c is Control or not c.get("card") is Dictionary or not is_instance_valid(c.get("_pic")): continue
+        if (c.card.get("tool")==tool_id or (c.card.get("tool")==LEO_TOOL and c.card.get("hull")==LEO_HULL)) and c.card.get("vehicle",false):
             current[c] = true
             _deployment_card(c)
+        else:
+            _sandbox_art(c,current,in_menu)
 
 func _sync_panels(current: Dictionary,panels: Array,paint: Callable):
+    _release_art(current)
     for c in deployment_cards.keys():
         if not current.has(c):
             _release_card(c)
@@ -249,6 +320,7 @@ func _clear_selection():
         overlay.hide()
 
 func restore():
+    _release_art({})
     _restore_marks()
     picker = null
     for panel in headings.keys():
@@ -410,7 +482,7 @@ func army_menu(root: Node):
     if factions is Array and rows is Array:
         for i in mini(factions.size(),rows.size()):
             if factions[i]==west_id and rows[i] is Array:
-                _patch_row(rows[i],current)
+                _patch_row(rows[i],current,true)
     var tabs = picker.get("_tabs")
     _sync_panels(current,tabs if tabs is Array else [],_paint_picker)
 
