@@ -18,7 +18,7 @@ class Tile extends Control:
     var texture
     var _image = TextureRect.new()
 func run(node):
-    mod_dir = OS.get_executable_path().get_base_dir().path_join("Bundeswehr-Dingo/dingo")
+    mod_dir = OS.get_executable_path().get_base_dir().path_join("mods/bundeswehr/dingo")
     var f = FileAccess.open(node.path+"/test.txt",FileAccess.WRITE)
     f.store_line("start")
     f.flush()
@@ -35,7 +35,11 @@ func run(node):
     node.add_child(v)
     var original = v._mg_muzzle.position
     var kit = v._mg_cls
+    var hull = v.get_node_or_null("Model/Sprung/Hull")
+    if not hull: hull = v.get_node("Model/Hull")
+    var layers = hull.layers
     mod._attach(v)
+    assert(mod.rigs.has(v.get_instance_id()) and hull.layers == 0)
     var r = mod.rigs[v.get_instance_id()]
     for a in [0.0,1.2,-2.5]:
         v._mg.rotation.y = a
@@ -55,9 +59,10 @@ func run(node):
     target.queue_free()
     var c = Tile.new()
     mod._patch([c],{})
-    f.store_line(str(c.label," ",c.texture.get_size()," hidden ",v.get_node("Model/Sprung/Hull").layers))
+    f.store_line(str(c.label," ",c.texture.get_size()," hidden ",hull.layers))
     mod._mod_unload()
-    f.store_line(str("restored ",v._mg_muzzle.position==original," ",c.label," ",v.get_node("Model/Sprung/Hull").layers))
+    assert(hull.layers == layers and v._mg_muzzle.position == original)
+    f.store_line(str("restored ",v._mg_muzzle.position==original," ",c.label," ",hull.layers))
     f.close()
     c._image.free()
     c.free()
