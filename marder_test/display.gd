@@ -90,6 +90,11 @@ var bundle
 var painted := {}
 var paints := {}
 var menu_icons := {}
+var gepard_labels := {}
+var rts_materials := {}
+var rts_shaders := {}
+const GEPARD_TOOL = 48
+const DIGGER_TOOL = 75
 
 # The army picker paints a separate child, unlike the RTS TextureRects.
 func _sandbox_art(c, current, in_menu):
@@ -116,10 +121,13 @@ func _sandbox_art(c, current, in_menu):
             c._pic.queue_redraw()
             c.queue_redraw()
         return
-    if vehicle and tool not in [48,75]: return
+    if vehicle and tool not in [GEPARD_TOOL,DIGGER_TOOL]: return
+    _paint_picture(c._pic,vehicle,current)
+
+func _paint_picture(pic,vehicle,current):
+    if not is_instance_valid(bundle): return
     var infantry = bundle.get_node_or_null("Mod_bundeswehr_infanterie")
     if not is_instance_valid(infantry) or (not vehicle and not infantry.is_processing()): return
-    var pic = c._pic
     if pic.material and pic.material!=painted.get(pic): return
     if not paints.has(vehicle):
         var shader = Shader.new()
@@ -136,7 +144,68 @@ func _sandbox_art(c, current, in_menu):
     painted[pic] = paints[vehicle]
     if pic.material!=paints[vehicle]: pic.material = paints[vehicle]
 
+func _gepard_label(c, title):
+    if c.label == title: return
+    c.label = title
+    if c.get("_face") is CanvasItem: c._face.queue_redraw()
+    c.queue_redraw()
+
+# ProductionCard drives pick, lift and clipping on its own ShaderMaterial.
+# Keep that material and replace only its shader, never the shared shader's code.
+const RTS_PAINT = """
+    vec2 bw_pos = UV * vec2(23.0,17.0);
+    float bw_field = sin(bw_pos.y + 1.6*sin(bw_pos.x))
+        + 0.68*cos(1.6*bw_pos.x - bw_pos.y) + 0.36*sin(3.1*bw_pos.y + bw_pos.x);
+    vec3 bw_tint = mix(vec3(0.57,0.72,0.45), vec3(0.69,0.46,0.32), smoothstep(0.59,0.65,bw_field));
+    bw_tint = mix(vec3(0.26,0.27,0.26),bw_tint,smoothstep(-0.84,-0.78,bw_field));
+    float bw_lum = dot(c.rgb,vec3(0.30,0.58,0.12));
+    c.rgb = mix(c.rgb,bw_lum*bw_tint,smoothstep(0.04,0.19,bw_lum));
+"""
+
+func _paint_rts(pic, current):
+    var mat = pic.material
+    if not mat:
+        _paint_picture(pic,true,current)
+        return
+    if not mat is ShaderMaterial or not mat.shader: return
+    if rts_materials.has(mat) and mat.shader==rts_materials[mat][1]:
+        current[mat] = true
+        return
+    var source = mat.shader
+    if not rts_shaders.has(source):
+        const START = "vec4 c = COLOR;"
+        if not START in source.code or not "uniform float pick" in source.code: return
+        var shader = Shader.new()
+        var code = source.code.replace(START,START+RTS_PAINT)
+        # Keep the camouflage legible even while the tile is unselected.
+        shader.code = code.replace("0.28 + pick * 0.72","0.85 + pick * 0.15")
+        rts_shaders[source] = shader
+    rts_materials[mat] = [source,rts_shaders[source]]
+    mat.shader = rts_shaders[source]
+    current[mat] = true
+
+func _rts_art(grid, current):
+    for c in grid.get_children():
+        if not c is Control or c.get("tool") not in [GEPARD_TOOL,DIGGER_TOOL]: continue
+        if c.get("_image") is TextureRect:
+            _paint_rts(c._image,current)
+        if c.tool!=GEPARD_TOOL or not c.get("label") is String: continue
+        if not gepard_labels.has(c) or c.label!="GEPARD":
+            gepard_labels[c] = c.label
+        current[c] = true
+        _gepard_label(c,"GEPARD")
+
 func _release_art(current):
+    for mat in rts_materials.keys():
+        if current.has(mat): continue
+        var pair = rts_materials[mat]
+        if mat.shader==pair[1]: mat.shader = pair[0]
+        rts_materials.erase(mat)
+    for c in gepard_labels.keys():
+        if current.has(c): continue
+        if is_instance_valid(c) and c.get("label")=="GEPARD":
+            _gepard_label(c,gepard_labels[c])
+        gepard_labels.erase(c)
     for pic in painted.keys():
         if current.has(pic): continue
         if is_instance_valid(pic) and pic.material==painted[pic]: pic.material = null
@@ -242,6 +311,10 @@ func _deployment():
     var current := {}
     if is_instance_valid(tray) and tray.get("_faction")==west_id and tray.get("_cards") is Array:
         _patch_row(tray._cards,current)
+    var cmd = game.get("command")
+    var sidebar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) else null
+    if is_instance_valid(sidebar) and sidebar.get("_grid") is Node and figures and figures.west_sidebar(cmd):
+        _rts_art(sidebar._grid,current)
     _sync_panels(current,[tray,bar],_paint_west)
 
 func _patch_row(cards: Array,current: Dictionary,in_menu=false):
@@ -321,6 +394,7 @@ func _clear_selection():
 
 func restore():
     _release_art({})
+    rts_shaders.clear()
     _restore_marks()
     picker = null
     for panel in headings.keys():
