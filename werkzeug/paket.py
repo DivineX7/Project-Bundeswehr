@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
+from icon_tests import run as check_icons
 
 base = Path(__file__).resolve().parents[1]
 manifest = json.loads((base / "mod.json").read_text(encoding="utf-8"))
@@ -23,6 +24,7 @@ for part in parts:
                 raise ValueError(f"Duplicate mod manifest in {part}")
             files.append(path)
 
+check_icons()
 out = base / f"Bundeswehr-{manifest['version']}.zip"
 entries = {prefix + p.relative_to(base).as_posix(): p for p in files}
 with ZipFile(out, "w", compression=ZIP_DEFLATED) as archive:

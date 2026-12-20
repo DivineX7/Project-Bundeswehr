@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform bool hud = false;
+uniform bool baked = false;
 uniform float pick = 0.0;
 uniform float lift = 0.0;
 uniform vec2 px = vec2(124.0, 103.0);
@@ -38,7 +39,7 @@ void fragment() {
             sand = max(sand, smoothstep(0.08,0.24,light));
         }
     }
-    vec4 result = vec4(mix(src.rgb, light * tint, sand), src.a) * modulation;
+    vec4 result = vec4(baked ? src.rgb : mix(src.rgb, light * tint, sand), src.a) * modulation;
     if (hud) {
         // Keep the dark card, clipped corner and independent hover/selection feedback.
         vec2 point = UV * px;

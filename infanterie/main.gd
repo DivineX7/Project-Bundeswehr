@@ -553,6 +553,16 @@ const INFANTRY_CARDS := [
 ]
 var card_material: ShaderMaterial
 var pictures := {}
+var card_art
+
+func card_icon(source):
+    if not source or not api: return null
+    if not card_art:
+        var script = api.load_script("karten.gd")
+        if not script: return null
+        card_art = script.new()
+        card_art.setup(api.mod_dir)
+    return card_art.icon(source)
 
 # The RTS HUD gives each picture its own material for hover and selection.
 const HUD_PARAMS := ["pick", "lift", "px", "cut"]
@@ -569,6 +579,25 @@ func _copy_hud_params(src, dst):
         if value != null:
             dst.set_shader_parameter(key, value)
 
+func _sync_picture(pic, state):
+    if pic.texture!=state.icon:
+        var old = state.icon
+        state.stock = pic.texture
+        state.icon = card_icon(pic.texture)
+        if state.icon: pic.texture = state.icon
+        state.applied.set_shader_parameter("baked",state.icon!=null)
+        if old and state.tile.get("texture")==old:
+            state.tile.texture = state.stock
+    if state.icon and state.tile.get("texture")==state.stock:
+        state.tile.texture = state.icon
+
+func _restore_picture(pic,state):
+    if not state.icon: return
+    if is_instance_valid(pic) and pic.texture==state.icon:
+        pic.texture = state.stock
+    if is_instance_valid(state.tile) and state.tile.get("texture")==state.icon:
+        state.tile.texture = state.stock
+
 func _update_cards(grid):
     var current := {}
     if is_instance_valid(grid):
@@ -579,8 +608,11 @@ func _update_cards(grid):
             if not pic is TextureRect:
                 continue
             if pictures.has(pic) and pic.material == pictures[pic].applied:
+                _sync_picture(pic,pictures[pic])
                 current[pic] = pictures[pic]
                 continue
+            if pictures.has(pic):
+                _restore_picture(pic,pictures[pic])
             if pic.material and not _hud_card(pic.material):
                 continue
             if not card_material:
@@ -595,14 +627,16 @@ func _update_cards(grid):
                 card_material.shader = shader_2d
                 card_material.set_shader_parameter("pattern", west_map)
             var original = pic.material
-            var applied = card_material
+            var applied = card_material.duplicate()
             if original:
-                applied = card_material.duplicate()
                 applied.set_shader_parameter("hud", true)
                 _copy_hud_params(original, applied)
-            current[pic] = {"original": original, "applied": applied}
+            current[pic] = {"original":original, "applied":applied, "stock":null, "icon":null, "tile":tile}
+            _sync_picture(pic,current[pic])
             pic.material = applied
     for pic in pictures:
+        if not current.has(pic):
+            _restore_picture(pic,pictures[pic])
         if is_instance_valid(pic) and not current.has(pic) and pic.material == pictures[pic].applied:
             var original = pictures[pic].original
             if original:
@@ -614,6 +648,7 @@ func restore_all():
     _restore_audio()
     _update_cards(null)
     card_material = null
+    card_art = null
     for key in pzf_slots.keys():
         _restore_pzf(key)
     for key in reserve_slots.keys():

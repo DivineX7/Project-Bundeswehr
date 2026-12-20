@@ -96,11 +96,69 @@ var rts_shaders := {}
 const GEPARD_TOOL = 48
 const DIGGER_TOOL = 75
 
+# These two models keep the game's silhouette. Reuse its alpha and lighting
+# for the dossier, where the native shader already handles cropping and fade.
+const NATIVE_ART = {48:"air_defence",75:"excavator"}
+var native_icons := {}
+
+func native_icon(id):
+    if not native_icons.has(id):
+        var path = "res://Assets/UI/cards/blue/"+NATIVE_ART[id]+".png"
+        if not ResourceLoader.exists(path): return null
+        native_icons[id] = _camouflage(load(path))
+    return native_icons[id]
+
+func _camouflage(source: Texture2D):
+    if not source: return null
+    var image = source.get_image()
+    if not image or image.is_empty(): return null
+    image = image.duplicate()
+    if image.is_compressed() and image.decompress()!=OK: return null
+    image.clear_mipmaps()
+    image.convert(Image.FORMAT_RGBA8)
+    var bounds = image.get_used_rect()
+    if not bounds.has_area(): return null
+    for y in range(bounds.position.y,bounds.end.y):
+        var v = y*17.0/image.get_height()
+        for x in range(bounds.position.x,bounds.end.x):
+            var c = image.get_pixel(x,y)
+            if c.a==0: continue
+            var u = x*23.0/image.get_width()
+            var field = sin(v+1.6*sin(u)) + .68*cos(1.6*u-v) + .36*sin(3.1*v+u)
+            var tint = Color("899f6b") if field<.62 else Color("9c6e52")
+            if field<-.81: tint = Color("424542")
+            var light = c.r*.30+c.g*.58+c.b*.12
+            image.set_pixel(x,y,Color(light*tint.r,light*tint.g,light*tint.b,c.a))
+    image.generate_mipmaps()
+    return ImageTexture.create_from_image(image)
+
+func _remember_menu_card(c,current):
+    if not menu_icons.has(c) or not is_same(c.card,menu_icons[c].copy):
+        var copy = c.card.duplicate()
+        menu_icons[c] = {"stock":c.card,"copy":copy,"tex":c.tex,"pic":c._pic.tex,"tip":c.tooltip_text}
+        c.card = copy
+    current[c] = true
+
 # The army picker paints a separate child, unlike the RTS TextureRects.
 func _sandbox_art(c, current, in_menu):
     if not is_instance_valid(bundle): return
     var tool = c.card.get("tool")
     var vehicle = c.card.get("vehicle",false)
+    if not vehicle:
+        var infantry = bundle.get_node_or_null("Mod_bundeswehr_infanterie")
+        if not is_instance_valid(infantry) or not infantry.is_processing(): return
+        var source = c.tex
+        if menu_icons.has(c) and is_same(c.card,menu_icons[c].copy):
+            source = menu_icons[c].tex
+        var icon_tex = infantry.card_icon(source)
+        if icon_tex:
+            _remember_menu_card(c,current)
+            if c.tex!=icon_tex or c._pic.tex!=icon_tex:
+                c.tex = icon_tex
+                c._pic.tex = icon_tex
+                c._pic.queue_redraw()
+                c.queue_redraw()
+            return
     if vehicle and tool in [18,23]:
         if not in_menu: return # In battle the vehicle modules own these tiles.
         var part = bundle.get_node_or_null("Mod_bundeswehr_pzh2000_test" if tool==18 else "Mod_bundeswehr_tiger")
@@ -108,11 +166,7 @@ func _sandbox_art(c, current, in_menu):
         var image = part.photo if tool==18 else part.icon
         if not image: return
         var title = part.SHOP_NAME if tool==18 else part.TITLE.to_upper()
-        if not menu_icons.has(c) or not is_same(c.card,menu_icons[c].copy):
-            var copy = c.card.duplicate()
-            menu_icons[c] = {"stock":c.card,"copy":copy,"tex":c.tex,"pic":c._pic.tex,"tip":c.tooltip_text}
-            c.card = copy
-        current[c] = true
+        _remember_menu_card(c,current)
         if c.card.name!=title or c.tex!=image or c._pic.tex!=image:
             c.card.name = title
             c.tooltip_text = part.TITLE if tool==18 else part.TOOLTIP
@@ -122,6 +176,20 @@ func _sandbox_art(c, current, in_menu):
             c.queue_redraw()
         return
     if vehicle and tool not in [GEPARD_TOOL,DIGGER_TOOL]: return
+    if vehicle:
+        _remember_menu_card(c,current)
+        if tool==GEPARD_TOOL and c.card.name!="GEPARD":
+            c.card.name = "GEPARD"
+            c.tooltip_text = c.tooltip_text.replace("FLAKPANZER","GEPARD")
+            c.queue_redraw()
+        var photo = native_icon(tool)
+        if photo:
+            if c.tex!=photo or c._pic.tex!=photo:
+                c.tex = photo
+                c._pic.tex = photo
+                c._pic.queue_redraw()
+                c.queue_redraw()
+            return
     _paint_picture(c._pic,vehicle,current)
 
 func _paint_picture(pic,vehicle,current):

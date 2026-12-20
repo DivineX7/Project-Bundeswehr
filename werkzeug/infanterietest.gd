@@ -27,6 +27,7 @@ class Command extends Node:
     var _grid = self
 class Tile extends Control:
     var tool: int
+    var texture
     var _image := TextureRect.new()
 var game := TestGame.new()
 
@@ -49,7 +50,7 @@ func load_gltf(path):
     return doc.generate_scene(state)
 
 func load_script(file):
-    assert(file in ["main.gd", "mg3_audio.gd"])
+    assert(file in ["main.gd", "mg3_audio.gd", "karten.gd"])
     var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
     var script := GDScript.new()
     code = code.replace("res://scripts/fx/gunfire.gd", "res://test_gunfire.gd")
@@ -97,25 +98,43 @@ func run():
     var unit = mod
     var cmd := Command.new()
     game.command = cmd
+    var tex = Image.create(32,32,false,Image.FORMAT_RGBA8)
+    tex.fill(Color("c4a873"))
+    var sand = ImageTexture.create_from_image(tex)
     for i in 13:
         var tile := Tile.new()
+        tile._image.texture = sand
+        tile.texture = sand
         tile.tool = i
         tile.add_child(tile._image)
         cmd.add_child(tile)
     unit._process(1)
     assert(unit.pictures.size() == 12 and not cmd.get_child(12)._image.material)
+    for i in 12:
+        var pic = cmd.get_child(i)._image
+        assert(pic.texture!=sand and pic.texture.get_image().get_pixel(7,7).r<.7)
+        assert(pic.material.get_shader_parameter("baked"))
+        assert(cmd.get_child(i).texture==pic.texture)
+        pic.texture = sand
+    unit._process(.01)
+    for i in 12:
+        assert(cmd.get_child(i)._image.texture==unit.card_icon(sand))
+        assert(cmd.get_child(i).texture==unit.card_icon(sand))
+    assert(cmd.get_child(12)._image.texture==sand)
     var first = cmd.get_child(0)
     assert(first._image.material.get_shader_parameter("pattern") == unit.west_map)
     first.tool = 99
     unit._process(.01)
-    assert(not first._image.material)
+    assert(not first._image.material and first._image.texture==sand)
     first.tool = 0
     cmd.team = 1
     unit._process(.01)
     assert(unit.pictures.is_empty() and not cmd.get_child(1)._image.material)
+    for tile in cmd.get_children():
+        assert(tile.texture==sand and tile._image.texture==sand)
     cmd.team = 0
     unit._process(.01)
-    assert(first._image.material == unit.card_material)
+    assert(first._image.material.shader==unit.card_material.shader)
     unit._mod_unload()
     assert(not first._image.material)
     # The current RTS HUD already has a material before the mod sees the card.
@@ -132,6 +151,8 @@ func run():
     unit._process(.01)
     var painted = first._image.material
     assert(painted != hud and painted != second.material)
+    assert(first._image.texture!=sand and painted.get_shader_parameter("baked"))
+    assert(cmd.get_child(2)._image.texture==sand)
     assert(painted.get_shader_parameter("hud") and painted.get_shader_parameter("pattern") == unit.west_map)
     assert(painted.get_shader_parameter("lift") == 0.25)
     assert(cmd.get_child(2)._image.material == foreign)
@@ -141,6 +162,7 @@ func run():
     cmd.team = 1
     unit._process(.01)
     assert(first._image.material == hud and hud.get_shader_parameter("pick") == 1.0)
+    assert(first._image.texture==sand)
     cmd.team = 0
     unit._process(.01)
     unit._mod_unload()
