@@ -27,14 +27,6 @@ func close():
     if is_instance_valid(template):
         template.free()
 
-func weapon_row(v):
-    var ammo = v.hull_ammo
-    var amount = ammo.tows if missile else v._mg_belt
-    var capacity = ammo.tows_max if missile else ammo.belt_size(v.kind)
-    var label = "TOW  %d/%d" % [amount,capacity] if missile else "20 mm  %d + %d" % [amount,ammo.stow]
-    return {"word":label,"arm":1,"frac":clampf(float(amount)/maxi(1,capacity),0,1),
-        "changing":v._tow_t>0 if missile else v._mg_reload>0}
-
 func fit(v) -> bool:
     # Never overwrite another mod's vehicle subclass.
     if v.get_script() != Vehicle or not prepare():

@@ -49,9 +49,12 @@ Im Mod-Verzeichnis mit Python 3 und der Godot-4.7-Konsole ausführen. Godot muss
 python werkzeug/tests.py
 python werkzeug/tests.py --quick
 python werkzeug/tests.py --only wiesel_sandbox_test sandbox_save
+python werkzeug/tests.py --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade" --only wiesel_hud_test fraktion_wiesel_hud_test
 ```
 
-Der erste Befehl startet alle Tests. `--quick` prüft die Zuordnung der Fahrzeuge und startet die Godot-Tests. Die ausgelassenen Spieltests erscheinen als `SKIP`. Mit `--only` lassen sich einzelne Prüfungen wiederholen.
+Der erste Befehl startet die automatisierten Einzelprozesstests. `--quick` prüft die Zuordnung der Fahrzeuge und startet die Godot-Tests. Die ausgelassenen Spieltests erscheinen als `SKIP`. Mit `--only` lassen sich einzelne Prüfungen wiederholen.
+
+Für beide Wiesel der Fraktionsmod simuliert `wiesel_hud_test` im Schnelllauf wiederholte Bradley-Aktualisierungen und wechselnde Munition. `fraktion_wiesel_hud_test` erzwingt im Spiel für jede Variante 36 Aktualisierungen der echten Auswahlkarte und prüft nach jedem Frame den Namen, genau eine passende Waffenzeile und eine konstante Kartenhöhe. Der Testläufer lädt die Fraktionsmod und die ältere Mod getrennt. Der Multiplayer-Test `fraktion_wiesel_mp_test` benötigt einen separaten Host und Client und erscheint im Einzelprozesslauf als `SKIP`.
 
 Für die Spieltests erwartet der Läufer Defilade mit DefiladeSE im übergeordneten Ordner. Alternativ den Installationsordner über `--game` angeben. Der Läufer kopiert die Spieldateien und die Mod aus diesem Checkout einmal in ein temporäres Verzeichnis und startet die Tests nacheinander mit getrennten Windows-Profilordnern für die Spielstände. Er entfernt die Kopie am Ende. Auf dem Ziellaufwerk müssen neben der Kopie etwa 10 GiB frei bleiben. Mit `--scratch D:/` lässt sich ein anderes Arbeitslaufwerk wählen.
 
