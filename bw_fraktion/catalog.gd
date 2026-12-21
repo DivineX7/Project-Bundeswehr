@@ -28,7 +28,7 @@ const AI := [
     T.RIFLEMAN,T.GUNNER,T.MEDIC,T.MARKSMAN,T.DRONE,T.MORTAR,T.ROCKET,T.ENGINEER,
     T.MANPADS,T.ATGM,T.RECON,T.MEDEVAC,T.SQ_RIFLES,T.SQ_MG,T.SQ_AT,T.SQ_RECON,
     T.SQ_SAPPERS,T.SQ_MANPADS,T.SQ_MORTARS,T.SQ_SNIPERS,T.SQ_ATGM,T.SQ_SUPPORT,T.SQ_SF,
-    T.APC,T.ARTILLERY,T.TRUCK,T.HIND,T.AMMO_TRUCK,T.LEOPARD,T.BRADLEY,T.AIRSTRIKE,
+    T.APC,T.ARTILLERY,T.GRAD,T.TRUCK,T.HIND,T.AMMO_TRUCK,T.LEOPARD,T.BRADLEY,T.AIRSTRIKE,
     T.SAM,T.BRIDGE_TANK,T.BLACKHAWK,T.MAXXPRO,T.STRYKER,T.EXCAVATOR,
     T.SU35,T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
 ]
@@ -91,6 +91,10 @@ class Shop extends CommandLayer:
         for t in bw.shop:
             if not by_tool.has(t):continue
             var card=by_tool[t]
+            if t==T.GRAD:
+                card=card.duplicate()
+                card.name="MARS"
+                card.note="227 mm rocket artillery · 2 × 6 rockets · automatic resupply"
             card.was=bw.prices[t]
             result.append(card)
         return result

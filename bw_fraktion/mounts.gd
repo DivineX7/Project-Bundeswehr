@@ -151,3 +151,4 @@ func mars(p,v):
     r.old_tip = v.launcher._muzzle.transform
     p.rigs[v.get_instance_id()] = r
     p._animate(r,0.0)
+    p._balance(v.launcher)

@@ -11,7 +11,8 @@ var price_owner
 # Preserve live references, timers and existing orders on the original node.
 func _swap(node, script):
     var saved := {}
-    for prop in node.get_property_list():
+    var base: Script = GradLauncher if node is GradLauncher else SupplyNet
+    for prop in base.get_script_property_list():
         if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
             saved[prop.name] = node.get(prop.name)
     node.set_script(script)
@@ -22,8 +23,10 @@ func _swap(node, script):
 func _balance(gun):
     if gun.get_script()!=launcher_script.get_base_script(): return
     _swap(gun,launcher_script)
-    gun.rounds = mini(gun.rounds,gun.full_rounds())
-    gun.owed = mini(gun.owed,gun.rounds)
+    # Keep partially spent stores and never re-apply the capacity difference
+    # to a snapshot received from the host.
+    gun.rounds = clampi(gun.rounds,0,gun.full_rounds())
+    gun.owed = clampi(gun.owed,0,gun.rounds)
 
 func _pricing(net):
     if is_same(net,price_owner): return

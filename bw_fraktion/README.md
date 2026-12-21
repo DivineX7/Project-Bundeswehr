@@ -21,7 +21,15 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 
 Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
 
-### Fahrzeuge in 0.6.4
+### MARS II in 0.6.3
+
+Der MARS trägt zwei Behälter mit je sechs Raketen. Eine volle Salve dauert vom ersten bis zum letzten Start 55 Sekunden. Die ersten sechs Raketen starten im Abstand von drei Sekunden. Nach 25 Sekunden Pause folgen die übrigen sechs im gleichen Takt.
+
+Der leere Werfer sucht automatisch Nachschub. Bei einer vollständigen Lieferung werden nach 15 Sekunden sechs und nach 30 Sekunden zwölf Raketen angezeigt. Der Munitionswagen gibt die Versorgung für beide Behälter in einer Buchung ab. Das sofortige Auffüllen in der Sandbox bleibt verfügbar.
+
+Die MARS-Raketen haben gegenüber dem GRAD doppelten Schaden, 25 Prozent mehr Wirkungsradius und einen um 50 Prozent größeren Explosionseffekt. Ziel- und Streufehler sind um 25 Prozent reduziert. Preis und Reichweite bleiben unverändert. Im Multiplayer überträgt das Spiel den Munitionsstand im regulären Fahrzeugpaket.
+
+### Weitere Fahrzeuge
 
 In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 300 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 350 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
 
@@ -77,7 +85,7 @@ Die Modelle, Animationen und Bilder sind an die gewählte Seite gebunden. Der Ze
 
 Defilade deutet einen Raketenwerfer bei BLUE normalerweise als Haubitze. Während des unmittelbaren Aufbaus der Bundeswehr-Karten und beim Erzeugen des Raketenwerfers ergänzt die Mod die Zuordnung für BLUE kurzzeitig und stellt sie noch im selben Aufruf wieder her. Die ursprüngliche Liste bleibt erhalten.
 
-Die KI behält ihre bisherigen Einkaufsregeln. Der MARS wird der Spielerauswahl hinzugefügt. Für die PzH und die beiden Wiesel gelten die oben beschriebenen Funktionen. Die übrigen Einheiten behalten das Balancing der Fraktionsmod.
+Die Bundeswehr lässt den MARS für Spieler und KI zu. Die Kaufentscheidung trifft weiterhin die KI des Spiels.
 
 ## Phase 1 · Grundlage
 
