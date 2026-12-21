@@ -40,7 +40,6 @@ class Owner extends Node:
     var net_game=Transport.new()
     var vehicles=[]
     var facilities=[]
-    var pending={}
     var requests=[]
     var cooldown=0
     var channel=Session.new()
@@ -60,8 +59,8 @@ class Owner extends Node:
         facilities.append(site)
     func owns(team):return team==1
     func eligible(site,team,force):return site==facilities[0] and team==1 and force==2
-    func submit(site,id,team,owner,peer,cancel):
-        requests.append([site,id,team,owner,peer,cancel])
+    func submit(site,id,team,owner,cancel):
+        requests.append([site,id,team,owner,cancel])
     func configure(id,_v):
         choice=id
         return true
@@ -106,24 +105,16 @@ func run():
     var site=host.facilities[0]
     var remote=client.facilities[0]
     for id in a.VARIANTS:
-        var price = 300 if id == "bw_wiesel_mk20" else 350
-        host.pending[1]={"id":id,"site":site,"team":1,"peer":42,"price":price,"duration":10.0,"left":3.0}
         v.set_meta(&"bw_unit_id",id)
         a.next_send=0
         a.tick()
         assert(b.classify(v) and client.choice==id)
-        assert(b.job_for(remote).id==id and b.job_for(remote).mine and b.job_for(remote).left==3.0)
-        assert(b.job_for(remote).price == price)
-        a.last_order.clear()
+        # Repeated clicks in the same frame are individual factory orders.
         b.request(remote,id,false)
-        assert(host.requests.pop_back()==[site,id,1,2,42,false])
-        a.last_order.clear()
+        b.request(remote,id,false)
         b.request(remote,id,true)
-        assert(host.requests.pop_back()==[site,id,1,2,42,true])
-        host.pending.clear()
-        a.next_send=0
-        a.tick()
-        assert(b.job_for(remote)==null)
+        assert(host.requests==[[site,id,1,2,false],[site,id,1,2,false],[site,id,1,2,true]])
+        host.requests.clear()
     # A late sandbox join gets all three variants even without new orders.
     host.sandbox_mode=true
     host.channel.clients[42].stage=2

@@ -9,8 +9,6 @@ var models := {}
 var icons := {}
 var buttons := {}
 var cooldown := 0.0
-var pending := {}
-var failed := ""
 var link
 var plan := {}
 
@@ -66,73 +64,42 @@ func classify(v):
         return registry.configure(registry.definitions.keys()[i-1],v)
     return false
 
-func _visible_job(site):
-    if not is_instance_valid(site):return null
-    if client():return link.job_for(site)
-    var job=pending.get(site.get_instance_id())
-    if not job:return null
-    var view=job.duplicate()
-    view.mine=job.peer==0
-    view.running=site.supplied() and site.queue.is_empty()
-    return view
-
-func _order(id):
+func _order(id,cancel=false):
     var game=session.game
     if not _can_order(game):return
-    var site=rules.factory(game,pending)
+    var site=rules.cancel_site(game,id) if cancel else rules.factory(game)
     if not is_instance_valid(site):return
-    var job=_visible_job(site)
-    var cancel=job!=null
-    if cancel and (not job.mine or job.id!=id):return
     if client():
         link.request(site,id,cancel)
     else:
-        submit(site,id,game.command.team,game.command.force,0,cancel)
+        submit(site,id,game.command.team,game.command.force,cancel)
 
 func _can_order(game):
     return not session.sandbox_mode and is_instance_valid(game) and game.cfg==session.cfg and not game.match_over and is_instance_valid(game.command) and not game.command.spectating and session.owns(game.command.team)
 
-func submit(site,id,team,owner,peer,cancel):
+func submit(site,id,team,owner,cancel):
     var game=session.game
     if client() or session.sandbox_mode or game.match_over or game.cfg!=session.cfg or not session.owns(team):return false
     if not registry.definitions.has(id) or not rules.eligible(site,team,owner) or not site in game.supply.facilities:return false
-    var key=site.get_instance_id()
-    if cancel:
-        var job=pending.get(key)
-        if not job or job.peer!=peer or job.id!=id or job.team!=team or job.owner!=owner:return false
-        pending.erase(key)
-    else:
-        if pending.has(key):return false
-        var q=rules.quote(game,site,registry.definitions[id],team,owner)
-        if q.is_empty() or q.reason!="":return false
-        var duration=maxf(1.0,site.cycle_time())
-        pending[key]={"id":id,"site":site,"owner":owner,"team":team,"peer":peer,
-            "price":q.price,"duration":duration,"left":duration}
-    failed=""
+    cooldown=0
+    if cancel:return rules.cancel(game.supply,site,id,owner)
+    var q=rules.quote(game,site,registry.definitions[id],team,owner)
+    if q.is_empty() or q.reason!="":return false
+    return rules.enqueue(game.supply,site,id,owner,q)
+
+func produce(site,unit):
+    var id=rules.ORDERS.find_key(unit)
+    if id==null:return false
+    if client():return true
+    if not registry.deliver(id,session.game,site):
+        rules.refund(session.game.supply,site.team,site.last_force,site.last_paid)
+        api.log_error("Wiesel delivery failed: "+id)
+    rules.invalidate(site.team)
     cooldown=0
     return true
 
-func _advance(delta):
-    var game=session.game
-    for key in pending.keys():
-        var job=pending[key]
-        if not rules.eligible(job.site,job.team,job.owner) or (job.peer and not link.authorized(job.peer,job.team,job.owner)):
-            pending.erase(key)
-            continue
-        if get_tree().paused or not job.site.supplied() or not job.site.queue.is_empty():continue
-        job.left-=delta
-        if job.left>0:continue
-        pending.erase(key)
-        var q=rules.quote(game,job.site,registry.definitions[job.id],job.team,job.owner)
-        if q.is_empty() or q.reason!="" or q.price!=job.price:continue
-        if registry.purchase(job.id,game,job.site,job.team,job.owner,job.price,q.men):
-            rules.invalidate(job.team)
-        else:
-            api.log_error("Wiesel purchase failed: "+job.id)
-
 func tick(delta):
     var game=session.game
-    if not client() and not pending.is_empty() and not game.match_over:_advance(delta)
     if link:link.tick()
     # Defilade can rebuild the selected Bradley card on any frame. Correct
     # its weapon rows before layout is drawn, even while the shop is idle.
@@ -144,13 +111,15 @@ func tick(delta):
     elif not buttons.is_empty():_clear_cards()
 
 func close():
+    var game=session.game
+    if rules and not client() and not session.sandbox_mode and is_instance_valid(game) and game.cfg==session.cfg and is_instance_valid(game.supply):
+        rules.release(game.supply,session.sides)
     if link:link.close()
     link=null
     if is_instance_valid(session.game) and session.game.child_entered_tree.is_connected(_projectile):
         session.game.child_entered_tree.disconnect(_projectile)
     for chassis in models.values():chassis.close()
     models.clear()
-    pending.clear()
     _clear_cards()
 
 func _remove_card(id):
@@ -172,8 +141,7 @@ func _refresh_cards(game):
     if not is_instance_valid(grid) or not bar.get("_cards") is Dictionary:
         _clear_cards()
         return
-    var site = rules.factory(game,pending)
-    var job = _visible_job(site)
+    var site = rules.factory(game)
     var offsets := {}
     for id in registry.definitions:
         var spec = registry.definitions[id]
@@ -194,19 +162,16 @@ func _refresh_cards(game):
             grid.add_child(card)
             card.initialise(anchor._look)
             card.pressed.connect(_order.bind(id))
+            card.cancel_pressed.connect(_order.bind(id,true))
             buttons[id] = card
         card.custom_minimum_size = anchor.custom_minimum_size
         offsets[anchor] = offsets.get(anchor,0)+1
         var index: int = anchor.get_index()+offsets[anchor]
         if card.get_index() != index:
             grid.move_child(card,index)
-        var active: bool = job != null and job.id == id and job.mine
-        var reason: String = "" if active else ("FACTORY BUSY" if job else q.reason)
-        var running: bool = active and job.running
-        var queue := {"count":int(active),"front":active,"running":running,
-            "progress":clampf(1.0-job.left/job.duration,0,1) if active else 0.0,
-            "seconds":ceili(job.left) if active else 0,"rate":1.0 if running else 0.0}
-        var price: int = job.price if active else q.price
+        var queue = rules.state(game,id)
+        var reason = q.reason
+        var price: int = q.price
         var item := {"tool":-1,"name":spec.get("card",spec.title.to_upper()),"cost":price,
             "was":price,"cat":bar._category,"ok":reason.is_empty(),"why":reason,
             "note":spec.get("note",""),"roll":"","current":false,"queue":queue,"keep":true}
@@ -215,10 +180,9 @@ func _refresh_cards(game):
         if card.men != q.men:
             card.men = q.men
             card._face.queue_redraw()
-        var hint = "Cancel order" if active else (reason if reason else "Start production. Charged on delivery.")
+        var hint = reason if reason else "Left-click to add to queue."
+        if queue.count:hint+=" Right-click to cancel one."
         card.tooltip_text = spec.title+"\n"+item.note+"\n"+hint
-        if failed:
-            card.tooltip_text += "\n"+failed
 
 func _weapon_row(v, missile: bool):
     var ammo = v.hull_ammo

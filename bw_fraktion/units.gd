@@ -119,6 +119,7 @@ func start(a,g,side,selected: Array = []):
         api.log_info("Bundeswehr in der Sandbox auf Seite(n) %s." % str(sides))
         return true
     catalog=orders.new()
+    catalog.wiesel=wiesel
     if not catalog.install(g,sides,data):
         api.log_error("Inkompatible Kauf- oder KI-Logik. Bundeswehr in dieser Partie deaktiviert.")
         return false

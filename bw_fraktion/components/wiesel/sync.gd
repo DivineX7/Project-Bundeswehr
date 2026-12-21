@@ -4,13 +4,12 @@ extends RefCounted
 # movement, damage, firing and the vehicle lifecycle. Clients never buy hulls.
 const ORDER=117
 const STATE=118
-const TAG=0x42575732
+const TAG=0x42575733
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
 var units
 var ng
 var net
 var variants={}
-var jobs=[]
 var last_order={}
 var next_send=0
 var refresh=0
@@ -62,21 +61,21 @@ func _order(peer,b):
     var team=ng.team_of_peer(peer)
     var owner=ng.force_of_peer(peer)
     if not authorized(peer,team,owner):return
-    var now=Time.get_ticks_msec()
-    if now-last_order.get(peer,-100)<100:return
-    last_order[peer]=now
+    # Permit consecutive clicks, including multiple orders in one network tick.
+    var window=Time.get_ticks_msec()/1000
+    var burst=last_order.get(peer,{})
+    if burst.get("window")!=window:
+        burst={"window":window,"count":0}
+        last_order[peer]=burst
+    if burst.count>=24:return
+    burst.count+=1
     # Facility IDs are process-local. Resolve the requested position only
     # among the sender's live factories, never trust peer cost or force.
     for site in units.session.game.supply.facilities:
         if units.rules.eligible(site,team,owner) and _position(site).distance_squared_to(at)<1.0:
-            units.submit(site,VARIANTS[index],team,owner,peer,cancel==1)
+            units.submit(site,VARIANTS[index],team,owner,cancel==1)
             next_send=0
             return
-
-func job_for(site):
-    for job in jobs:
-        if job.at.distance_squared_to(_position(site))<1.0:return job
-    return null
 
 func classify(v):
     # Wait for the authoritative kind before allowing the Marder pass.
@@ -112,12 +111,8 @@ func tick():
     known=rows
     var next={}
     for peer in live:
-        var team=ng.team_of_peer(peer)
-        var orders=[]
-        for job in units.pending.values():
-            if job.team==team:orders.append(job)
-        next[peer]=orders.size()
-        if changed.is_empty() and not full and orders.is_empty() and not seats.get(peer,0):continue
+        next[peer]=true
+        if changed.is_empty() and not full:continue
         var b=net.packet(STATE)
         b.put_u32(TAG)
         b.put_u8(int(full))
@@ -125,46 +120,18 @@ func tick():
         for id in changed:
             b.put_u32(id)
             b.put_u8(changed[id])
-        b.put_u16(orders.size())
-        for job in orders:
-            var at=_position(job.site)
-            b.put_float(at.x)
-            b.put_float(at.y)
-            b.put_u8(VARIANTS.find(job.id))
-            b.put_u8(int(job.peer==peer))
-            b.put_u8(int(job.site.supplied() and job.site.queue.is_empty()))
-            b.put_u32(job.price)
-            b.put_float(job.duration)
-            b.put_float(job.left)
         net.send(b,peer,false)
     seats=next
 
 func _state(peer,b):
-    if peer!=1 or not net.is_client() or b.get_available_bytes()<9 or b.get_u32()!=TAG:return
+    if peer!=1 or not net.is_client() or b.get_available_bytes()<7 or b.get_u32()!=TAG:return
     var full=b.get_u8()
     var count=b.get_u16()
-    if full>1 or b.get_available_bytes()<5*count+2:return
+    if full>1 or b.get_available_bytes()!=5*count:return
     var rows={} if full else variants.duplicate()
     for i in count:
         var id=b.get_u32()
         var variant=b.get_u8()
         if variant>VARIANTS.size():return
         rows[id]=variant
-    var n=b.get_u16()
-    if b.get_available_bytes()!=23*n:return
-    var received=[]
-    for i in n:
-        var at=Vector2(b.get_float(),b.get_float())
-        var index=b.get_u8()
-        var mine=b.get_u8()
-        var running=b.get_u8()
-        var price=b.get_u32()
-        var duration=b.get_float()
-        var left=b.get_float()
-        if not at.is_finite() or index>=VARIANTS.size() or mine>1 or running>1 or price==0:return
-        if not is_finite(duration) or not is_finite(left) or duration<=0 or left<0 or left>duration:return
-        received.append({"at":at,"id":VARIANTS[index],"mine":mine==1,"running":running==1,
-            "price":price,"duration":duration,"left":left})
     variants=rows
-    jobs=received
-    units.cooldown=0

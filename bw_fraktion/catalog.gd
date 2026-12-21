@@ -41,6 +41,7 @@ var commands
 var commander
 var supply
 var adapter
+var wiesel
 
 class Prices extends SupplyNet:
     var bw
@@ -54,6 +55,8 @@ class Prices extends SupplyNet:
     # A BLUE factory would resolve a requested rocket launcher to a howitzer.
     # Limit the native lookup to this one synchronous BW factory dispatch.
     func _produce(who:Node,kind:int,unit:int) -> void:
+        if bw and kind==Facility.Kind.FACTORY and is_instance_valid(who) and who.team in bw.sides:
+            if bw.wiesel.produce(who,unit):return
         if bw and is_instance_valid(who) and who.team in bw.sides and kind==Facility.Kind.FACTORY and unit==Vehicle.Kind.GRAD and unit not in Faction.ROSTER[Faction.Kind.BLUE]:
             var stock=Faction.ROSTER[Faction.Kind.BLUE]
             var extended=stock.duplicate()

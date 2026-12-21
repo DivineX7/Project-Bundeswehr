@@ -45,6 +45,7 @@ LEGACY = {
     "zetrostest": ("--zetros-test", "TEST_DONE"),
 }
 FACTION = {
+    "fraktion_wiesel_queue_test": ("--bw-check", "WIESEL QUEUE PASS"),
     "fraktion_wiesel_hud_test": ("--bw-check", "WIESEL_FACTION_HUD_OK"),
     "fraktion_sandbox_test": ("--bw-check", "SANDBOX true"),
     "fraktion_pzh_test": ("--bw-check", "PZH FACTION PASS"),
