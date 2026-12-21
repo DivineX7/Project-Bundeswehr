@@ -46,6 +46,8 @@ LEGACY = {
 }
 FACTION = {
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
+    "fraktion_mars_test": ("--bw-check", "MARS checks complete, failures 0"),
+    "fraktion_wiesel_queue_test": ("--bw-check", "WIESEL QUEUE PASS"),
     "fraktion_wiesel_hud_test": ("--bw-check", "WIESEL_FACTION_HUD_OK"),
     "fraktion_sandbox_test": ("--bw-check", "SANDBOX true"),
     "fraktion_pzh_test": ("--bw-check", "PZH FACTION PASS"),

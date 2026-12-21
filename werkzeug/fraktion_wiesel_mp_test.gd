@@ -83,9 +83,23 @@ func _process(dt):
             print("FACTORY ",team," ",owner," ",site.global_position)
             break
     if host:
-        # Keep construction and the first order real. Shorten only each
-        # delivery wait after its queue has been visible for cancellation.
-        for job in u.pending.values():job.left=minf(job.left,5.0)
+        for site in game.supply.facilities:
+            if site.kind!=Facility.Kind.FACTORY or site.queue.is_empty():continue
+            if site.queue.size()==3 and client_step==0:
+                if Array(site.queue)!=[u.rules.ORDERS[MK],u.rules.ORDERS[TOW],u.rules.ORDERS[MK]]:
+                    _finish(false)
+                    return
+                print("QUEUE ON HOST ",site.queue," ",site.queue_force)
+                client_step=1
+            elif site.queue.size()==2 and client_step==1:
+                # A completed first order also shortens the queue, but
+                # would leave TOW first. Only accept the actual cancellation.
+                if Array(site.queue)!=[u.rules.ORDERS[MK],u.rules.ORDERS[TOW]]:
+                    _finish(false)
+                    return
+                print("CANCEL ON HOST ",site.queue)
+                client_step=2
+            if client_step==2:site.tick(site.cycle_time()+0.1)
     var mk=[]
     var tow=[]
     for v in game.vehicles:
@@ -96,6 +110,9 @@ func _process(dt):
         return
     if mk.size()==1 and tow.size()==1:
         if client_step==10:return
+        if client_step!=(2 if host else 3):
+            _finish(false)
+            return
         client_step=10
         print("RESULT ",game.net_game.id_of(mk[0])," ",game.net_game.id_of(tow[0])," ",mk[0].hp," ",tow[0].hp," ",tow[0].hull_ammo.tows)
         var ok=art_ok and mk[0].label()=="Wiesel 1 MK20" and tow[0].label()=="Wiesel 1 TOW" and not mk[0].bay and not tow[0].bay and mk[0].hp==65 and tow[0].hp==65 and tow[0].hull_ammo.tows==4
@@ -128,19 +145,18 @@ func _process(dt):
             _finish(false)
             return
         client_step=1
-    if client_step==1 and not card.disabled:
+    if client_step==1 and not card.disabled and not launcher.disabled:
+        card.pressed.emit()
+        launcher.pressed.emit()
         card.pressed.emit()
         client_step=2
-    elif client_step==2 and card.queued_count==1 and not card.disabled:
-        card.pressed.emit()
+    elif client_step==2 and card.queued_count==2 and launcher.queued_count==1:
+        print("QUEUE ON CLIENT ",card.queued_count," ",launcher.queued_count)
+        var click=InputEventMouseButton.new()
+        click.button_index=MOUSE_BUTTON_RIGHT
+        click.pressed=true
+        card._gui_input(click)
         client_step=3
-    elif client_step==3 and card.queued_count==0 and not card.disabled:
-        print("CHECK CANCEL OK")
-        card.pressed.emit()
-        client_step=4
-    elif client_step==4 and not mk.is_empty() and not launcher.disabled:
-        launcher.pressed.emit()
-        client_step=5
     else:return
     print("ORDER STEP ",client_step)
     step_at=now+600

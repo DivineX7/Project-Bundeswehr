@@ -30,29 +30,18 @@ func configure(id: String, hull) -> bool:
     hull.remove_meta(&"bw_unit_id")
     return false
 
-# Only operate on a freshly spawned hull. Leave all existing vehicles alone.
-func purchase(id: String, game, site, team: int, owner: int, price: int, men: int) -> bool:
-    if not definitions.has(id) or price <= 0 or men < 0:
-        return false
-    var net = game.supply
+# Facility.order already holds the payment and crew for this hull.
+func deliver(id: String, game, site) -> bool:
     var spec: Dictionary = definitions[id]
-    if not net.spend(team, price, owner):
-        return false
-    if men and not net.spend_men(team, men, owner):
-        net.credit(team, price, owner)
-        return false
+    var team = site.team
     var hull = game.spawn_rts_vehicle(team, site.spawn_point(), spec.kind, site)
     if not configure(id, hull):
         if is_instance_valid(hull):
             game.vehicles.erase(hull)
             hull.queue_free()
-        net.credit(team, price, owner)
-        if men:
-            net.credit_men(team, men, owner)
-            net.men_bought[team] = int(net.men_bought.get(team,0)) - men
         return false
-    hull.force = owner
-    hull.men_paid = men
+    hull.force = site.last_force
+    hull.men_paid = roundi(site.last_paid.y)
     if site.rally.is_finite():
         game.send_to_rally(hull, site, spec.kind)
     return true
