@@ -1,4 +1,4 @@
-# Bundeswehr 0.6.2
+# Bundeswehr 0.6.3
 
 Für Defilade 0.1.261 mit DefiladeSE 1.1.3.
 
@@ -13,7 +13,7 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 ## Multiplayer
 
 1. Alle Teilnehmer brauchen dieselbe Spielversion, dieselbe DefiladeSE-Version und den vollständigen Ordner `mods/bw_fraktion` in derselben Version.
-2. Vor dem Verbinden in F9 **Bundeswehr v0.6.2** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
+2. Vor dem Verbinden in F9 **Bundeswehr v0.6.3** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
 3. Bei einer direkten Verbindung wählt der Host **BUNDESWEHR** in der Fraktionswahl nach der Karte. Über **Enemy** folgt die Bundeswehr nach BLUFOR.
 4. Zum Vergleich die erste Seite auf BUNDESWEHR und die zweite auf BLUFOR setzen. Der Client übernimmt die Einstellung beim Spielstart. Die Auswahl betrifft das ganze Team. Das andere Team behält bei WEST seine Originaleinheiten.
 5. In der Steam-Lobby für **Skirmish RTS** klickt der Lobby-Besitzer unter **MATCH** auf **West** oder **East**. Die Reihenfolge ist BLUE → RED → REBELS → BUNDESWEHR → BLUE. Beide Seiten lassen sich unabhängig wählen. Bei **West RED** zweimal auf West klicken. Die Teamüberschrift bestätigt die Auswahl. **Your colour** regelt die Spielerfarbe.
@@ -21,7 +21,9 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 
 Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
 
-### Fahrzeuge in 0.6.2
+### Fahrzeuge in 0.6.3
+
+Der Host überträgt für eigene PzH 2000 die Stellung von Wanne, Turm und Rohr sowie Schusszähler und Ladezeit an die Clients des Teams. Die Sekundenanzeige zeigt die verbleibende Ladezeit. Ein Zielwechsel oder ein blockiertes Schussfeld kann den nächsten Schuss zusätzlich verzögern.
 
 In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 300 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 350 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
 

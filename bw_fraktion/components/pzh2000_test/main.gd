@@ -86,25 +86,19 @@ func _sync_marks(game):
     var cache = figures.cache()
     if cmd!=mark_cmd or not is_same(cache,mark_cache):
         _restore_marks()
+        if is_instance_valid(cmd):
+            figures.prepare()
+            cache = figures.cache()
     if not is_instance_valid(cmd) or not cache is Dictionary:
         return
     mark_cmd = cmd
     mark_cache = cache
-    # UnitFigures keys contain faction, role and kind. Use the actual cached role.
-    var prefix := "%d|" % figures.west()
-    var suffix := "|%d" % figures.artillery()
-    var changed := false
-    for key in cache:
-        if not str(key).begins_with(prefix) or not str(key).ends_with(suffix):
-            continue
-        if cache[key]==mark or not cache[key] is Texture2D:
-            continue
-        saved_marks[key] = cache[key]
-        cache[key] = mark
-        changed = true
-        api.log_info("PzH HUD Icon "+str(key))
-    if changed:
-        _refresh_marks(cmd)
+    var key := "%d|artillery|%d" % [figures.west(),figures.artillery()]
+    if cache.get(key)==mark or not cache.get(key) is Texture2D:return
+    saved_marks[key] = cache[key]
+    cache[key] = mark
+    api.log_info("PzH HUD Icon "+key)
+    _refresh_marks(cmd)
 
 func _pivot(parent: Node3D, title: String, offset: Vector3) -> Node3D:
     var n := Node3D.new()
@@ -262,12 +256,38 @@ func _slew(r: Dictionary,key: String,current: float,goal: float,rate: float,dt: 
     r[key] = speed
     return wrapf(current+step,-PI,PI)
 
+func reload_left(r) -> float:
+    if r.has("remote"):return r.remote.left
+    var left: float = r.v.launcher._reload_left
+    if not r.has("internal"):return maxf(0.0,left)
+    var crew = r.internal
+    var remaining: float = crew._remaining
+    if r.gun.fired!=crew._seen_shots:remaining = r.gun.round_gap()
+    return maxf(left,remaining)
+
+func apply_remote(r,dt,snap=false):
+    var pose = r.remote
+    r.heading = pose.heading if snap else rotate_toward(r.heading,pose.heading,dt*3.0)
+    r.body.rotation.y = r.heading-r.v.global_rotation.y
+    r.turret.rotation.y = pose.yaw if snap else rotate_toward(r.turret.rotation.y,pose.yaw,dt*TRAVERSE_RATE*1.5)
+    r.pitch_pivot.rotation.x = pose.pitch if snap else move_toward(r.pitch_pivot.rotation.x,pose.pitch,dt*ELEVATION_RATE*1.5)
+
 func _pose(r: Dictionary,dt: float):
     var v: Node3D = r.v
     var travel: Vector3 = v.global_position-r.last
     r.last = v.global_position
     var before: float = r.heading
-    if travel.slide(Vector3.UP).length_squared()>0.000001:
+    if r.has("remote"):
+        apply_remote(r,dt)
+        _animate_chassis(r,dt,travel,before)
+        return
+    # The M119 can back down the ramp. The tracked hull faces the crest
+    # while entering, seated and backing out. Preserve native steering.
+    var pit = v.get("pit")
+    if is_instance_valid(pit) and figures and figures.on_ramp(v):
+        var axis: Vector3 = pit.axis()
+        r.heading = rotate_toward(before,atan2(-axis.x,-axis.z),dt*2.0)
+    elif travel.slide(Vector3.UP).length_squared()>0.000001:
         r.heading = rotate_toward(before,v.global_rotation.y,dt*2.0)
     r.body.rotation.y = r.heading-v.global_rotation.y
     var line: Vector3 = r.old_tip.global_position-r.old_rear.global_position
@@ -310,6 +330,9 @@ func _pose(r: Dictionary,dt: float):
             var outside: int = r.internal.men.filter(func(man): return is_instance_valid(man)).size()
             api.log_info("PzH %s Schuss %d, externe Bediener %d" % [v.name,r.gun.fired-r.first_shot,outside])
     r.rounds = v.launcher.rounds
+    _animate_chassis(r,dt,travel,before)
+
+func _animate_chassis(r: Dictionary,dt: float,travel: Vector3,before: float):
     r.barrel.position.z = r.recoil
     r.recoil = move_toward(r.recoil,0.0,dt*1.1)
     var dist := travel.dot(-r.body.global_basis.z)

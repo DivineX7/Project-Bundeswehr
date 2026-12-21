@@ -92,7 +92,7 @@ func shop(bar):
         if pic is TextureRect:pic.texture=tex
         _redraw(c)
 
-func selection(cmd,models):
+func selection(cmd,models,artillery=null):
     var d=cmd.get("_dossier") if is_instance_valid(cmd) else null
     var c=d.get("_hull_card") if is_instance_valid(d) else null
     var unit=null
@@ -104,11 +104,29 @@ func selection(cmd,models):
             detail.show_hull(previous)
         detail=null
         current=null
-    if not is_instance_valid(unit) or not c.get("vm") is Dictionary or c.vm.is_empty() or c.vm.has("_bw_fleet"):return
-    current=unit
-    detail=c
-    previous=c.vm
-    var vm=previous.duplicate()
+    if not is_instance_valid(unit) or not c.get("vm") is Dictionary or c.vm.is_empty():return
+    var vm=c.vm
+    var fresh=not vm.has("_bw_fleet")
+    if fresh:
+        previous=vm
+        current=unit
+        detail=c
+    elif unit.kind!=V.ARTILLERY:return
+    var arms=vm.get("arms",[])
+    if unit.kind==V.ARTILLERY and artillery and not arms.is_empty() and arms[0].has("left"):
+        var rig=artillery.rigs.get(unit.get_instance_id())
+        if rig and (not unit.net_puppet or rig.has("remote")):
+            # The stock crew holds its ready timer at 0.5 s during automatic loading.
+            var left=artillery.reload_left(rig)
+            var full=unit.launcher.round_gap()
+            if not fresh and arms[0].left==left and arms[0].full==full:return
+            arms=arms.duplicate()
+            arms[0]=arms[0].duplicate()
+            arms[0].left=left
+            arms[0].full=full
+    if not fresh and is_same(arms,vm.get("arms")):return
+    vm=vm.duplicate()
+    if vm.has("arms"):vm.arms=arms
     var t=by_kind[unit.kind]
     vm._bw_fleet=true
     vm.name=CARDS[t][0]
