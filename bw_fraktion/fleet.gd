@@ -102,6 +102,10 @@ func start(owner):
 
 func _prepare(p,kind,a):
     match kind:
+        V.GRAD:
+            p.launcher_script=a.load_script("launcher.gd")
+            if not p.launcher_script:return false
+            p.template=a.load_gltf(MODELS[kind])
         V.STRYKER:
             p.wheels=a.load_script("wheels.gd")
             var audio=a.load_script("sound.gd")
@@ -148,7 +152,43 @@ func _prepare(p,kind,a):
     return is_instance_valid(p.template)
 
 func _added(n):
+    if n is GradRocket:
+        # launch() assigns the shooter after the projectile enters the tree.
+        _fit_rocket.call_deferred(n)
     if n is Node3D and n.scene_file_path in [planes.AIRFRAME,"res://Assets/Vehicles/Bomber/b52.scn"]:_plane.call_deferred(n)
+
+func _fit_rocket(rocket):
+    if not session or not is_instance_valid(rocket) or rocket.get_script()!=GradRocket:return
+    if rocket.net_cosmetic or not rocket.live or not session.owns(rocket.team):return
+    if not is_instance_valid(rocket._game) or rocket._game!=session.game:return
+    var v=rocket.shooter
+    if not is_instance_valid(v) or not v is Vehicle or v.net_puppet:return
+    if models.get(v.get_instance_id())!=V.GRAD or v.team!=rocket.team:return
+    session.data.swap(rocket,GradRocket,MarsRocket)
+
+# Only the impacting rocket sees this adapter, and only for the duration of
+# its native burst. Keep the engine's hit attribution, cover, FX and network
+# events. Never apply a second blast or modify global explosion presets.
+class MarsImpact extends Node:
+    var world
+
+    func apply_blast(at,team,source,lethal,radius,damage,armour=0.0,skip=null,fling=1.0,steel=true,sure=0.0):
+        world.apply_blast(at,team,source,lethal*1.25,radius*1.25,damage*2.0,armour,skip,fling,steel,sure)
+
+    func on_explosion(at,team,normal=Vector3.UP,size=1.0,kind=0,db=0.0,shock=false,air=false,frag_seed=-1,drone=false,tint=Color.WHITE,struck=false):
+        world.on_explosion(at,team,normal,size*1.5,kind,db,shock,air,frag_seed,drone,tint,struck)
+
+class MarsRocket extends GradRocket:
+    func _burst(at: Vector3, normal: Vector3, on: Object = null) -> void:
+        if net_cosmetic or not live or not is_instance_valid(_game):
+            super._burst(at,normal,on)
+            return
+        var impact=MarsImpact.new()
+        impact.world=_game
+        _game=impact
+        super._burst(at,normal,on)
+        _game=impact.world
+        impact.free()
 
 func _plane(model):
     if not session or not is_instance_valid(model) or not model.is_inside_tree():return
