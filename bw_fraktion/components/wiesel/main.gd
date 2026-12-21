@@ -220,6 +220,15 @@ func _refresh_cards(game):
         if failed:
             card.tooltip_text += "\n"+failed
 
+func _weapon_row(v, missile: bool):
+    var ammo = v.hull_ammo
+    if missile:
+        # Native store rows keep one slot per missile, including empty slots.
+        return {"word":"TOW", "arm":2, "n":ammo.tows, "max":ammo.tows_max, "look":0, "fill":0.0}
+    var capacity = ammo.belt_size(v.kind)
+    return {"word":"20 mm  %d + %d" % [v._mg_belt,ammo.stow], "arm":1,
+        "frac":clampf(float(v._mg_belt)/maxi(1,capacity),0,1), "changing":v._mg_reload>0}
+
 # Stock Bradley cards include the cannon, coax and troop bay for both variants.
 # Keep the selected vehicle's live values but only show its actual weapon.
 func _refresh_dossier(cmd):
@@ -236,8 +245,7 @@ func _refresh_dossier(cmd):
     if not card.has_method("show_hull") or not card.get("vm") is Dictionary or card.vm.is_empty():
         return
     var spec = registry.definitions[id]
-    var row = models[id].weapon_row(v)
-    var arms = [row]
+    var arms = [_weapon_row(v, models[id].missile)]
     if card.vm.get("name") == spec.title and card.vm.get("photo") == icons.get(id) and card.vm.get("arms") == arms:
         return
     var view = card.vm.duplicate()

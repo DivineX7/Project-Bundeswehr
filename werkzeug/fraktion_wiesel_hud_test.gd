@@ -2,6 +2,7 @@
 extends Node
 
 const FRAMES = 36
+const TOW_COUNTS = [4, 3, 2, 1, 0, 1, 2, 3, 4]
 var game
 var bw
 var selected
@@ -53,6 +54,10 @@ func check():
         if not bw.active.wiesel.registry.configure(id, v):
             get_tree().quit(1)
             return
+        var tow = id == "bw_wiesel_tow"
+        if tow and (v.hull_ammo.tows != 4 or v.hull_ammo.tows_max != 4):
+            get_tree().quit(1)
+            return
         cmd.select_units([], [v], false)
         selected = v
         # Resume at a frame boundary so every sample follows a complete tick.
@@ -61,13 +66,20 @@ func check():
         var height = 0.0
         var failures = 0
         for frame in FRAMES:
+            var count = TOW_COUNTS[frame % TOW_COUNTS.size()]
+            if tow:
+                # Simulate expenditure and resupply on the same selected hull.
+                v.hull_ammo.tows = count
             await get_tree().process_frame
             var arms = card.vm.get("arms", [])
             if frame == 0:
                 height = card.size.y
-            var label = "TOW  4/4" if id == "bw_wiesel_tow" else "20 mm  %d + %d" % [v._mg_belt, v.hull_ammo.stow]
             var stable = card.is_visible_in_tree() and height > 0 and card.size.y == height
-            var correct = card.vm.get("name") == v.label() and arms.size() == 1 and arms[0].word == label
+            var correct = card.vm.get("name") == v.label() and arms.size() == 1
+            if correct and tow:
+                correct = arms[0].word == "TOW" and arms[0].arm == 2 and arms[0].get("n") == count and arms[0].get("max") == 4
+            elif correct:
+                correct = arms[0].arm == 1 and arms[0].word == "20 mm  %d + %d" % [v._mg_belt, v.hull_ammo.stow]
             if not stable or not correct:
                 if failures == 0:
                     print("Wrong card at frame ", frame, ": ", card.size, " ", card.vm.get("name"), " ", arms)
