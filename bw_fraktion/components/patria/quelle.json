@@ -1,0 +1,8 @@
+{
+  "id": "bundeswehr_patria",
+  "name": "Bundeswehr - Patria 6x6",
+  "version": "0.1.7",
+  "author": "Bundeswehr-Prototyp / 42manako",
+  "priority": 156,
+  "entry": "main.gd"
+}

@@ -1,0 +1,238 @@
+extends RefCounted
+
+# Use the bundle's model helpers without enabling their global processing,
+# spawn listeners, balancing, shop hooks or shared WEST icon replacements.
+const V=Vehicle.Kind
+const MODELS={
+    V.APC:"Fuchs.glb",V.MAXXPRO:"Dingo.glb",V.TRUCK:"Zetros.glb",
+    V.ARTILLERY:"PzH2000.glb",V.GRAD:"MARS.glb"
+}
+var session
+var cards
+var mounts
+var parts := {}
+var models := {}
+var planes
+var tree
+
+# Resolve the launcher on the same side as the requested deployment.
+# Sandbox._deploy_side performs the native spawn synchronously.
+class Deployment extends Sandbox:
+    var bw_sides := []
+    func _deploy_side(t:int) -> void:
+        if t not in bw_sides or Vehicle.Kind.GRAD in Faction.ROSTER[Faction.Kind.BLUE]:
+            super._deploy_side(t)
+            return
+        var stock=Faction.ROSTER[Faction.Kind.BLUE]
+        var extended=stock.duplicate()
+        extended.append(Vehicle.Kind.GRAD)
+        Faction.ROSTER[Faction.Kind.BLUE]=extended
+        super._deploy_side(t)
+        Faction.ROSTER[Faction.Kind.BLUE]=stock
+
+# Individual tray drops and replays use a separate placement path.
+class Hand extends SandboxHand:
+    var bw_sides := []
+    func _hull(t:int,row:int,at:Vector3,face:Vector3,taken:Array) -> Vehicle:
+        if t not in bw_sides or row!=Army.hull_index(Vehicle.Kind.GRAD) or Vehicle.Kind.GRAD in Faction.ROSTER[Faction.Kind.BLUE]:
+            return super._hull(t,row,at,face,taken)
+        var stock=Faction.ROSTER[Faction.Kind.BLUE]
+        var extended=stock.duplicate()
+        extended.append(Vehicle.Kind.GRAD)
+        Faction.ROSTER[Faction.Kind.BLUE]=extended
+        var vehicle=super._hull(t,row,at,face,taken)
+        Faction.ROSTER[Faction.Kind.BLUE]=stock
+        return vehicle
+
+var deployment
+var hand
+
+func install_sandbox(sb):
+    if not is_instance_valid(sb) or sb.get_script()!=Sandbox:return false
+    if not is_instance_valid(sb.hand) or sb.hand.get_script()!=SandboxHand:return false
+    deployment=sb
+    session.data.swap(sb,Sandbox,Deployment)
+    sb.bw_sides=session.sides.duplicate()
+    hand=sb.hand
+    session.data.swap(hand,SandboxHand,Hand)
+    hand.bw_sides=session.sides.duplicate()
+    return true
+
+func start(owner):
+    session=owner
+    var library=owner.api.load_script("fleet_cards.gd")
+    var visual=owner.api.load_script("mounts.gd")
+    if not library or not visual:return false
+    cards=library.new()
+    cards.setup(owner.api)
+    mounts=visual.new()
+    for kind in cards.by_kind:
+        var spec=cards.CARDS[cards.by_kind[kind]]
+        var service=owner.service(spec[1])
+        var script=service.load_script("main.gd")
+        if not script:return false
+        var p=script.new()
+        parts[kind]=p
+        p.api=service
+        if not _prepare(p,kind,service):
+            owner.api.log_error("Modell fehlt oder ist inkompatibel: "+spec[0])
+            return false
+    var air=owner.service("tornado")
+    var aircraft=air.load_script("main.gd")
+    if not aircraft:return false
+    planes=aircraft.new()
+    planes.api=air
+    planes.template=air.load_gltf("Tornado.glb")
+    if not planes.template:return false
+    planes.template.name="BundeswehrTornado"
+    planes.template.rotation.y=PI/2.0
+    planes.template.scale=Vector3.ONE*(16.83/165.7162)
+    planes.template.position.z=-0.3643
+    tree=owner.get_tree()
+    tree.node_added.connect(_added)
+    for n in owner.game.get_children():
+        if n is Bomber:_plane(n.get_node_or_null("Model"))
+    return true
+
+func _prepare(p,kind,a):
+    match kind:
+        V.STRYKER:
+            p.wheels=a.load_script("wheels.gd")
+            var audio=a.load_script("sound.gd")
+            var bridge=a.load_script("game.gd")
+            if not audio or not bridge or not p.wheels:return false
+            p.audio_adapter=audio.new()
+            p.bridge=bridge.new()
+            p._load_shots()
+            for i in 3:
+                var scene=a.load_gltf("Patria-LOD%d.glb"%i)
+                if not scene:return false
+                var hull=scene if scene.name=="Hull" else scene.find_child("Hull",true,false)
+                if not hull or not hull.has_node("Turret/Gun/Muzzle") or not hull.has_node("Ramp"):
+                    scene.free()
+                    return false
+                if hull!=scene:
+                    hull.get_parent().remove_child(hull)
+                    scene.free()
+                p.models.append(hull)
+            return true
+        V.BLACKHAWK:
+            # This module only prepares the model, door gun meshes and images.
+            # Its Node stays outside the tree, so its global UI pass never runs.
+            p._mod_init(a)
+        V.APACHE:
+            var model=a.load_script("model.gd")
+            var game=a.load_script("game.gd")
+            if not model or not game:return false
+            p.game=game.new()
+            var source=a.load_gltf("Tiger.glb")
+            if source:p.template=model.new().build(source)
+        V.TRUCK:
+            var match_truck=a.load_script("game.gd")
+            if not match_truck:return false
+            p.bridge=match_truck.new()
+            p.template=a.load_gltf(MODELS[kind])
+        _:
+            p.template=a.load_gltf(MODELS[kind])
+    return is_instance_valid(p.template)
+
+func _added(n):
+    if n is Node3D and n.scene_file_path in [planes.AIRFRAME,"res://Assets/Vehicles/Bomber/b52.scn"]:_plane.call_deferred(n)
+
+func _plane(model):
+    if not session or not is_instance_valid(model) or not model.is_inside_tree():return
+    var jet=model.get_parent()
+    if jet is Bomber and not jet.nuke and session.owns(jet.team):
+        planes._dress(model)
+
+func fit(v):
+    var kind=v.kind
+    if not parts.has(kind) or not session.owns(v.team):return
+    var id=v.get_instance_id()
+    if models.has(id):return
+    var p=parts[kind]
+    match kind:
+        V.STRYKER:mounts.patria(p,v)
+        V.APACHE:mounts.tiger(p,v)
+        V.ARTILLERY:mounts.artillery(p,v)
+        V.GRAD:mounts.mars(p,v)
+        V.BLACKHAWK:
+            if p._eligible(v):p._attach(v)
+        _:p._attach(v)
+    if p.rigs.has(id):models[id]=kind
+
+func _valid(r,k):
+    if not is_instance_valid(r.v) or not r.v.is_inside_tree() or r.v.dead or r.v.kind!=k or not session.owns(r.v.team):return false
+    if k==V.ARTILLERY:return parts[k]._valid(r)
+    if not is_instance_valid(r.art):return false
+    match k:
+        V.GRAD:return is_instance_valid(r.gun) and r.v.launcher==r.gun
+        V.APACHE,V.BLACKHAWK:return is_instance_valid(r.f) and r.v.heli==r.f and is_instance_valid(r.f._rotor) and is_instance_valid(r.f._tail)
+        V.MAXXPRO:return is_instance_valid(r.muzzle) and is_instance_valid(r.v._mg_barrel) and is_instance_valid(r.v._mg)
+        V.TRUCK:return parts[k]._eligible(r.v)
+    return true
+
+func tick(dt):
+    for id in models.keys():
+        var k=models[id]
+        var p=parts[k]
+        var r=p.rigs[id]
+        if not _valid(r,k):
+            _remove(id)
+            continue
+        match k:
+            V.ARTILLERY:p._pose(r,dt)
+            V.APACHE:mounts.turn_tiger(r)
+            V.BLACKHAWK:
+                r.main.rotation.y=r.f._rotor.rotation.y
+                r.tail.rotation.x=r.f._tail.rotation.x
+            V.STRYKER:
+                mounts.detail(p,r)
+                p._animate(r,dt)
+            _:p._animate(r,dt)
+    var cmd=session.game.command
+    var own=is_instance_valid(cmd) and (session.sandbox_mode or (session.owns(cmd.team) and not cmd.spectating))
+    cards.selection(cmd if own else null,models)
+    if not session.sandbox_mode:cards.shop(cmd.get("_rts_sidebar") if own else null)
+
+func _remove(id):
+    var k=models[id]
+    var p=parts[k]
+    match k:
+        V.APACHE:mounts.remove_tiger(p,id)
+        V.ARTILLERY:p._restore(id)
+        V.GRAD:p._release(id)
+        _:p._remove(id)
+    models.erase(id)
+
+func stop():
+    if is_instance_valid(hand) and hand.get_script()==Hand:
+        session.data.swap(hand,SandboxHand,SandboxHand)
+    if is_instance_valid(deployment) and deployment.get_script()==Deployment:
+        session.data.swap(deployment,Sandbox,Sandbox)
+    session=null
+    if cards:cards.clear()
+    if tree and tree.node_added.is_connected(_added):tree.node_added.disconnect(_added)
+    if is_instance_valid(planes):
+        for id in planes.replacements.keys():planes._restore(id)
+    for id in models.keys():_remove(id)
+    dispose()
+
+# On application exit the game tree already owns and releases all mounted
+# models. The off-tree helper nodes and their GLB templates are ours.
+func dispose():
+    if is_instance_valid(planes):
+        if is_instance_valid(planes.template):planes.template.free()
+        planes.free()
+    for k in parts:
+        var p=parts[k]
+        if k==V.STRYKER:
+            for model in p.models:
+                if is_instance_valid(model):model.free()
+        else:
+            if k==V.BLACKHAWK:
+                for piece in p.mg3.values():
+                    if is_instance_valid(piece):piece.free()
+            if is_instance_valid(p.template):p.template.free()
+        p.free()
+    parts.clear()

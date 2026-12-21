@@ -2,7 +2,11 @@
 
 Eine gemeinsame Mod für Defilade mit DefiladeSE. Im F9-Menü schaltet **Bundeswehr** alle 14 Komponenten zusammen ein oder aus. Über **Get latest version** öffnest du die neueste GitHub-Version, über **Report a bug** die Fehlerübersicht. Die bestehenden Multiplayer-Einschränkungen der Komponenten gelten weiterhin.
 
-## Installation
+## Bundeswehr als wählbare Fraktion
+
+Für die Fraktionswahl in Skirmish RTS und Sandbox gibt es den separaten [Fraktionstest 0.6.1](bw_fraktion/README.md) für Einzelspieler und Multiplayer. Kopiere dafür nur den Ordner `bw_fraktion` nach `Defilade/mods`. Lass die bisherige Bundeswehr-Mod und Call to Defilade in F9 ausgeschaltet. Im Multiplayer brauchen alle Teilnehmer dieselbe Version des Fraktionstests.
+
+## Installation der Bundeswehr 1.0.0
 
 1. Defilade schließen und ältere Einzelmods mit dem Ordnernamen `bundeswehr_*` aus `mods` herausnehmen.
 2. Die mit `python werkzeug/paket.py` erstellte Datei `Bundeswehr-1.0.0.zip` neben `Defilade.exe` entpacken. Das Manifest liegt dann unter `mods/bundeswehr/mod.json`.

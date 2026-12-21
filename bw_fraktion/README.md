@@ -1,0 +1,84 @@
+# Bundeswehr – Fraktionstest 0.6.1
+
+Für Defilade 0.1.256 mit DefiladeSE 1.1.3.
+
+## Phase 3 · Installation
+
+1. Das Spiel schließen. Den vollständigen Ordner `bw_fraktion` unter `Defilade/mods` ablegen. Die Datei `mod.json` liegt direkt in `mods/bw_fraktion`.
+2. Der frühere Ordner `mods/bundeswehr` wird nicht mehr benötigt. Eine vorhandene Kopie kann außerhalb von `mods` aufbewahrt werden.
+3. Das Spiel starten und in F9 **Bundeswehr – Fraktionstest** aktivieren. Call to Defilade und eine eventuell noch installierte alte Bundeswehr-Mod ausgeschaltet lassen.
+
+Die elf Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die benötigten Modelle, Texturen, Sounds, Skripte und Quellenangaben. Die dortigen Hinweise und README-Dateien stammen aus den jeweiligen Originalmodulen. Für die Installation gilt ausschließlich die Anleitung hier. Die Fraktionsauswahl und die Spielwerte bleiben auf dem Stand von 0.5.0.
+
+## Multiplayer
+
+1. Alle Teilnehmer brauchen dieselbe Spielversion, dieselbe DefiladeSE-Version und den vollständigen Ordner `mods/bw_fraktion` in derselben Version.
+2. Vor dem Verbinden in F9 **Bundeswehr – Fraktionstest 0.6.1** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
+3. Bei einer direkten Verbindung wählt der Host **BUNDESWEHR** in der Fraktionswahl nach der Karte. Über **Enemy** folgt die Bundeswehr nach BLUFOR.
+4. Zum Vergleich die erste Seite auf BUNDESWEHR und die zweite auf BLUFOR setzen. Der Client übernimmt die Einstellung beim Spielstart. Die Auswahl betrifft das ganze Team. Das andere Team behält bei WEST seine Originaleinheiten.
+5. In der Steam-Lobby für **Skirmish RTS** klickt der Lobby-Besitzer unter **MATCH** auf **West** oder **East**. Die Reihenfolge ist BLUE → RED → REBELS → BUNDESWEHR → BLUE. Beide Seiten lassen sich unabhängig wählen. Bei **West RED** zweimal auf West klicken. Die Teamüberschrift bestätigt die Auswahl. **Your colour** regelt die Spielerfarbe.
+6. In der MP-Sandbox öffnet der Lobby-Besitzer **SET UP THE BATTLE** und wählt die Bundeswehr über die Fraktionsauswahl der jeweiligen Armee. **DONE** übernimmt die Auswahl, **BACK** verwirft den Wechsel. Die RTS-Auswahl bleibt davon unabhängig.
+
+Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
+
+### Änderungen in 0.6.1
+
+Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.1 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
+
+Das Marder-MG3 zählt jeden abgegebenen Schuss einschließlich Fehlschüssen. Der Host berechnet Treffer, Feuerpausen und Nachladen. `mg3_sync.gd` übermittelt Gurt, Reserve und Nachladestatus an die Clients des eigenen Teams. Die erste Übertragung nach dem Beitritt spielt frühere Schüsse nicht nach. Die Mod nutzt dafür Nachricht 116 unter Defilade 0.1.256. Ist diese Nummer bereits belegt, bleibt der vorhandene Empfänger erhalten und die Mod protokolliert eine Warnung.
+
+### Früherer Teststand 0.6.0
+
+Getestet ohne den früheren Bundeswehr-Ordner und ohne sichtbares Spielfenster. Im Einzelspieler wurden die Kaufkarten und der Seitenwechsel in der Sandbox geprüft. Beim direkten RTS-Teststart mit ausgeblendeter Oberfläche erschien MARS erst nach einer im Test ausgelösten Aktualisierung der Karten. Im lokalen Multiplayer liefen Host und Client in getrennten Prozessen. Die RTS-Lobbydaten wurden simuliert. In der MP-Sandbox standen zwei MARS nur auf der Bundeswehr-Seite. Eine Partie über Steam mit anderen Spielern und eine Sichtprüfung der Modelle stehen aus.
+
+## Einzelspieler · Sandbox
+
+1. In F9 prüfen, ob „Bundeswehr – Fraktionstest“ aktiviert ist.
+2. **Single Player → Sandbox** öffnen. Über jeder Armee steht **BUNDESWEHR** neben WEST, EAST und REBELS. Die Wahl gilt nur für die jeweilige Seite. Auch beide Seiten sind möglich.
+3. Auf der Bundeswehr-Seite beispielsweise **TPZ FUCHS** und **MARS** hinzufügen. Mit WEST wechselt die Seite zu den ursprünglichen Karten zurück. Die gemeinsamen Einheiten behalten ihre Stückzahlen. Der zusätzliche MARS entfällt beim Wechsel zu WEST.
+4. Beim Aufstellen findest du den einzelnen G36-Schützen unter **MEN**. Die Leiste kennzeichnet die gewählte Seite mit **BW**. Die normalen Regeln für Platzieren, Beobachten und Starten gelten weiter. Die Sandbox verwendet keine RTS-Preise.
+5. Die Bundeswehr-Auswahl gilt für diese Partie. Bei erneutem Öffnen der Sandbox die gewünschte Seite wieder wählen.
+
+## Einzelspieler · Skirmish RTS
+
+1. In F9 prüfen, ob „Bundeswehr – Fraktionstest“ aktiviert ist.
+2. Im Hauptmenü **Single Player → Skirmish RTS** wählen und eine Karte öffnen. Bei einem normalen Gefecht mit zwei Seiten erscheint **BUNDESWEHR** unter REBELS.
+3. **BUNDESWEHR** wählen und für einen direkten Vergleich bei **Enemy** auf **BLUFOR** stellen. Alternativ als BLUFOR spielen und bei **Enemy** nach BLUFOR noch einmal klicken, um gegen BUNDESWEHR zu spielen.
+4. Eine Kaserne und eine Fabrik errichten. **G36 SQUAD** ist die Standard-Schützengruppe. Nur Soldaten der Klasse RIFLEMAN bekommen G36 und Flecktarn, auch in gemischten Gruppen. Spezialisten behalten ihre Ausrüstung. **MARDER 1A3** belegt den Platz des M2A3.
+5. Mit einer neuen normalen BLUFOR-Partie lässt sich das Original vergleichen.
+
+## Phase 2 · Fahrzeuge
+
+Die Bundeswehr verwendet die vorhandenen Einheitenplätze und die Modelle aus `components`. Die Fahrzeugkarten erscheinen nur in den Modi, die den jeweiligen Platz anbieten. Im RTS bleibt der Marder bei 358 Ressourcen. Die Preise der anderen bisherigen Plätze bleiben auf dem Stand von Phase 1.
+
+| WEST | Bundeswehr |
+| --- | --- |
+| Utility Vehicle | TPz Fuchs |
+| M1130 | Patria 6x6 |
+| MRAP | Dingo 2 |
+| Supply Lorry | Zetros |
+| M119 Howitzer | PzH 2000 |
+| AH-64 Gunship | Tiger UHT |
+| UH-60 | NH90 TTH |
+| A-10 Strike | Tornado IDS |
+| Zusätzlicher Raketenwerfer | MARS |
+
+Die Modelle, Animationen und Bilder sind an die gewählte Seite gebunden. Der Zetros ersetzt geschlossene Versorgungslaster. Der Ammo Truck bleibt beim alten Modell. Die Luftunterstützung behält ihre Einsatzarten und nutzt bei konventionellen Einsätzen den Tornado. Der MARS nutzt den vorhandenen GRAD-Platz für Raketenartillerie und kostet im RTS 1.200 Ressourcen. Die Fabrik benötigt weiterhin die regulären Voraussetzungen.
+
+Defilade deutet einen Raketenwerfer bei BLUE normalerweise als Haubitze. Während des unmittelbaren Aufbaus der Bundeswehr-Karten und beim Erzeugen des Raketenwerfers ergänzt die Mod die Zuordnung für BLUE kurzzeitig und stellt sie noch im selben Aufruf wieder her. Die ursprüngliche Liste bleibt erhalten.
+
+Die KI behält ihre bisherigen Einkaufsregeln. Der MARS wird der Spielerauswahl hinzugefügt. Die Mod übernimmt keine nachträglichen Änderungen an Feuerkraft, Munitionsvorräten, Reichweiten, Flugverhalten oder Infanteriewerten aus der früheren Bundeswehr-Mod.
+
+## Phase 1 · Grundlage
+
+Der G36-Schütze in Flecktarn und der Marder 1A3 bleiben erhalten. Spezialisten behalten ihre Ausrüstung, auch in gemischten Gruppen.
+
+- `catalog.gd` enthält den einmalig übernommenen Stand von Defilade 0.1.256. Die Listen `SHOP` und `AI` regeln getrennt die Kaufkarten und die Bestellungen des RTS-Kommandeurs. Beide nutzen dieselben Bundeswehr-Grundpreise. Rabatte gelten je nach Team und Einheit wie bisher. Der Marder kostet fest 358 Ressourcen.
+- `profiles.gd` enthält die Werte der 18 Infanterieklassen und des Marder-MG. Jedes Mitglied des Bundeswehr-Teams erhält ein eigenes Profil. Individuelle Ausrüstung und bereits verbrauchte Munition bleiben erhalten. Für Änderungen nur am G36 den Eintrag `SoldierClass.Kind.RIFLEMAN` in `ROLES` bearbeiten. `BASE` ist die gemeinsame Grundlage aller Profile.
+- `marder.gd` regelt den Marder mit 300 Trefferpunkten, 420 Schuss einschließlich Gurt für die 20-mm-Kanone, MG3 und drei MILAN. Kanonenreichweite 103,68 und MILAN-Grenze 162 in Spielwerten. Das G36 behält 30 Schuss pro Magazin, 15 Schaden und 0,115 Sekunden Feuerintervall.
+
+### Grenzen
+
+Intern laufen die gewählten Seiten weiterhin über BLUE. Die Mod speichert keine eigene Engine-Fraktions-ID. Kartenbedingungen, Gebäudefreigaben, Truppzusammenstellung, Mannschaftsbedarf, Produktionszeiten, KI-Taktik und Nachschub kommen weiter aus dem Spiel. Die zugrunde liegenden Fahrzeugtypen bleiben erhalten. Gemeinsam genutzte Kartensymbole, Statistiken und einzelne Meldungen können weiterhin die ursprünglichen Bezeichnungen verwenden. Änderungen an solchen Spielregeln und Schnittstellen können die Mod nach einem Spielupdate betreffen.
+
+Für neu gestartete Gefechte vorgesehen. Die Auswahl wird nicht als eigene Fraktion im Spielstand gespeichert. Keine Unterstützung für Kampagne oder das Fortsetzen eines Testgefechts nach einem Mod-Neuladen. Für einen Wechsel der Mods ins Hauptmenü zurückkehren.

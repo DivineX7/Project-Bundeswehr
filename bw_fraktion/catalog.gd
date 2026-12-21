@@ -1,0 +1,135 @@
+extends RefCounted
+
+# One-time snapshot of BLUE unit slots in Defilade 0.1.256. Buildings,
+# defences, map restrictions, technology, queues and team discounts stay native.
+const T = CommandLayer.Tool
+const PRICES := {
+    T.MEDEVAC:42, T.SQ_RIFLES:275, T.SQ_MG:190, T.SQ_AT:145, T.SQ_RECON:420,
+    T.SQ_SAPPERS:440, T.SQ_MANPADS:400, T.SQ_MORTARS:440, T.SQ_SNIPERS:600,
+    T.SQ_ATGM:700, T.SQ_SUPPORT:60, T.SQ_SF:750,
+    T.GRAD:1200, T.APC:227, T.ARTILLERY:650, T.TRUCK:135, T.HIND:1552, T.AMMO_TRUCK:308,
+    T.LEOPARD:1220, T.BRADLEY:358, T.AIRSTRIKE:2000, T.SAM:400, T.BRIDGE_TANK:240,
+    T.BLACKHAWK:1287, T.MAXXPRO:440, T.STRYKER:430, T.EXCAVATOR:320,
+    T.SU35:900, T.JDAM:1500, T.MINE_DROP:2000, T.NAPALM:2000, T.NUKE:15000,
+    # The AI can price individual roles before selecting a squad card.
+    T.RIFLEMAN:34, T.GUNNER:45, T.MEDIC:42, T.MARKSMAN:62, T.DRONE:102,
+    T.MORTAR:125, T.ROCKET:56, T.ENGINEER:45, T.MANPADS:140, T.ATGM:700, T.RECON:300
+}
+const FIXED := [T.GRAD,T.BRADLEY,T.TRUCK,T.AMMO_TRUCK,T.SQ_ATGM,T.ATGM,T.SU35,T.JDAM,T.NAPALM,T.NUKE]
+
+const SHOP := [
+    T.MEDEVAC,T.SQ_RIFLES,T.SQ_MG,T.SQ_AT,T.SQ_RECON,T.SQ_SAPPERS,T.SQ_MANPADS,
+    T.SQ_MORTARS,T.SQ_SNIPERS,T.SQ_ATGM,T.SQ_SUPPORT,T.SQ_SF,
+    T.APC,T.ARTILLERY,T.GRAD,T.TRUCK,T.HIND,T.AMMO_TRUCK,T.LEOPARD,T.BRADLEY,T.AIRSTRIKE,
+    T.SAM,T.BRIDGE_TANK,T.BLACKHAWK,T.MAXXPRO,T.STRYKER,T.EXCAVATOR,
+    T.SU35,T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
+]
+const AI := [
+    T.RIFLEMAN,T.GUNNER,T.MEDIC,T.MARKSMAN,T.DRONE,T.MORTAR,T.ROCKET,T.ENGINEER,
+    T.MANPADS,T.ATGM,T.RECON,T.MEDEVAC,T.SQ_RIFLES,T.SQ_MG,T.SQ_AT,T.SQ_RECON,
+    T.SQ_SAPPERS,T.SQ_MANPADS,T.SQ_MORTARS,T.SQ_SNIPERS,T.SQ_ATGM,T.SQ_SUPPORT,T.SQ_SF,
+    T.APC,T.ARTILLERY,T.TRUCK,T.HIND,T.AMMO_TRUCK,T.LEOPARD,T.BRADLEY,T.AIRSTRIKE,
+    T.SAM,T.BRIDGE_TANK,T.BLACKHAWK,T.MAXXPRO,T.STRYKER,T.EXCAVATOR,
+    T.SU35,T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
+]
+
+var sides := []
+var shop := SHOP.duplicate()
+var ai := AI.duplicate()
+var prices := PRICES.duplicate()
+var commands
+var commander
+var supply
+var adapter
+
+class Prices extends SupplyNet:
+    var bw
+    func unit_price(t: int, tool: int) -> float:
+        if bw and t in bw.sides and bw.prices.has(tool):
+            var base:float=bw.prices[tool]
+            return base if tool in FIXED else roundf(base*price_factor(t))
+        return super.unit_price(t,tool)
+
+
+    # A BLUE factory would resolve a requested rocket launcher to a howitzer.
+    # Limit the native lookup to this one synchronous BW factory dispatch.
+    func _produce(who:Node,kind:int,unit:int) -> void:
+        if bw and is_instance_valid(who) and who.team in bw.sides and kind==Facility.Kind.FACTORY and unit==Vehicle.Kind.GRAD and unit not in Faction.ROSTER[Faction.Kind.BLUE]:
+            var stock=Faction.ROSTER[Faction.Kind.BLUE]
+            var extended=stock.duplicate()
+            extended.append(Vehicle.Kind.GRAD)
+            Faction.ROSTER[Faction.Kind.BLUE]=extended
+            super._produce(who,kind,unit)
+            Faction.ROSTER[Faction.Kind.BLUE]=stock
+            return
+        super._produce(who,kind,unit)
+
+class Shop extends CommandLayer:
+    var bw
+    func tool_hull(t:int) -> int:
+        if bw and team in bw.sides and t==Tool.GRAD:return Vehicle.Kind.GRAD
+        return super.tool_hull(t)
+
+    func tool_available(t:int) -> bool:
+        if bw and team in bw.sides and t==Tool.GRAD:return t in bw.shop
+        if bw and team in bw.sides and unit_tool(t) and t not in bw.shop:return false
+        return super.tool_available(t)
+
+    func ring_items() -> Array:
+        var items=super.ring_items()
+        if not bw or team not in bw.sides:return items
+        # Keep live locks, hotkeys and queue information. Select the unit
+        # cards from our own list in menu order, including conditional slots.
+        var by_tool={}
+        var result=[]
+        for item in items:
+            if item.cat<2:result.append(item)
+            else:by_tool[item.tool]=item
+        for t in bw.shop:
+            if not by_tool.has(t):continue
+            var card=by_tool[t]
+            card.was=bw.prices[t]
+            result.append(card)
+        return result
+
+    func _buy_unit_now(t:int,play_ring_sound:bool,below:bool) -> bool:
+        if bw and team in bw.sides and unit_tool(t) and t not in bw.shop:return false
+        return super._buy_unit_now(t,play_ring_sound,below)
+
+class Procurement extends RtsCommander:
+    var bw
+    func _listed(t:int,trainer:int,unit:int) -> bool:
+        if not bw or t not in bw.sides:return true
+        var slot=_unit_tool(trainer,unit)
+        # Non-card orders still use the game's own logistics checks.
+        return slot<0 or slot in bw.ai
+
+    func _unit_allowed(t:int,trainer:int,unit:int) -> bool:
+        return _listed(t,trainer,unit) and super._unit_allowed(t,trainer,unit)
+
+    func _order_unit(t:int,trainer:int,unit:int,hold:float) -> bool:
+        if not _listed(t,trainer,unit):return false
+        return super._order_unit(t,trainer,unit,hold)
+
+func install(game,teams,helper):
+    sides=teams.duplicate()
+    adapter=helper
+    supply=game.supply
+    commands=game.command
+    commander=game.rts_commander
+    if supply.get_script()!=SupplyNet or commands.get_script()!=CommandLayer:return false
+    if is_instance_valid(commander) and commander.get_script()!=RtsCommander:return false
+    adapter.swap(supply,SupplyNet,Prices)
+    supply.bw=self
+    adapter.swap(commands,CommandLayer,Shop)
+    commands.bw=self
+    if is_instance_valid(commander):
+        adapter.swap(commander,RtsCommander,Procurement)
+        commander.bw=self
+    return true
+
+func restore():
+    for hook in [[commander,Procurement,RtsCommander],[commands,Shop,CommandLayer],[supply,Prices,SupplyNet]]:
+        var obj=hook[0]
+        if is_instance_valid(obj) and obj.get_script()==hook[1] and obj.bw==self:
+            adapter.swap(obj,hook[2],hook[2])
