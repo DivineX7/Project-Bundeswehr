@@ -1,8 +1,8 @@
-# MARS für WEST
+# MARS II für die Bundeswehr
 
-Lokale Einzelspieler-Mod für DefiladeSE. Ergänzt die WEST-Fahrzeugliste im Gefecht um den Grad. Der native GradLauncher steuert Richtung, Höhe, Munition, Salve, Feueraufträge und Nachversorgung. Die vorhandenen Spielmodusregeln gelten weiterhin. Die WEST-Kaufkarte und das Fahrzeugdossier zeigen MARS mit dem eigenen Bild MARS.png. Andere Spieltexte und Symbole können weiterhin Grad anzeigen.
+Die Fraktionsmod bindet das Modell über `fleet.gd` und `mounts.gd` an den GRAD-Platz der Bundeswehr. Der native GradLauncher steuert Ausrichtung, Feueraufträge und Versorgungsfahrten. `launcher.gd` ergänzt die beiden Sechserbehälter und steuert den Salventakt. Die Kaufkarte und das Fahrzeugdossier verwenden MARS.png.
 
-Im Einzelspieler mit dem Standardspiel kostet der WEST-MARS 1.200 Ressourcen und hat 12 Raketen. Feueraufträge sind von 100 bis 850 Entfernungseinheiten möglich. Schaden und Schussfolge entsprechen dem Grad. Das Nachladen verwendet die neue Kapazität. Die Mod überschreibt keine fremden Werfer- oder Versorgungsskripte. Bei aktiven Umbauten wie Call to Defilade können daher deren Werte gelten.
+Der MARS kostet 1.200 Ressourcen. Die Reichweite folgt dem GRAD. Die Spielwerte der aktuellen Fassung stehen in der [Fraktionsanleitung](../../README.md). `quelle.json` dokumentiert die frühere Einzelmod.
 
 Die Animation läuft im Spiel über main.gd. MARS.glb enthält getrennte Bauteile ohne vorgebackene Animation.
 

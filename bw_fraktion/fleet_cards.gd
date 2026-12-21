@@ -4,6 +4,7 @@ extends RefCounted
 # or the sidebar texture cache. A second BLUE player can be ordinary WEST.
 const T = CommandLayer.Tool
 const V = Vehicle.Kind
+const MARS_INFO = "MARS II · 227 mm rocket artillery. Two pods of six rockets. Full salvo in 55 s. Automatically seeks ammunition when empty."
 # Title, bundle directory, picture, hull. Support actions keep their own function.
 const CARDS := {
     T.AMMO_TRUCK:["Ammo Truck","fuchs","FuchsAmmo.png",V.AMMO],
@@ -56,6 +57,9 @@ func icon(t):
 func title(t):
     return CARDS[t][0].to_upper()
 
+func description(t):
+    return MARS_INFO if t==T.GRAD else CARDS[t][0]
+
 func _redraw(c):
     if c.get("_face") is CanvasItem:c._face.queue_redraw()
     c.queue_redraw()
@@ -82,7 +86,7 @@ func shop(bar):
         if not originals.has(c):
             originals[c]={"tool":t,"label":c.label,"tex":c.texture,"pic":pic.texture if pic is TextureRect else null,
                 "tooltip":c.tooltip_text,"art":tex,"tip":""}
-        var tip=CARDS[t][0] if CARDS[t][3]>=0 else ("Tornado IDS · Gun Strike" if t==T.SU35 else "Tornado IDS · "+CARDS[t][0])
+        var tip=description(t) if CARDS[t][3]>=0 else ("Tornado IDS · Gun Strike" if t==T.SU35 else "Tornado IDS · "+CARDS[t][0])
         if c.get("why"):tip+="\n"+c.why
         if c.label==title(t) and c.texture==tex and (not pic is TextureRect or pic.texture==tex) and c.tooltip_text==tip:continue
         originals[c].tip=tip
@@ -105,31 +109,41 @@ func selection(cmd,models,artillery=null):
         detail=null
         current=null
     if not is_instance_valid(unit) or not c.get("vm") is Dictionary or c.vm.is_empty():return
+    var mars = unit.kind==V.GRAD and is_instance_valid(unit.launcher)
     var vm=c.vm
     var fresh=not vm.has("_bw_fleet")
     if fresh:
         previous=vm
         current=unit
         detail=c
+    elif mars:
+        if vm.get("_bw_rounds")==unit.launcher.rounds and vm.get("name")=="MARS" and vm.get("notes")==MARS_INFO:return
     elif unit.kind!=V.ARTILLERY:return
+
     var arms=vm.get("arms",[])
-    if unit.kind==V.ARTILLERY and artillery and not arms.is_empty() and arms[0].has("left"):
-        var rig=artillery.rigs.get(unit.get_instance_id())
-        if rig and (not unit.net_puppet or rig.has("remote")):
+    if unit.kind==V.ARTILLERY:
+        var rig=artillery.rigs.get(unit.get_instance_id()) if artillery else null
+        if rig and (not unit.net_puppet or rig.has("remote")) and not arms.is_empty() and arms[0].has("left"):
             # The stock crew holds its ready timer at 0.5 s during automatic loading.
             var left=artillery.reload_left(rig)
             var full=unit.launcher.round_gap()
-            if not fresh and arms[0].left==left and arms[0].full==full:return
+            if not fresh and arms[0].left==left and arms[0].get("full")==full:return
             arms=arms.duplicate()
             arms[0]=arms[0].duplicate()
             arms[0].left=left
             arms[0].full=full
-    if not fresh and is_same(arms,vm.get("arms")):return
+        elif not fresh:return
     vm=vm.duplicate()
-    if vm.has("arms"):vm.arms=arms
+    if unit.kind==V.ARTILLERY and vm.has("arms"):vm.arms=arms
     var t=by_kind[unit.kind]
     vm._bw_fleet=true
     vm.name=CARDS[t][0]
+    if mars:
+        var count=clampi(unit.launcher.rounds,0,12)
+        vm._bw_rounds=count
+        vm.notes=MARS_INFO
+        vm.rounds=count
+        vm.arms=[{"word":"227 mm  %d/12" % count,"arm":2,"n":count,"max":12,"look":0,"fill":0.0}]
     var photo=icon(t)
     if photo:vm.photo=photo
     c.show_hull(vm)

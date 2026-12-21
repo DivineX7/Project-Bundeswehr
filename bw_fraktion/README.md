@@ -1,4 +1,4 @@
-# Bundeswehr 0.6.3
+# Bundeswehr 0.6.4
 
 Für Defilade 0.1.261 mit DefiladeSE 1.1.3.
 
@@ -13,7 +13,7 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 ## Multiplayer
 
 1. Alle Teilnehmer brauchen dieselbe Spielversion, dieselbe DefiladeSE-Version und den vollständigen Ordner `mods/bw_fraktion` in derselben Version.
-2. Vor dem Verbinden in F9 **Bundeswehr v0.6.3** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
+2. Vor dem Verbinden in F9 **Bundeswehr v0.6.4** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
 3. Bei einer direkten Verbindung wählt der Host **BUNDESWEHR** in der Fraktionswahl nach der Karte. Über **Enemy** folgt die Bundeswehr nach BLUFOR.
 4. Zum Vergleich die erste Seite auf BUNDESWEHR und die zweite auf BLUFOR setzen. Der Client übernimmt die Einstellung beim Spielstart. Die Auswahl betrifft das ganze Team. Das andere Team behält bei WEST seine Originaleinheiten.
 5. In der Steam-Lobby für **Skirmish RTS** klickt der Lobby-Besitzer unter **MATCH** auf **West** oder **East**. Die Reihenfolge ist BLUE → RED → REBELS → BUNDESWEHR → BLUE. Beide Seiten lassen sich unabhängig wählen. Bei **West RED** zweimal auf West klicken. Die Teamüberschrift bestätigt die Auswahl. **Your colour** regelt die Spielerfarbe.
@@ -21,9 +21,19 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 
 Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
 
-### Fahrzeuge in 0.6.3
+### PzH 2000 in 0.6.4
 
 Der Host überträgt für eigene PzH 2000 die Stellung von Wanne, Turm und Rohr sowie Schusszähler und Ladezeit an die Clients des Teams. Die Sekundenanzeige zeigt die verbleibende Ladezeit. Ein Zielwechsel oder ein blockiertes Schussfeld kann den nächsten Schuss zusätzlich verzögern.
+
+### MARS II in 0.6.3
+
+Der MARS trägt zwei Behälter mit je sechs Raketen. Eine volle Salve dauert vom ersten bis zum letzten Start 55 Sekunden. Die ersten sechs Raketen starten im Abstand von drei Sekunden. Nach 25 Sekunden Pause folgen die übrigen sechs im gleichen Takt.
+
+Der leere Werfer sucht automatisch Nachschub. Bei einer vollständigen Lieferung werden nach 15 Sekunden sechs und nach 30 Sekunden zwölf Raketen angezeigt. Der Munitionswagen gibt die Versorgung für beide Behälter in einer Buchung ab. Das sofortige Auffüllen in der Sandbox bleibt verfügbar.
+
+Die MARS-Raketen haben gegenüber dem GRAD doppelten Schaden, 25 Prozent mehr Wirkungsradius und einen um 50 Prozent größeren Explosionseffekt. Ziel- und Streufehler sind um 25 Prozent reduziert. Preis und Reichweite bleiben unverändert. Im Multiplayer überträgt das Spiel den Munitionsstand im regulären Fahrzeugpaket.
+
+### Weitere Fahrzeuge
 
 In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 300 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 350 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
 
@@ -35,7 +45,7 @@ In der Sandbox wählt der Host die Varianten in der Armeeaufstellung. Die beiden
 
 ### Versionsprüfung seit 0.6.1
 
-Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.2 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
+Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.4 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
 
 Das Marder-MG3 zählt jeden abgegebenen Schuss einschließlich Fehlschüssen. Der Host berechnet Treffer, Feuerpausen und Nachladen. `mg3_sync.gd` übermittelt Gurt, Reserve und Nachladestatus an die Clients des eigenen Teams. Die erste Übertragung nach dem Beitritt spielt frühere Schüsse nicht nach. Die Mod nutzt dafür Nachricht 116 unter Defilade 0.1.256. Ist diese Nummer bereits belegt, bleibt der vorhandene Empfänger erhalten und die Mod protokolliert eine Warnung.
 
@@ -79,7 +89,7 @@ Die Modelle, Animationen und Bilder sind an die gewählte Seite gebunden. Der Ze
 
 Defilade deutet einen Raketenwerfer bei BLUE normalerweise als Haubitze. Während des unmittelbaren Aufbaus der Bundeswehr-Karten und beim Erzeugen des Raketenwerfers ergänzt die Mod die Zuordnung für BLUE kurzzeitig und stellt sie noch im selben Aufruf wieder her. Die ursprüngliche Liste bleibt erhalten.
 
-Die KI behält ihre bisherigen Einkaufsregeln. Der MARS wird der Spielerauswahl hinzugefügt. Für die PzH und die beiden Wiesel gelten die oben beschriebenen Funktionen. Die übrigen Einheiten behalten das Balancing der Fraktionsmod.
+Die Bundeswehr lässt den MARS für Spieler und KI zu. Die Kaufentscheidung trifft weiterhin die KI des Spiels.
 
 ## Phase 1 · Grundlage
 
