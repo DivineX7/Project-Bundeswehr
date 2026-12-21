@@ -21,6 +21,10 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 
 Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
 
+### PzH 2000 in 0.6.4
+
+Der Host überträgt für eigene PzH 2000 die Stellung von Wanne, Turm und Rohr sowie Schusszähler und Ladezeit an die Clients des Teams. Die Sekundenanzeige zeigt die verbleibende Ladezeit. Ein Zielwechsel oder ein blockiertes Schussfeld kann den nächsten Schuss zusätzlich verzögern.
+
 ### MARS II in 0.6.3
 
 Der MARS trägt zwei Behälter mit je sechs Raketen. Eine volle Salve dauert vom ersten bis zum letzten Start 55 Sekunden. Die ersten sechs Raketen starten im Abstand von drei Sekunden. Nach 25 Sekunden Pause folgen die übrigen sechs im gleichen Takt.

@@ -255,6 +255,8 @@ func _network_match(g,delta):
             return
         var sync=api.load_script("mg3_sync.gd")
         if sync:active.add_child(sync.new())
+        var artillery_sync=api.load_script("components/pzh2000_test/sync.gd")
+        if artillery_sync:active.add_child(artillery_sync.new())
         api.log_info("MP · Bundeswehr aktiv %s" % str(sides))
     active.tick(delta)
     if sb:sandbox.deployment(g)

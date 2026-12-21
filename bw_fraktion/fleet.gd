@@ -139,7 +139,11 @@ func _prepare(p,kind,a):
             if source:p.template=model.new().build(source)
         V.ARTILLERY:
             var range_script=a.load_script("range.gd")
-            if not range_script:return false
+            var figures=a.load_script("figures.gd")
+            if not range_script or not figures:return false
+            p.figures=figures.new()
+            p.mark=a.load_texture("PzH2000-Mark.png")
+            if not p.mark:return false
             p.artillery_range=range_script.new()
             p.template=a.load_gltf(MODELS[kind])
         V.TRUCK:
@@ -269,7 +273,12 @@ func tick(dt):
     session.vehicle._clear_leopards(active)
     var cmd=session.game.command
     var own=is_instance_valid(cmd) and (session.sandbox_mode or (session.owns(cmd.team) and not cmd.spectating))
-    cards.selection(cmd if own else null,models)
+    var artillery=parts[V.ARTILLERY]
+    if own and session.owns(cmd.team) and not artillery.rigs.is_empty():
+        artillery._sync_marks(session.game)
+    elif artillery.mark_cmd:
+        artillery._restore_marks()
+    cards.selection(cmd if own else null,models,artillery)
     if not session.sandbox_mode:cards.shop(cmd.get("_rts_sidebar") if own else null)
 
 func _remove(id):
@@ -307,6 +316,7 @@ func dispose():
         planes.free()
     for k in parts:
         var p=parts[k]
+        if k==V.ARTILLERY:p._restore_marks()
         if k==V.STRYKER:
             for model in p.models:
                 if is_instance_valid(model):model.free()
