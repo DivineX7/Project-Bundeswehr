@@ -134,10 +134,12 @@ func tick(delta):
     var game=session.game
     if not client() and not pending.is_empty() and not game.match_over:_advance(delta)
     if link:link.tick()
+    # Defilade can rebuild the selected Bradley card on any frame. Correct
+    # its weapon rows before layout is drawn, even while the shop is idle.
+    _refresh_dossier(game.get("command"))
     cooldown-=delta
     if cooldown>0:return
     cooldown=0.15
-    _refresh_dossier(game.get("command"))
     if _can_order(game):_refresh_cards(game)
     elif not buttons.is_empty():_clear_cards()
 

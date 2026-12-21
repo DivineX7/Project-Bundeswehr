@@ -30,11 +30,13 @@ LOCAL = {
     "rts_cards_test": ("PASS 6 scripts", ""),
     "tornado_test": ("TORNADO SHOP OK", ""),
     "registry_test": ("REGISTRY_OK", ""),
+    "wiesel_network_test": ("WIESEL_NETWORK_OK", ""),
+    "wiesel_hud_test": ("WIESEL_HUD_OK", ""),
 }
 if (TOOLS / "icon_test.gd").is_file():
     LOCAL["icon_test"] = ("ICON_TEST_DONE failures=0", "")
 
-GAME = {
+LEGACY = {
     "sandbox_save": ("--bw-save-test", "SAVE_ROUNDTRIP_OK"),
     "dingotest": ("--bw-dingo-test", "DINGO_OK"),
     "wiesel_sandbox_test": ("--bw-sandbox-test", "SANDBOX true"),
@@ -42,6 +44,12 @@ GAME = {
     "wiesel_card_test": ("--bw-check", "WIESEL_CARD_OK"),
     "zetrostest": ("--zetros-test", "TEST_DONE"),
 }
+FACTION = {
+    "fraktion_wiesel_hud_test": ("--bw-check", "WIESEL_FACTION_HUD_OK"),
+    "fraktion_sandbox_test": ("--bw-check", "SANDBOX true"),
+    "fraktion_pzh_test": ("--bw-check", "PZH FACTION PASS"),
+}
+GAME = {**LEGACY, **FACTION}
 # Each module with definition() must declare coverage in all four modes.
 VEHICLES = {
     "bw_wiesel_mk20": dict(native="wiesel_native_test", rts="wiesel_card_test",
@@ -143,17 +151,20 @@ def prepare(game, stage):
         shutil.copyfile(game / name, stage / name)
     mods = stage / "mods"
     shutil.copytree(game / "mods/DefiladeSE", mods / "DefiladeSE", ignore=shutil.ignore_patterns("*.log"))
+    probe = mods / "bw_probe"
+    probe.mkdir()
+    (probe / "mod.json").write_text(json.dumps(dict(id="bw_probe", name="BW Probe",
+        version="0.1.0", entry="main.gd", priority=900)), encoding="utf8")
+    return probe
+
+
+def install_legacy(mods):
     dest = mods / "bundeswehr"
     dest.mkdir()
     for name in ("main.gd", "mod.json"):
         shutil.copyfile(ROOT / name, dest / name)
     for part in ROOT.glob("*/quelle.json"):
         shutil.copytree(part.parent, dest / part.parent.name)
-    probe = mods / "bw_probe"
-    probe.mkdir()
-    (probe / "mod.json").write_text(json.dumps(dict(id="bw_probe", name="BW Probe",
-        version="0.1.0", entry="main.gd", priority=900)), encoding="utf8")
-    return probe
 
 
 def main():
@@ -170,7 +181,9 @@ def main():
     print("Logs:", LOGS, flush=True)
     coverage()
     for path in TOOLS.glob("*test*.gd"):
-        if path.stem not in LOCAL and path.stem not in GAME and path.stem not in {"test_gunfire"}:
+        if path.stem == "fraktion_wiesel_mp_test":
+            report(path.stem, "SKIP", "requires separate host and client processes")
+        elif path.stem not in LOCAL and path.stem not in GAME and path.stem != "test_gunfire":
             report(path.stem, "FAIL", "unregistered test")
     if not args.scratch.is_dir():
         parser.error("--scratch must point to an existing directory")
@@ -188,13 +201,22 @@ def main():
         else:
             try:
                 probe = prepare(args.game.resolve(), stage)
-                for name, (flag, marker) in GAME.items():
-                    if args.only and name not in args.only:
+                for suite in (LEGACY, FACTION):
+                    if args.only and not suite.keys() & set(args.only):
                         continue
-                    script = "wiesel_sandbox_test" if name == "sandbox_save" else name
-                    shutil.copyfile(TOOLS / (script + ".gd"), probe / "main.gd")
-                    execute(name, [stage / "Defilade.exe", "--audio-driver", "Dummy",
-                            "--max-fps", "40", "--", flag], stage, marker, 480, stage / name)
+                    if suite is LEGACY:
+                        install_legacy(probe.parent)
+                    else:
+                        shutil.copytree(ROOT / "bw_fraktion", probe.parent / "bw_fraktion")
+                    for name, (flag, marker) in suite.items():
+                        if args.only and name not in args.only:
+                            continue
+                        script = "wiesel_sandbox_test" if name == "sandbox_save" else name
+                        shutil.copyfile(TOOLS / (script + ".gd"), probe / "main.gd")
+                        execute(name, [stage / "Defilade.exe", "--audio-driver", "Dummy",
+                                "--max-fps", "40", "--", flag], stage, marker, 480, stage / name)
+                    if suite is LEGACY:
+                        (probe.parent / "bundeswehr").rename(stage / "bundeswehr")
             except OSError as exc:
                 report("Defilade", "FAIL", str(exc))
                 for name in (GAME.keys() & set(args.only or GAME)) - results.keys():
