@@ -353,12 +353,17 @@ func _physics_process(dt):
         return
     for r in rigs.values():
         if _valid(r):
-            _drive(r,dt)
-            if r.has("direct"):
-                r.direct.update(r,dt)
-            _pose(r,dt)
-            if r.has("direct"):
-                r.direct.try_fire(r,dt)
+            step(r,dt,true)
+
+func step(r,dt,allow_direct: bool):
+    var direct: bool = allow_direct and r.has("direct") and not r.v.net_puppet
+    if not r.v.net_puppet:
+        _drive(r,dt)
+    if direct:
+        r.direct.update(r,dt)
+    _pose(r,dt)
+    if direct:
+        r.direct.try_fire(r,dt)
 
 func _restore(id):
     var r = rigs[id]

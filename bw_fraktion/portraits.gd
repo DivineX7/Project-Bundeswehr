@@ -20,6 +20,9 @@ const FULL_MASK = Vector4(0,0,1,1)
 func _group_title(v) -> String:
     if not is_instance_valid(v) or v.dead:return ""
     var id=v.get_instance_id()
+    if v.has_meta(&"bw_unit_id"):
+        var spec=fleet.session.wiesel.registry.definitions.get(v.get_meta(&"bw_unit_id"))
+        return spec.title if spec else ""
     if marder.has(id):return "Marder 1A3"
     if fleet.models.has(id):
         return fleet.cards.CARDS[fleet.cards.by_kind[v.kind]][0]
@@ -62,6 +65,7 @@ func _sync_group(d):
 
 func _source(v):
     var id=v.get_instance_id()
+    if v.has_meta(&"bw_unit_id"):return fleet.session.wiesel.icons.get(v.get_meta(&"bw_unit_id"))
     if marder.has(id):return marder_icon
     if fleet.models.has(id):return fleet.cards.icon(fleet.cards.by_kind[v.kind])
     return null

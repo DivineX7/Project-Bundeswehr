@@ -13,6 +13,27 @@ var version := ""
 const VERSION_KEY = "bw_fraktion_version"
 var direct := 0
 var direct_sandbox := 0
+const CARRIERS_ENV="DEFILADE_BW_WIESEL_V1"
+var direct_counts={}
+var lobby_counts={}
+var inherited_counts={}
+
+func sandbox_counts():
+    if MpSplit.child:return inherited_counts
+    return lobby_counts if is_instance_valid(room) and room.in_lobby() else direct_counts
+
+func _read_counts(raw):
+    var safe={}
+    if raw.is_empty() or raw.length()>128:return safe
+    var data=JSON.parse_string(raw)
+    if not data is Dictionary:return safe
+    for side in ["0","1"]:
+        var row=data.get(side)
+        if not row is Array or row.size()!=3:continue
+        if row.all(func(n):return (n is float or n is int) and n>=0 and n<=4096 and int(n)==n):
+            safe[side]=[int(row[0]),int(row[1]),int(row[2])]
+    return safe
+
 var offered := 0
 var room_mask := 0
 var inherited := 0
@@ -32,6 +53,7 @@ func setup(a):
     # DefiladeSE starts before MpSplit.child_before_build(). Capture now,
     # consume only in the actual split host after the role is known.
     inherited=_read(OS.get_environment(CHILD_ENV))
+    inherited_counts=_read_counts(OS.get_environment(CARRIERS_ENV))
     if inherited:
         api.log_info("MP · Fraktionswahl beim Prozessstart empfangen (%d)." % inherited)
     bind_game(api.get_game())
@@ -70,6 +92,7 @@ func _disconnect():
 func _closed(_reason):
     direct=0
     direct_sandbox=0
+    direct_counts={}
     offered=0
 
 func _ended(_reason):
@@ -199,14 +222,18 @@ func sandbox_host(lobby_mode):
         return is_instance_valid(room) and room.in_lobby() and room.sandbox() and room.i_am_owner()
     return is_instance_valid(net) and net.is_host()
 
-func save_sandbox(lobby_mode,mask):
+func save_sandbox(lobby_mode,mask,counts):
     if not sandbox_host(lobby_mode):return
     if lobby_mode:
+        lobby_counts=counts.duplicate(true)
         room.set_rts_data(SANDBOX_KEY,str(mask))
+        room.set_rts_data("bw_wiesel",JSON.stringify(counts))
+        OS.set_environment(CARRIERS_ENV,JSON.stringify(counts))
         room_mask=mask
         _child(mask)
     else:
         direct_sandbox=mask
+        direct_counts=counts.duplicate(true)
 
 func _sandbox_summary(rows,mask):
     if not mask or not room.i_am_owner():return
@@ -280,6 +307,11 @@ func menu_tick(g):
     var showing=is_instance_valid(page) and page.is_visible_in_tree()
     _watch_page(page if allowed and supported and showing else null)
     if supported:
+        if room.sandbox() and room.i_am_owner():
+            var saved=_read_counts(str(room.rts_data("bw_wiesel")))
+            if saved!=lobby_counts:
+                lobby_counts=saved
+                OS.set_environment(CARRIERS_ENV,JSON.stringify(saved))
         room_mask=_read(room.rts_data(SANDBOX_KEY if room.sandbox() else KEY))
         _child(room_mask if allowed else 0)
         return
@@ -290,4 +322,5 @@ func close():
     _watch_page(null)
     _disconnect()
     _child(0)
+    if not MpSplit.child:OS.unset_environment(CARRIERS_ENV)
     api=null
