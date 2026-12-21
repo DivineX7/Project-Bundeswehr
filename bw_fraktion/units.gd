@@ -1,0 +1,246 @@
+extends Node
+
+# Use the installed models, animation and sound code without running the
+# bundle's global vehicle, uniform, icon or pricing passes.
+var api
+var team := -1
+var sides := []
+var sandbox_mode := false
+
+func owns(side: int) -> bool:
+    return side in sides
+
+var vehicle
+var uniform
+var data
+var hud
+var kits_by_id := {}
+var card_orig := {}
+var next_scan := 0.0
+var fleet
+var portraits
+var catalog
+var profiles
+var game
+var cfg
+var original_names := {}
+
+# TeamRoster.side_name reads the match display names. Keep the faction
+# identifiers, player colours and names of other teams untouched.
+func _team_names(restore: bool):
+    if restore and original_names.is_empty():return
+    var names=Game.TEAM_NAME.duplicate()
+    for side in sides:
+        if side<0 or side>=names.size():continue
+        if restore:
+            if original_names.has(side) and names[side]=="BUNDESWEHR":
+                names[side]=original_names[side]
+        else:
+            original_names[side]=names[side]
+            names[side]="BUNDESWEHR"
+    Game.TEAM_NAME=names
+    if restore:original_names.clear()
+    if is_instance_valid(game) and is_instance_valid(game.net_game):
+        var roster=game.net_game.get("_roster")
+        if is_instance_valid(roster) and is_instance_valid(roster.get("_panel")):
+            roster._panel.queue_redraw()
+
+func service(folder):
+    var path=api.mod_dir.path_join("components").path_join(folder)
+    return api.get_script().new(api.get_se(),api.mod_id,path,api.manifest)
+
+func start(a,g,side,selected: Array = []):
+    sides=selected.duplicate() if not selected.is_empty() else [side]
+    sandbox_mode=g.cfg.mode==MatchConfig.Mode.SANDBOX
+    api=a
+    team=side
+    game=g
+    cfg=g.cfg
+    var armor=service("marder_test")
+    var infantry=service("infanterie")
+    var model=armor.load_script("main.gd")
+    var display=armor.load_script("display.gd")
+    var balance=api.load_script("marder.gd")
+    var clothes=infantry.load_script("main.gd")
+    var kits=api.load_script("profiles.gd")
+    var orders=api.load_script("catalog.gd")
+    if not kits or not orders or not model or not display or not balance or not clothes:
+        api.log_error("Dateien des Fraktionstests fehlen.")
+        return false
+    profiles=kits.new()
+    data=balance.new()
+    data.profiles=profiles
+    vehicle=model.new()
+    uniform=clothes.new()
+    for part in [vehicle,uniform]:
+        add_child(part)
+        part.set_process(false)
+    uniform.api=infantry
+    vehicle._api=armor
+    vehicle._balance=data
+    vehicle._wanted=true
+    vehicle._cooldown=INF
+    vehicle._drive_bus=data.effects_bus()
+    vehicle._load_drive_audio(armor)
+    vehicle._load_ramp_audio(armor)
+    vehicle._load_shots(armor)
+    vehicle._battle=game
+    game.child_entered_tree.connect(vehicle._on_spawn)
+    game.child_entered_tree.connect(_entered)
+    hud=display.new()
+    hud.game=g
+    hud.tool_id=CommandLayer.Tool.BRADLEY
+    hud.icon=armor.load_texture("Marder-Icon.png")
+    var vehicles=api.load_script("fleet.gd")
+    if not vehicles:return false
+    fleet=vehicles.new()
+    if not fleet.start(self):return false
+    var gallery=api.load_script("portraits.gd")
+    if not gallery:return false
+    portraits=gallery.new()
+    portraits.fleet=fleet
+    portraits.marder=vehicle._rigs
+    portraits.marder_icon=hud.icon
+    if api.is_online_mp() and not MpSplit.child:
+        _team_names(false)
+    # Sandbox has no RTS economy. Keep both the native costs and the roster intact.
+    if sandbox_mode:
+        if not fleet.install_sandbox(g.sandbox):
+            api.log_error("Sandbox-Aufstellung nicht verfügbar.")
+            return false
+        api.log_info("Bundeswehr in der Sandbox auf Seite(n) %s." % str(sides))
+        return true
+    catalog=orders.new()
+    if not catalog.install(g,sides,data):
+        api.log_error("Inkompatible Kauf- oder KI-Logik. Bundeswehr in dieser Partie deaktiviert.")
+        return false
+    api.log_info("Bundeswehr mit Fahrzeugen aktiv auf Seite(n) %s." % str(sides))
+    return true
+
+func _entered(n):
+    if n is Vehicle or n is Soldier:
+        _fit.call_deferred(n)
+
+func _fit(n):
+    if not is_instance_valid(game) or game.cfg!=cfg or not is_instance_valid(n) or not n.is_inside_tree() or n.dead or not owns(n.team):
+        return
+    var id=n.get_instance_id()
+    if n is Vehicle:
+        if fleet:fleet.fit(n)
+        if n.kind==Vehicle.Kind.BRADLEY and n.get_script()==Vehicle and vehicle._wanted and not vehicle._rigs.has(id) and not n.has_meta(&"bw_unit_id"):
+            vehicle._fit(n)
+        return
+    if not n is Soldier or not n.cls or not profiles.ROLES.has(n.cls.kind):
+        return
+    var old=kits_by_id.get(id)
+    if old and old.kit!=n.cls:
+        _release(id)
+        old=null
+    if not old:
+        var kit=profiles.make_kit(n.cls)
+        kits_by_id[id]={"body":n,"base":n.cls,"kit":kit}
+        n.cls=kit
+    if n.cls.kind!=SoldierClass.Kind.RIFLEMAN:return
+    var body=n.get("_model")
+    if uniform.rigs.has(id):
+        var rig=uniform.rigs[id]
+        if is_instance_valid(rig.model) and rig.model==body and is_instance_valid(rig.gun) and rig.gun.mesh==uniform.weapon:
+            return
+        uniform._restore(id)
+    if is_instance_valid(body):
+        if body.name in [&"mc_1",&"mc_2",&"mc_3",&"mc_4",&"mc_5",&"Swat"]:
+            uniform._fit(body,id,body.name!=&"Swat",true)
+
+func _release(id):
+    var r=kits_by_id[id]
+    if is_instance_valid(r.body) and r.body.cls==r.kit:
+        r.body.cls=r.base
+    if uniform.rigs.has(id): uniform._restore(id)
+    kits_by_id.erase(id)
+
+func _scan():
+    for id in kits_by_id.keys():
+        var s=kits_by_id[id].body
+        if not is_instance_valid(s) or s.dead or not s.is_inside_tree() or not owns(s.team) or not s.cls or s.cls!=kits_by_id[id].kit:
+            _release(id)
+    for id in vehicle._rigs.keys():
+        var r=vehicle._rigs[id]
+        var v=r.source
+        if not is_instance_valid(v) or v.dead or not v.is_inside_tree() or not owns(v.team) or v.kind!=Vehicle.Kind.BRADLEY:
+            vehicle._restore(id)
+        elif r.get("tuned",false):
+            data.tune_store(r)
+    for v in game.vehicles:
+        if is_instance_valid(v) and owns(v.team): _fit(v)
+    for s in game.soldiers:
+        if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
+
+func tick(delta):
+    next_scan-=delta
+    if next_scan<=0.0:
+        next_scan=0.25
+        _scan()
+    vehicle._process(delta)
+    fleet.tick(delta)
+    var cmd=game.command
+    portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
+    if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
+        return
+    var selected=cmd.selected_vehicles
+    if selected.size()==1 and is_instance_valid(selected[0]) and vehicle._rigs.has(selected[0].get_instance_id()):
+        hud.refresh_selection(vehicle._rigs)
+    elif is_instance_valid(hud.dossier_card) or is_instance_valid(hud.overlay):
+        hud._clear_selection()
+    if sandbox_mode:return
+    var bar=cmd.get("_rts_sidebar")
+    if not is_instance_valid(bar):return
+    var card=bar._cards.get(CommandLayer.Tool.BRADLEY)
+    if is_instance_valid(card) and card.get("tool")==CommandLayer.Tool.BRADLEY:
+        if card.label!="MARDER 1A3" or card.texture!=hud.icon or (card.get("_image") is TextureRect and card._image.texture!=hud.icon):
+            hud._card(card)
+    _inf_card(bar._cards.get(CommandLayer.Tool.SQ_RIFLES))
+
+func _inf_card(c):
+    if not is_instance_valid(c) or c.get("tool")!=CommandLayer.Tool.SQ_RIFLES:return
+    var pic=c.get("_image")
+    if c.label=="G36 SQUAD" and card_orig.has(c):return
+    if not card_orig.has(c):
+        card_orig[c]=[c.label,c.texture,c.tooltip_text,pic.texture if pic is TextureRect else null]
+    c.label="G36 SQUAD"
+    c.tooltip_text="Schützengruppe · G36 und Flecktarn für Gewehrschützen. Spezialisten behalten ihre Ausrüstung."
+    if c.get("why"):c.tooltip_text+="\n"+c.why
+    var tex=uniform.card_icon(card_orig[c][1])
+    if tex:
+        c.texture=tex
+        if pic is TextureRect:pic.texture=tex
+    if c.get("_face") is CanvasItem:c._face.queue_redraw()
+    c.queue_redraw()
+
+func stop():
+    _team_names(true)
+    if is_instance_valid(game) and game.child_entered_tree.is_connected(_entered):
+        game.child_entered_tree.disconnect(_entered)
+    if portraits:portraits.close()
+    if fleet:fleet.stop()
+    game=null
+    cfg=null
+    for id in kits_by_id.keys():_release(id)
+    if catalog:catalog.restore()
+    for c in card_orig:
+        if is_instance_valid(c) and c.get("tool")==CommandLayer.Tool.SQ_RIFLES and c.label=="G36 SQUAD":
+            var original=card_orig[c]
+            c.label=original[0]
+            c.texture=original[1]
+            c.tooltip_text=original[2]
+            if c.get("_image") is TextureRect:c._image.texture=original[3]
+            if c.get("_face") is CanvasItem:c._face.queue_redraw()
+            c.queue_redraw()
+    card_orig.clear()
+    if hud:hud.restore()
+    if is_instance_valid(vehicle):vehicle._mod_unload()
+    if is_instance_valid(uniform):uniform._mod_unload()
+    queue_free()
+
+func _exit_tree():
+    # An immediate game exit bypasses the normal end-of-match callback.
+    if fleet:fleet.dispose()

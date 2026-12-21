@@ -1,0 +1,308 @@
+extends Node
+
+# The engine only sees BLUE. Keep the two roles separate even in BLUE vs BLUE.
+var api
+var menu
+var option
+var side_row
+var enemy
+var enemy_word
+var selected := false
+var enemy_bw := false
+var last_enemy := -1
+var pending := -1
+var active
+var current_cfg
+var session_script
+var sandbox
+var mp
+var mp_active := false
+var was_visible := false
+var skirmish := false
+var disabled := false
+var connections := []
+
+func _mod_init(a):
+    api=a
+    process_mode=Node.PROCESS_MODE_ALWAYS
+    process_priority=1100
+    session_script=api.load_script("units.gd")
+    if not session_script:
+        set_process(false)
+        return
+    var sb_script=api.load_script("sandbox.gd")
+    if sb_script:
+        sandbox=sb_script.new()
+        sandbox.setup(api)
+    var mp_script=api.load_script("multiplayer.gd")
+    if mp_script:
+        mp=mp_script.new()
+        mp.setup(api)
+    _update_menu(api.get_game())
+    api.log_info("Fraktionstest bereit. Einzelspieler und MP · RTS / Sandbox.")
+
+func _conflict():
+    var mods=api.get_se().mods
+    for id in ["bundeswehr","call_to_defilade"]:
+        if mods.get(id,{}).get("status")=="loaded":
+            return true
+    return false
+
+func _listen(sig,fn):
+    sig.connect(fn)
+    connections.append([sig,fn])
+
+func _update_menu(g):
+    if not is_instance_valid(g):return
+    var m=g.get("tester_menu")
+    if not is_instance_valid(m):return
+    if not is_instance_valid(menu) or m!=menu:
+        _remove_menu()
+        if not m.get("_side_buttons") is Array or m._side_buttons.size()<3 or not is_instance_valid(m.get("_side_page")):
+            return
+        menu=m
+        pending=-1
+        for b in m._single_page.find_children("*","Button",true,false):
+            _listen(b.pressed,_mode.bind(b.text=="SKIRMISH RTS"))
+        for b in m._side_buttons:
+            _listen(b.pressed,_stock)
+        for b in m._side_page.find_children("*","Button",true,false):
+            for connection in b.pressed.get_connections():
+                if connection.callable.get_method()==&"_cycle_enemy":
+                    enemy=b
+                    enemy_word=b.get_child(0) if b.get_child_count()>0 else null
+                    _listen(b.pressed,_cycle)
+        _listen(m.play_pressed,_launch)
+        var blue=m._side_buttons[0]
+        # Reuse the native row's typography, wrapping and spacing.
+        side_row=blue.get_parent().duplicate(0)
+        side_row.name="BundeswehrRow"
+        option=side_row.get_child(blue.get_index())
+        for label in side_row.find_children("*","Label",true,false):
+            if not option.is_ancestor_of(label):
+                label.text="German forces with G36 rifles, Marder IFVs and MARS rocket artillery."
+                break
+        option.name="BundeswehrTest"
+        option.text="BUNDESWEHR"
+        option.tooltip_text="Deutsche Infanterie, Rad- und Kettenfahrzeuge, Hubschrauber und Tornado."
+        for child in option.get_children():
+            child.free()
+        var mark=m._side_marks[0].get_script().new()
+        mark.name="Mark"
+        mark.colour=Color("82b383")
+        mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        option.add_child(mark)
+        mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        side_row.hide()
+        m._side_page.add_child(side_row)
+        m._side_page.move_child(side_row,m._side_buttons[2].get_parent().get_index()+1)
+        _listen(option.pressed,_choose)
+    if not is_instance_valid(option):return
+    var hosted=_lan_host()
+    var shown=(hosted or (skirmish and not menu._net_role)) and menu._side_page.is_visible_in_tree() and not menu.infantry and not menu.three_sides and not menu._on_net and not menu._on_host and not menu._on_join
+    if shown!=was_visible:
+        was_visible=shown
+        if not shown:
+            _reset()
+        else:
+            last_enemy=menu.enemy_idx
+            if hosted:
+                selected=bool(mp.direct & 1) and menu.faction_idx==0
+                enemy_bw=bool(mp.direct & 2) and menu.enemy_idx==0
+    side_row.visible=shown
+    if not shown:return
+    var conflict=_conflict()
+    if disabled!=conflict or option.disabled!=conflict:
+        disabled=conflict
+        option.disabled=conflict
+        option.tooltip_text="Bitte Bundeswehr und Call to Defilade in F9 deaktivieren." if conflict else "Deutsche Infanterie, Rad- und Kettenfahrzeuge, Hubschrauber und Tornado."
+        if conflict:_reset()
+    if selected and menu.faction_idx!=Faction.Kind.BLUE:selected=false
+    if enemy_bw and menu.enemy_idx!=Faction.Kind.BLUE:enemy_bw=false
+    last_enemy=menu.enemy_idx
+    _paint()
+
+func _lan_host():
+    return mp and is_instance_valid(mp.net) and mp.net.is_host() and is_instance_valid(menu) and menu._net_role and not menu._on_lobby
+
+func _sync_mp():
+    if _lan_host():mp.direct=int(selected)+2*int(enemy_bw)
+
+func _mode(is_rts):
+    skirmish=is_rts
+    pending=-1
+    _reset()
+
+func _choose():
+    if disabled:return
+    menu._side_buttons[0].pressed.emit()
+    selected=true
+    if not _lan_host() or menu.enemy_idx!=0:enemy_bw=false
+    _sync_mp()
+    _paint()
+
+func _stock():
+    selected=false
+    _sync_mp()
+    _paint()
+
+func _cycle():
+    if not was_visible or disabled:return
+    # Extra opponent after BLUFOR. A second click follows the normal cycle.
+    if (not selected or _lan_host()) and not enemy_bw and last_enemy==0 and menu.enemy_idx==1:
+        menu.enemy_idx=0
+        enemy_bw=true
+    else:
+        enemy_bw=false
+    last_enemy=menu.enemy_idx
+    _sync_mp()
+    _paint()
+
+func _paint():
+    if not is_instance_valid(menu) or not is_instance_valid(option):return
+    var mark=option.get_node("Mark")
+    if mark.on!=selected:
+        mark.on=selected
+        mark.queue_redraw()
+    var color=Color("a7db9e") if selected else Color(0.74,0.77,0.8)
+    if option.get_theme_color("font_color")!=color:
+        option.add_theme_color_override("font_color",color)
+    var blue=menu._side_buttons[0]
+    var own=menu._side_marks[0]
+    if selected:
+        if own.on:
+            own.on=false
+            own.queue_redraw()
+        if blue.get_theme_color("font_color")!=Color(0.74,0.77,0.8):
+            blue.add_theme_color_override("font_color",Color(0.74,0.77,0.8))
+    if is_instance_valid(enemy_word) and menu.enemy_idx>=0 and menu.enemy_idx<menu._side_buttons.size():
+        if enemy_bw:enemy_word.text="BUNDESWEHR"
+        elif enemy_word.text=="BUNDESWEHR":enemy_word.text=menu._side_buttons[menu.enemy_idx].text
+
+func _launch(_map):
+    pending=-1
+    if disabled or not was_visible or not skirmish or not is_instance_valid(menu) or menu.spectate:return
+    if selected and menu.faction_idx==0:pending=0
+    elif enemy_bw and menu.enemy_idx==0:pending=1
+    api.log_info("Fraktionswahl für Team %d" % pending)
+
+func _reset():
+    var marked=selected
+    selected=false
+    enemy_bw=false
+    if is_instance_valid(menu) and is_instance_valid(option):
+        if marked:menu._mark_side()
+        _paint()
+
+func _remove_menu():
+    _reset()
+    for pair in connections:
+        if is_instance_id_valid(pair[0].get_object_id()) and pair[0].is_connected(pair[1]):
+            pair[0].disconnect(pair[1])
+    connections.clear()
+    if is_instance_valid(side_row):
+        side_row.hide()
+        side_row.queue_free()
+    side_row=null
+    menu=null
+    option=null
+    enemy=null
+    enemy_word=null
+    was_visible=false
+    skirmish=false
+
+func _stop():
+    if sandbox:sandbox.end_match()
+    if is_instance_valid(active):active.stop()
+    active=null
+    current_cfg=null
+    mp_active=false
+
+func _network_match(g,delta):
+    pending=-1
+    if not mp or not g.cfg or g.match_over or not mp.allowed:return
+    var sb=g.cfg.mode==MatchConfig.Mode.SANDBOX
+    if not active:
+        if sb:
+            if not sandbox or not g.get("sandbox"):return
+        elif g.cfg.mode!=MatchConfig.Mode.RTS or not g.command or not g.supply:return
+        var sides=mp.teams(g)
+        if sides.is_empty():return
+        if sb:
+            sandbox.pending=sides.duplicate()
+            sandbox.begin_match(g)
+        current_cfg=g.cfg
+        mp_active=true
+        active=session_script.new()
+        add_child(active)
+        if not active.start(api,g,sides.front(),sides):
+            _stop()
+            return
+        var sync=api.load_script("mg3_sync.gd")
+        if sync:active.add_child(sync.new())
+        api.log_info("MP · Bundeswehr aktiv %s" % str(sides))
+    active.tick(delta)
+    if sb:sandbox.deployment(g)
+
+func _process(delta):
+    if not api:return
+    var g=api.get_game()
+    if not is_instance_valid(g):return
+    if mp:
+        mp.bind_game(g)
+        mp.allowed=not _conflict()
+    var online=api.is_online_mp()
+    if not api.is_in_match():
+        if active:_stop()
+        _update_menu(g)
+        if mp:mp.menu_tick(g)
+        if sandbox:sandbox.menu_tick(g, not _conflict(), mp)
+        return
+    if active and (current_cfg!=g.cfg or g.match_over or _conflict() or mp_active!=online):
+        _stop()
+    if online:
+        _network_match(g,delta)
+        return
+    if g.cfg and g.cfg.mode==MatchConfig.Mode.SANDBOX:
+        pending=-1
+        if not sandbox:return
+        if api.is_online_mp() or _conflict() or g.match_over:
+            sandbox.end_match()
+            return
+        if not active and sandbox.pending.size()>0 and g.get("sandbox")!=null:
+            var sides=sandbox.begin_match(g)
+            if sides.is_empty():return
+            current_cfg=g.cfg
+            active=session_script.new()
+            add_child(active)
+            if not active.start(api,g,sides.front(),sides):
+                _stop()
+                return
+        if active:
+            active.tick(delta)
+            sandbox.deployment(g)
+        return
+    if pending>=0 and not active and g.cfg and g.command and g.supply:
+        var team=pending
+        pending=-1
+        if g.cfg.mode!=MatchConfig.Mode.RTS or g.cfg.infantry or g.match_over or api.is_online_mp() or _conflict() or Game.faction_of(team)!=Faction.Kind.BLUE:
+            return
+        current_cfg=g.cfg
+        active=session_script.new()
+        add_child(active)
+        if not active.start(api,g,team):
+            _stop()
+            return
+        api.notify("Bundeswehr" if team==0 else "Gegner · Bundeswehr")
+    if active:active.tick(delta)
+
+func _mod_unload():
+    set_process(false)
+    _stop()
+    _remove_menu()
+    if mp:mp.close()
+    mp=null
+    if sandbox:sandbox.close()
+    sandbox=null
+    pending=-1
+    api=null
