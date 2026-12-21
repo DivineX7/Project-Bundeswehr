@@ -1,0 +1,121 @@
+# Isolated DefiladeSE test. Exercise the faction session, not the standalone mod.
+extends Node
+
+var game
+var bw
+var failures := 0
+
+func _mod_init(api):
+    if DisplayServer.get_name()!="headless" or not "--bw-check" in OS.get_cmdline_user_args():return
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    game = api.get_game()
+    bw = api.get_se().get_node("Mod_bw_fraktion")
+    get_tree().create_timer(300,true,false,true).timeout.connect(get_tree().quit.bind(2))
+    check.call_deferred()
+
+func expect(ok, message):
+    if not ok:
+        failures += 1
+        print("BW_INFANTRY_FAIL ",message)
+
+func check():
+    var cfg = MatchConfig.new()
+    cfg.mode = MatchConfig.Mode.RTS
+    cfg.factions[0] = Faction.Kind.BLUE
+    cfg.factions[1] = Faction.Kind.BLUE
+    cfg.map_seed = 81752
+    cfg.rts_enemy_general = false
+    bw.pending = 0
+    game._start_match(cfg)
+    while not bw.active or not is_instance_valid(game.command) or not is_instance_valid(game.supply):
+        await get_tree().create_timer(0.25).timeout
+    get_tree().paused = false
+    await get_tree().create_timer(2).timeout
+    var session = bw.active
+    var u = session.uniform
+    var at = game.command._nearest_own_base()+Vector3(26,0,10)
+    for i in 11:
+        var pos = at+Vector3(i*3,0,0)
+        var squad = game.spawn_squad_card(0,pos,SquadCards.tool_of(i),pos)
+        expect(is_instance_valid(squad), "missing squad "+str(i))
+    await get_tree().create_timer(2).timeout
+    var count = 0
+    var roles = {}
+    var gunners = []
+    var other = 0
+    var other_gunner
+    var rifle
+    for s in game.soldiers:
+        if not is_instance_valid(s) or s.dead or not s.cls:continue
+        var id = s.get_instance_id()
+        var rig = u.rigs.get(id)
+        if s.team!=0:
+            other += 1
+            expect(not rig and not u.gunners.has(id),"other faction changed")
+            if u.handheld_mg(s):other_gunner = s
+            continue
+        count += 1
+        roles[s.cls.kind] = true
+        var kind = SoldierClass.Kind.find_key(s.cls.kind)
+        if s.cls.kind==SoldierClass.Kind.RIFLEMAN:rifle = s
+        var dressed = rig and rig.clothes[0][0].get_active_material(0)==rig.clothes[0][2]
+        expect(dressed, str(kind)+" missing Flecktarn")
+        if rig:
+            expect((rig.gun!=null)==(s.cls.kind==SoldierClass.Kind.RIFLEMAN),str(kind)+" unexpected G36")
+        var mg = u.gunners.get(id)
+        if s.cls.kind==SoldierClass.Kind.LMG and s.cls.foot_gunner and not s.cls.heavy_gun and not is_instance_valid(s.on_gun):
+            expect(mg and mg.gun.mesh==u.mg3 and mg.mesh.resource_path.begins_with("res://Assets/models/pkm.glb::"),"missing handheld MG3")
+            if mg:gunners.append(s)
+        else:
+            expect(not mg, str(kind)+" unexpected MG3")
+    print("BW_INFANTRY checked=",count," dressed=",u.rigs.size()," roles=",roles.keys()," MG3=",gunners.size()," other=",other)
+    expect(count>=46 and gunners.size()>=3 and roles.size()>=14 and other>0,"incomplete roster")
+    expect(u.mg3_samples.size()==8 and u.mg3_router and game.audio.gunfire==u.mg3_router,"sound bank or mixer")
+    if not gunners.is_empty() and u.mg3_router:
+        var s = gunners.front()
+        var id = s.get_instance_id()
+        var mg = u.gunners[id]
+        var kit = s.cls
+        var stats = [kit.damage,kit.fire_interval,kit.reload_time,kit.mag_size,kit.mags,kit.spread]
+        var stock = u.mg3_original
+        var enabled = game.audio.enabled
+        game.audio.enabled = true
+        for i in 8:
+            var before = mg.sequence
+            expect(game.audio.gunfire.shot(s,at,Game.Sfx.SHOT,0),"shot not consumed")
+            expect(mg.sequence==(before+1)%8 and not mg.voices.is_empty() and mg.voices.back().stream==u.mg3_samples[before],"wrong sample")
+        game.audio.enabled = enabled
+        session._scan()
+        expect(s.cls==kit and mg.gun.mesh==u.mg3,"repeated scan changed kit or model")
+        expect(stats==[kit.damage,kit.fire_interval,kit.reload_time,kit.mag_size,kit.mags,kit.spread],"LMG stats changed")
+        var body = u.rigs[id].clothes[0]
+        session.sides.clear()
+        session._scan()
+        expect(mg.gun.mesh==mg.mesh and body[0].get_surface_override_material(0)==body[1],"restore model")
+        expect(game.audio.gunfire==stock and u.gunners.is_empty() and u.rigs.is_empty(),"restore audio or faction")
+        if other_gunner:
+            session.sides.append(other_gunner.team)
+            session._scan()
+            var other_mg = u.gunners.get(other_gunner.get_instance_id())
+            game.audio.enabled = true
+            expect(other_mg and u.mg3_router and game.audio.gunfire.shot(other_gunner,at,Game.Sfx.SHOT,0) and other_mg.sequence==1,"MG3 on second team")
+            expect(not u._mg3_shot(s,at),"non-Bundeswehr shot intercepted")
+            game.audio.enabled = enabled
+            session.sides.clear()
+        session.sides.append(0)
+        session._scan()
+        expect(u.gunners.has(id) and u.rigs.has(id),"refit after faction change")
+    # Exercise role changes for support roles absent from the squad cards.
+    if rifle:
+        var base = session.kits_by_id[rifle.get_instance_id()].base
+        for kind in session.profiles.ROLES:
+            if roles.has(kind):continue
+            rifle.cls = SoldierClass.make(kind)
+            session._fit(rifle)
+            var rig = u.rigs.get(rifle.get_instance_id())
+            expect(rig and rig.gun==null and rig.clothes[0][0].get_active_material(0)==rig.clothes[0][2],"role change "+str(kind))
+            print("BW_INFANTRY role change ",SoldierClass.Kind.find_key(kind))
+        rifle.cls = base
+        session._fit(rifle)
+    if failures==0:print("BW_INFANTRY_OK")
+    get_tree().quit(0 if failures==0 else 1)

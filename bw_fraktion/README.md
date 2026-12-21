@@ -62,7 +62,7 @@ Getestet ohne den früheren Bundeswehr-Ordner und ohne sichtbares Spielfenster. 
 1. In F9 prüfen, ob „Bundeswehr“ aktiviert ist.
 2. Im Hauptmenü **Single Player → Skirmish RTS** wählen und eine Karte öffnen. Bei einem normalen Gefecht mit zwei Seiten erscheint **BUNDESWEHR** unter REBELS.
 3. **BUNDESWEHR** wählen und für einen direkten Vergleich bei **Enemy** auf **BLUFOR** stellen. Alternativ als BLUFOR spielen und bei **Enemy** nach BLUFOR noch einmal klicken, um gegen BUNDESWEHR zu spielen.
-4. Eine Kaserne und eine Fabrik errichten. **G36 SQUAD** ist die Standard-Schützengruppe. Nur Soldaten der Klasse RIFLEMAN bekommen G36 und Flecktarn, auch in gemischten Gruppen. Spezialisten behalten ihre Ausrüstung. **MARDER 1A3** belegt den Platz des M2A3.
+4. Eine Kaserne und eine Fabrik errichten. **G36 SQUAD** ist die Standard-Schützengruppe. Die gesamte Bundeswehr-Infanterie trägt Flecktarn. Gewehrschützen tragen das G36, MG-Schützen das MG3. **MARDER 1A3** belegt den Platz des M2A3.
 5. Mit einer neuen normalen BLUFOR-Partie lässt sich das Original vergleichen.
 
 ## Phase 2 · Fahrzeuge
@@ -89,7 +89,7 @@ Die Bundeswehr lässt den MARS für Spieler und KI zu. Die Kaufentscheidung trif
 
 ## Phase 1 · Grundlage
 
-Der G36-Schütze in Flecktarn und der Marder 1A3 bleiben erhalten. Spezialisten behalten ihre Ausrüstung, auch in gemischten Gruppen.
+Alle 18 Infanterieklassen tragen Flecktarn, auch in gemischten Gruppen. Beim tragbaren MG ersetzen das MG3-Modell und acht Schussaufnahmen das Standardmodell und den Originalton. Waffenwerte, Munition und Spezialausrüstung bleiben unverändert. Lafetten und Fahrzeugwaffen sind davon ausgenommen.
 
 - `catalog.gd` enthält den einmalig übernommenen Stand von Defilade 0.1.256. Die Listen `SHOP` und `AI` regeln getrennt die Kaufkarten und die Bestellungen des RTS-Kommandeurs. Beide nutzen dieselben Bundeswehr-Grundpreise. Rabatte gelten je nach Team und Einheit wie bisher. Der Marder kostet fest 358 Ressourcen.
 - `profiles.gd` enthält die Werte der 18 Infanterieklassen und des Marder-MG. Jedes Mitglied des Bundeswehr-Teams erhält ein eigenes Profil. Individuelle Ausrüstung und bereits verbrauchte Munition bleiben erhalten. Für Änderungen nur am G36 den Eintrag `SoldierClass.Kind.RIFLEMAN` in `ROLES` bearbeiten. `BASE` ist die gemeinsame Grundlage aller Profile.
