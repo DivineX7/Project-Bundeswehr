@@ -4,7 +4,7 @@ extends RefCounted
 # spawn listeners, balancing, shop hooks or shared WEST icon replacements.
 const V=Vehicle.Kind
 const MODELS={
-    V.APC:"Fuchs.glb",V.MAXXPRO:"Dingo.glb",V.TRUCK:"Zetros.glb",
+    V.AMMO:"Fuchs.glb",V.APC:"Fuchs.glb",V.MAXXPRO:"Dingo.glb",V.TRUCK:"Zetros.glb",
     V.ARTILLERY:"PzH2000.glb",V.GRAD:"MARS.glb"
 }
 var session
@@ -12,6 +12,8 @@ var cards
 var mounts
 var parts := {}
 var models := {}
+const PAINTED=[V.LEOPARD,V.SAM,V.EXCAVATOR]
+var digger
 var planes
 var tree
 
@@ -66,7 +68,11 @@ func start(owner):
     cards=library.new()
     cards.setup(owner.api)
     mounts=visual.new()
+    var paint=owner.api.load_script("components/digger.gd")
+    if not paint:return false
+    digger=paint.new()
     for kind in cards.by_kind:
+        if kind in PAINTED:continue
         var spec=cards.CARDS[cards.by_kind[kind]]
         var service=owner.service(spec[1])
         var script=service.load_script("main.gd")
@@ -127,6 +133,11 @@ func _prepare(p,kind,a):
             p.game=game.new()
             var source=a.load_gltf("Tiger.glb")
             if source:p.template=model.new().build(source)
+        V.ARTILLERY:
+            var range_script=a.load_script("range.gd")
+            if not range_script:return false
+            p.artillery_range=range_script.new()
+            p.template=a.load_gltf(MODELS[kind])
         V.TRUCK:
             var match_truck=a.load_script("game.gd")
             if not match_truck:return false
@@ -147,8 +158,16 @@ func _plane(model):
 
 func fit(v):
     var kind=v.kind
-    if not parts.has(kind) or not session.owns(v.team):return
+    if not session.owns(v.team):return
     var id=v.get_instance_id()
+    if kind in PAINTED:
+        if kind==V.EXCAVATOR:
+            if not digger.painted.has(id):digger._attach(v)
+        elif v.has_node("Model/Sprung/Hull") and (kind==V.LEOPARD or session.vehicle._is_gepard(v)):
+            session.vehicle._paint_vehicle(v,id,kind==V.SAM)
+        models[id]=kind
+        return
+    if not parts.has(kind):return
     if models.has(id):return
     var p=parts[kind]
     match kind:
@@ -172,16 +191,33 @@ func _valid(r,k):
         V.TRUCK:return parts[k]._eligible(r.v)
     return true
 
+# The component is kept outside the tree to avoid global stock vehicle hooks.
+func physics(dt):
+    var p=parts.get(V.ARTILLERY)
+    if not is_instance_valid(p) or p.rigs.is_empty():return
+    var offline=not session.api.is_online_mp()
+    for r in p.rigs.values():
+        if _valid(r,V.ARTILLERY):
+            p.step(r,dt,offline)
+
 func tick(dt):
+    var active={}
     for id in models.keys():
         var k=models[id]
+        if k in PAINTED:
+            var v=instance_from_id(id)
+            if is_instance_valid(v) and v.is_inside_tree() and not v.dead and v.kind==k and session.owns(v.team):
+                active[id]=true
+            else:
+                _remove(id)
+            continue
         var p=parts[k]
         var r=p.rigs[id]
         if not _valid(r,k):
             _remove(id)
             continue
         match k:
-            V.ARTILLERY:p._pose(r,dt)
+            V.ARTILLERY:continue # Updated during physics.
             V.APACHE:mounts.turn_tiger(r)
             V.BLACKHAWK:
                 r.main.rotation.y=r.f._rotor.rotation.y
@@ -190,6 +226,7 @@ func tick(dt):
                 mounts.detail(p,r)
                 p._animate(r,dt)
             _:p._animate(r,dt)
+    session.vehicle._clear_leopards(active)
     var cmd=session.game.command
     var own=is_instance_valid(cmd) and (session.sandbox_mode or (session.owns(cmd.team) and not cmd.spectating))
     cards.selection(cmd if own else null,models)
@@ -197,6 +234,10 @@ func tick(dt):
 
 func _remove(id):
     var k=models[id]
+    if k in PAINTED:
+        if k==V.EXCAVATOR and digger.painted.has(id):digger._remove(id)
+        models.erase(id)
+        return
     var p=parts[k]
     match k:
         V.APACHE:mounts.remove_tiger(p,id)

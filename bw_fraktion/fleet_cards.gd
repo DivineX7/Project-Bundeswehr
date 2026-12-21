@@ -6,6 +6,10 @@ const T = CommandLayer.Tool
 const V = Vehicle.Kind
 # Title, bundle directory, picture, hull. Support actions keep their own function.
 const CARDS := {
+    T.AMMO_TRUCK:["Ammo Truck","fuchs","FuchsAmmo.png",V.AMMO],
+    T.LEOPARD:["Leopard 2A7V","marder_test","Leopard-Icon.png",V.LEOPARD],
+    T.SAM:["Gepard","","",V.SAM],
+    T.EXCAVATOR:["Digger","","",V.EXCAVATOR],
     T.APC:["TPz Fuchs","fuchs","Fuchs.png",V.APC],
     T.STRYKER:["Patria 6x6","patria","Patria.png",V.STRYKER],
     T.MAXXPRO:["Dingo 2","dingo","Dingo.png",V.MAXXPRO],
@@ -20,6 +24,7 @@ const CARDS := {
     T.NAPALM:["Napalm","tornado","Tornado-Icon.png",-1]
 }
 
+var painter
 var api
 var by_kind := {}
 var textures := {}
@@ -35,6 +40,12 @@ func setup(a):
         if kind>=0:by_kind[kind]=tool
 
 func icon(t):
+    if t in [T.SAM,T.EXCAVATOR]:
+        if not painter:
+            var script=api.load_script("components/marder_test/display.gd")
+            if not script:return null
+            painter=script.new()
+        return painter.native_icon(t)
     var row=CARDS[t]
     var file=row[1]+"/"+row[2]
     if not textures.has(file):

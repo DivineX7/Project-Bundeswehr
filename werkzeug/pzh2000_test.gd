@@ -1,5 +1,6 @@
 extends SceneTree
-const DIR = "res://../pzh2000_test/"
+var faction := "--fraktion" in OS.get_cmdline_user_args()
+var DIR = "res://../bw_fraktion/components/pzh2000_test/" if faction else "res://../pzh2000_test/"
 const Gun=preload("res://pzh2000_mock_gun.gd").Gun
 class Hull extends CharacterBody3D:
     enum Kind {OTHER,ARTILLERY}
@@ -90,7 +91,8 @@ class Figures extends RefCounted:
 func get_vehicles(): return [v]
 func get_game(): return game
 func get_player_team(): return 0
-func is_in_match(): return true
+# The faction stays active during multiplayer matches and resets in the lobby.
+func is_in_match(): return not (faction and online)
 func is_online_mp(): return online
 func log_info(s): print(s)
 func log_error(s): push_error(s)

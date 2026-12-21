@@ -109,30 +109,7 @@ func artillery(p,v):
     var rig=launcher.get("rig") if is_instance_valid(launcher) else null
     if not is_instance_valid(rig) or not rig.has_method("hitch_now") or not rig.valid() or not is_instance_valid(rig.get("_muzzle")) or not is_instance_valid(rig.get("_breech")):return
 
-    var stock := {}
-    for m in rig.root.find_children("*","MeshInstance3D",true,false):
-        stock[m] = m.layers
-    if stock.is_empty():
-        return
-    var r = p._build(v)
-    if r.is_empty():
-        p.failed = true
-        p.api.log_error("Unerwartete GLB-Struktur")
-        return
-    r.v = v
-    r.rig = rig
-    r.stock = stock
-    r.old_tip = rig._muzzle
-    r.old_rear = rig._breech
-    r.rounds = v.launcher.rounds
-    r.packed = p._enum_value(v.launcher,"Stance","PACKED")
-    r.packing = p._enum_value(v.launcher,"Stance","PACKING")
-    p._pose(r,0.0)
-    for m in stock:
-        m.layers = 0
-    rig._muzzle = r.tip
-    rig._breech = r.rear
-    p.rigs[v.get_instance_id()] = r
+    if not v.has_meta("ctd_d30"):p._attach(v,rig)
 
 func mars(p,v):
     var model = v.get_node_or_null("Model")

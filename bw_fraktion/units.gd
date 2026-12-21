@@ -17,6 +17,7 @@ var hud
 var kits_by_id := {}
 var card_orig := {}
 var next_scan := 0.0
+var wiesel
 var fleet
 var portraits
 var catalog
@@ -95,6 +96,13 @@ func start(a,g,side,selected: Array = []):
     if not vehicles:return false
     fleet=vehicles.new()
     if not fleet.start(self):return false
+    var carriers=service("wiesel").load_script("main.gd")
+    if not carriers:return false
+    wiesel=carriers.new()
+    add_child(wiesel)
+    if not wiesel.setup(self):
+        api.log_error("Wiesel setup failed.")
+        return false
     var gallery=api.load_script("portraits.gd")
     if not gallery:return false
     portraits=gallery.new()
@@ -126,6 +134,7 @@ func _fit(n):
         return
     var id=n.get_instance_id()
     if n is Vehicle:
+        if n.kind==Vehicle.Kind.BRADLEY and (vehicle._rigs.has(id) or (wiesel and wiesel.classify(n))):return
         if fleet:fleet.fit(n)
         if n.kind==Vehicle.Kind.BRADLEY and n.get_script()==Vehicle and vehicle._wanted and not vehicle._rigs.has(id) and not n.has_meta(&"bw_unit_id"):
             vehicle._fit(n)
@@ -175,6 +184,10 @@ func _scan():
     for s in game.soldiers:
         if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
 
+func _physics_process(delta):
+    if fleet and not is_queued_for_deletion() and not get_tree().paused and api.is_in_match():
+        fleet.physics(delta)
+
 func tick(delta):
     next_scan-=delta
     if next_scan<=0.0:
@@ -182,6 +195,7 @@ func tick(delta):
         _scan()
     vehicle._process(delta)
     fleet.tick(delta)
+    wiesel.tick(delta)
     var cmd=game.command
     portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
@@ -220,6 +234,7 @@ func stop():
     _team_names(true)
     if is_instance_valid(game) and game.child_entered_tree.is_connected(_entered):
         game.child_entered_tree.disconnect(_entered)
+    if wiesel:wiesel.close()
     if portraits:portraits.close()
     if fleet:fleet.stop()
     game=null
@@ -243,4 +258,5 @@ func stop():
 
 func _exit_tree():
     # An immediate game exit bypasses the normal end-of-match callback.
+    if is_instance_valid(wiesel) and not wiesel.models.is_empty():wiesel.close()
     if fleet:fleet.dispose()

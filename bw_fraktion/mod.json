@@ -1,9 +1,9 @@
 {
   "id": "bw_fraktion",
   "name": "Bundeswehr",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "author": "Divine",
   "priority": 165,
   "entry": "main.gd",
-  "description": "Einzelspieler und Multiplayer · Skirmish RTS und Sandbox. G36, Marder, Fuchs, Patria, Dingo, Zetros, PzH 2000, Tiger, NH90, Tornado und MARS. Alle Bundeswehr-Dateien enthalten. Benötigt DefiladeSE. Call to Defilade ausgeschaltet lassen."
+  "description": "Einzelspieler und Multiplayer · Skirmish RTS und Sandbox. G36, Wiesel MK20 und TOW, Marder, Leopard, Gepard, Digger, Fuchs, Patria, Dingo, Zetros, PzH 2000, Tiger, NH90, Tornado und MARS. Alle Bundeswehr-Dateien enthalten. Benötigt DefiladeSE. Call to Defilade ausgeschaltet lassen."
 }

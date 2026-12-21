@@ -24,9 +24,15 @@ var display
 var battle
 var network
 var lobby_edit := false
+var wiesel
+var counts={}
 
 func setup(service):
     api=service
+    var picker_script=api.load_script("components/wiesel/sandbox.gd")
+    if picker_script:
+        wiesel=picker_script.new()
+        wiesel.setup(api)
     var library=api.load_script("fleet_cards.gd")
     if library:
         fleet=library.new()
@@ -126,7 +132,8 @@ func _start(_spectate):
         if side<battle.factions.size() and battle.factions[side]==BLUE:
             if network:mask|=1<<side
             elif not api.is_online_mp():pending.append(side)
-    if network:network.save_sandbox(lobby_edit,mask)
+    counts=wiesel.counts() if wiesel and wiesel.picker==picker else {}
+    if network:network.save_sandbox(lobby_edit,mask,counts)
 
 func menu_tick(g,allowed,mp):
     var m=g.get("tester_menu")
@@ -177,6 +184,7 @@ func _picker_view():
     for side in chosen:
         if side<picker._cards.size():_cards(picker._cards[side],keep)
     _restore_cards(keep)
+    if wiesel:wiesel.refresh(picker,chosen)
 
 # AutoBattle has a real, networked GRAD column. Ask the game to build
 # that card only for this side. Restore the exact table before returning.
@@ -249,6 +257,7 @@ func _restore_cards(keep):
         c.queue_redraw()
 
 func _leave_picker():
+    if wiesel:wiesel.close()
     if is_instance_valid(picker) and picker.start_pressed.is_connected(_start):
         picker.start_pressed.disconnect(_start)
     for t in tabs:

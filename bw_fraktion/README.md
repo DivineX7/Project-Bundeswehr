@@ -1,6 +1,6 @@
-# Bundeswehr 0.6.1
+# Bundeswehr 0.6.2
 
-Für Defilade 0.1.256 mit DefiladeSE 1.1.3.
+Für Defilade 0.1.261 mit DefiladeSE 1.1.3.
 
 ## Phase 3 · Installation
 
@@ -8,12 +8,12 @@ Für Defilade 0.1.256 mit DefiladeSE 1.1.3.
 2. Der frühere Ordner `mods/bundeswehr` wird nicht mehr benötigt. Eine vorhandene Kopie kann außerhalb von `mods` aufbewahrt werden.
 3. Das Spiel starten und in F9 **Bundeswehr** aktivieren. Call to Defilade und eine eventuell noch installierte alte Bundeswehr-Mod ausgeschaltet lassen.
 
-Die elf Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die benötigten Modelle, Texturen, Sounds, Skripte und Quellenangaben. Die dortigen Hinweise und README-Dateien stammen aus den jeweiligen Originalmodulen. Für die Installation gilt ausschließlich die Anleitung hier. Die Fraktionsauswahl und die Spielwerte bleiben auf dem Stand von 0.5.0.
+Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die benötigten Modelle, Texturen, Sounds, Skripte und Quellenangaben. Die dortigen Hinweise und README-Dateien stammen aus den jeweiligen Originalmodulen. Für die Installation gilt ausschließlich die Anleitung hier.
 
 ## Multiplayer
 
 1. Alle Teilnehmer brauchen dieselbe Spielversion, dieselbe DefiladeSE-Version und den vollständigen Ordner `mods/bw_fraktion` in derselben Version.
-2. Vor dem Verbinden in F9 **Bundeswehr v0.6.1** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
+2. Vor dem Verbinden in F9 **Bundeswehr v0.6.2** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
 3. Bei einer direkten Verbindung wählt der Host **BUNDESWEHR** in der Fraktionswahl nach der Karte. Über **Enemy** folgt die Bundeswehr nach BLUFOR.
 4. Zum Vergleich die erste Seite auf BUNDESWEHR und die zweite auf BLUFOR setzen. Der Client übernimmt die Einstellung beim Spielstart. Die Auswahl betrifft das ganze Team. Das andere Team behält bei WEST seine Originaleinheiten.
 5. In der Steam-Lobby für **Skirmish RTS** klickt der Lobby-Besitzer unter **MATCH** auf **West** oder **East**. Die Reihenfolge ist BLUE → RED → REBELS → BUNDESWEHR → BLUE. Beide Seiten lassen sich unabhängig wählen. Bei **West RED** zweimal auf West klicken. Die Teamüberschrift bestätigt die Auswahl. **Your colour** regelt die Spielerfarbe.
@@ -21,9 +21,19 @@ Die elf Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die
 
 Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
 
-### Änderungen in 0.6.1
+### Fahrzeuge in 0.6.2
 
-Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.1 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
+In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 143 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 197 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
+
+Die **PzH 2000** lädt intern nach. Zum Feuern steigen keine Geschützbediener aus. Die Reichweite für manuelle Feueraufträge beträgt 650 Spieleinheiten. Die Fahrhilfe unterstützt Fahrbefehle. Automatisches Direktfeuer ist auf den Einzelspieler beschränkt.
+
+Pro Fabrik ist ein Wiesel-Auftrag möglich. Ein zweiter Klick auf dieselbe Karte bricht ihn ab. Reguläre Aufträge haben Vorrang. Ohne Versorgung pausiert der Bau. Der Host prüft Zugehörigkeit, Platz und verfügbare Mittel und bucht erst bei Auslieferung ab. Der Auftrag entfällt, wenn die Voraussetzungen dann fehlen.
+
+In der Sandbox wählt der Host die Varianten in der Armeeaufstellung. Die beiden Wiesel teilen sich das Fahrzeuglimit mit dem Marder. Die Aufteilung gehört zur aktuellen Aufstellung. Für Partien mit diesen Fahrzeugen neue Spielstände verwenden. Das erneute Laden umgebauter Fahrzeuge ist nicht abgesichert.
+
+### Versionsprüfung seit 0.6.1
+
+Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.2 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
 
 Das Marder-MG3 zählt jeden abgegebenen Schuss einschließlich Fehlschüssen. Der Host berechnet Treffer, Feuerpausen und Nachladen. `mg3_sync.gd` übermittelt Gurt, Reserve und Nachladestatus an die Clients des eigenen Teams. Die erste Übertragung nach dem Beitritt spielt frühere Schüsse nicht nach. Die Mod nutzt dafür Nachricht 116 unter Defilade 0.1.256. Ist diese Nummer bereits belegt, bleibt der vorhandene Empfänger erhalten und die Mod protokolliert eine Warnung.
 
@@ -63,11 +73,11 @@ Die Bundeswehr verwendet die vorhandenen Einheitenplätze und die Modelle aus `c
 | A-10 Strike | Tornado IDS |
 | Zusätzlicher Raketenwerfer | MARS |
 
-Die Modelle, Animationen und Bilder sind an die gewählte Seite gebunden. Der Zetros ersetzt geschlossene Versorgungslaster. Der Ammo Truck bleibt beim alten Modell. Die Luftunterstützung behält ihre Einsatzarten und nutzt bei konventionellen Einsätzen den Tornado. Der MARS nutzt den vorhandenen GRAD-Platz für Raketenartillerie und kostet im RTS 1.200 Ressourcen. Die Fabrik benötigt weiterhin die regulären Voraussetzungen.
+Die Modelle, Animationen und Bilder sind an die gewählte Seite gebunden. Der Zetros ersetzt geschlossene Versorgungslaster. Der Ammo Truck nutzt den Fuchs mit einem eigenen Bild und behält seine Versorgungsfunktion. Leopard 2A7V, Gepard und Digger erhalten ihre Bundeswehr-Tarnung. Die Luftunterstützung behält ihre Einsatzarten und nutzt bei konventionellen Einsätzen den Tornado. Der MARS nutzt den vorhandenen GRAD-Platz für Raketenartillerie und kostet im RTS 1.200 Ressourcen. Die Fabrik benötigt weiterhin die regulären Voraussetzungen.
 
 Defilade deutet einen Raketenwerfer bei BLUE normalerweise als Haubitze. Während des unmittelbaren Aufbaus der Bundeswehr-Karten und beim Erzeugen des Raketenwerfers ergänzt die Mod die Zuordnung für BLUE kurzzeitig und stellt sie noch im selben Aufruf wieder her. Die ursprüngliche Liste bleibt erhalten.
 
-Die KI behält ihre bisherigen Einkaufsregeln. Der MARS wird der Spielerauswahl hinzugefügt. Die Mod übernimmt keine nachträglichen Änderungen an Feuerkraft, Munitionsvorräten, Reichweiten, Flugverhalten oder Infanteriewerten aus der früheren Bundeswehr-Mod.
+Die KI behält ihre bisherigen Einkaufsregeln. Der MARS wird der Spielerauswahl hinzugefügt. Für die PzH und die beiden Wiesel gelten die oben beschriebenen Funktionen. Die übrigen Einheiten behalten das Balancing der Fraktionsmod.
 
 ## Phase 1 · Grundlage
 
