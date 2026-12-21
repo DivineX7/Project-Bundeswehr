@@ -148,13 +148,15 @@ func _fit(n):
     if old and old.kit!=n.cls:
         _release(id)
         old=null
-    if not old:
-        var kit=profiles.make_kit(n.cls)
-        kits_by_id[id]={"body":n,"base":n.cls,"kit":kit}
+    var handheld=uniform.handheld_mg(n)
+    if not old or old.handheld!=handheld:
+        # Rebuild from the original profile when mounting or leaving a gun.
+        var base=old.base if old else n.cls
+        var kit=profiles.make_kit(base,handheld)
+        kits_by_id[id]={"body":n,"base":base,"kit":kit,"handheld":handheld}
         n.cls=kit
-    # Keep the faction's existing kits. Only the handheld weapon meshes change.
     var rifle=n.cls.kind==SoldierClass.Kind.RIFLEMAN
-    if uniform.handheld_mg(n):
+    if handheld:
         uniform._fit_mg3(n,id)
     elif uniform.gunners.has(id):
         uniform._restore_mg3(id)

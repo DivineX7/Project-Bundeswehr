@@ -352,16 +352,23 @@ func _restore_audio():
     mg3_router = null
     mg3_original = null
 
+# Variant B uses seven single attacks. The old double-hit take 1 stays out.
+const MG3_ORDER := [4,7,3,5,8,2,6,3,8,4,6,5,2,7]
+
 func _ensure_audio():
     if gunners.is_empty():
         return
     if not mg3_audio_checked:
         mg3_audio_checked = true
-        for i in range(1, 9):
+        var clips := {}
+        for i in range(2, 9):
             var sample := api.load_audio("sounds/MG3-B-%d.wav" % i) as AudioStreamWAV
             if sample:
                 sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
-                mg3_samples.append(sample)
+                clips[i] = sample
+        for i in MG3_ORDER:
+            if clips.has(i):
+                mg3_samples.append(clips[i])
         if mg3_samples.is_empty():
             api.log_warn("MG3-Sounds fehlen. Originalton bleibt aktiv.")
     if mg3_samples.is_empty():
@@ -404,7 +411,8 @@ func _mg3_shot(s, origin: Vector3) -> bool:
             speaker = voice
             break
     if not speaker:
-        if r.voices.size() >= 9:
+        # Allow the 551 ms tails to finish at 20 shots per second.
+        if r.voices.size() >= 12:
             speaker = r.voices.pop_front()
             speaker.stop()
         else:
@@ -417,6 +425,12 @@ func _mg3_shot(s, origin: Vector3) -> bool:
             add_child(speaker)
         r.voices.append(speaker)
     speaker.global_position = origin
+    # Vary the opening of each burst without playing extra shots.
+    var now := Time.get_ticks_msec()
+    if r.last_shot >= 0 and now-r.last_shot > 300:
+        r.start = (r.start + 3) % mg3_samples.size()
+        r.sequence = r.start
+    r.last_shot = now
     speaker.stream = mg3_samples[r.sequence]
     r.sequence = (r.sequence + 1) % mg3_samples.size()
     speaker.play()
@@ -449,6 +463,8 @@ func _fit_mg3(s, id):
     gun.transform = gun.transform * MG3_POSE
     gunners[id].voices = []
     gunners[id].sequence = 0
+    gunners[id].start = 0
+    gunners[id].last_shot = -1
     _ensure_audio()
 
 func _restore_mg3(id):

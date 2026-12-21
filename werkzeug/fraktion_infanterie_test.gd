@@ -18,6 +18,17 @@ func expect(ok, message):
         failures += 1
         print("BW_INFANTRY_FAIL ",message)
 
+func check_mg3(session, s):
+    var base = session.kits_by_id[s.get_instance_id()].base
+    var previous = session.profiles.make_kit(base,false)
+    var kit = s.cls
+    expect(is_equal_approx(kit.fire_interval,0.05),"MG3 cadence")
+    expect(is_equal_approx(kit.damage/kit.fire_interval,previous.damage/previous.fire_interval),"MG3 ground DPS")
+    expect(is_equal_approx(kit.air_damage/kit.fire_interval,previous.air_damage/previous.fire_interval),"MG3 air DPS")
+    for key in ["burst_lo","burst_hi","mag_size","mags","reload_time","spread","suppression_weight"]:
+        expect(kit.get(key)==previous.get(key),"MG3 changed "+key)
+    print("BW_INFANTRY MG3 interval=",kit.fire_interval," damage=",kit.damage," DPS=",kit.damage/kit.fire_interval)
+
 func check_cards(session):
     var bar = game.command._rts_sidebar
     var u = session.uniform
@@ -62,6 +73,17 @@ func check():
     await get_tree().create_timer(2).timeout
     var session = bw.active
     var u = session.uniform
+    var standard = SoldierClass.make(SoldierClass.Kind.LMG)
+    var portable = session.profiles.make_kit(standard,true)
+    var mounted = session.profiles.make_kit(standard,false)
+    expect(is_equal_approx(portable.damage,11.2) and is_equal_approx(portable.fire_interval,0.05),"standard MG3")
+    expect(is_equal_approx(mounted.damage,16.8) and is_equal_approx(mounted.fire_interval,0.075),"mounted LMG")
+    var coax = session.profiles.mg_kit()
+    expect(is_equal_approx(coax.fire_interval,0.088) and is_equal_approx(coax.damage,21.0),"Marder MG3 changed")
+    standard.damage = 18.0
+    standard.fire_interval = 0.06
+    var special = session.profiles.make_kit(standard,true)
+    expect(is_equal_approx(special.damage,15.0) and is_equal_approx(special.fire_interval,0.05),"individual MG3")
     var at = game.command._nearest_own_base()+Vector3(26,0,10)
     for i in 11:
         var pos = at+Vector3(i*3,0,0)
@@ -94,12 +116,13 @@ func check():
         var mg = u.gunners.get(id)
         if s.cls.kind==SoldierClass.Kind.LMG and s.cls.foot_gunner and not s.cls.heavy_gun and not is_instance_valid(s.on_gun):
             expect(mg and mg.gun.mesh==u.mg3 and mg.mesh.resource_path.begins_with("res://Assets/models/pkm.glb::"),"missing handheld MG3")
+            check_mg3(session,s)
             if mg:gunners.append(s)
         else:
             expect(not mg, str(kind)+" unexpected MG3")
     print("BW_INFANTRY checked=",count," dressed=",u.rigs.size()," roles=",roles.keys()," MG3=",gunners.size()," other=",other)
     expect(count>=46 and gunners.size()>=3 and roles.size()>=14 and other>0,"incomplete roster")
-    expect(u.mg3_samples.size()==8 and u.mg3_router and game.audio.gunfire==u.mg3_router,"sound bank or mixer")
+    expect(u.mg3_samples.size()==14 and u.mg3_router and game.audio.gunfire==u.mg3_router,"sound bank or mixer")
     if not gunners.is_empty() and u.mg3_router:
         var s = gunners.front()
         var id = s.get_instance_id()
@@ -109,10 +132,13 @@ func check():
         var stock = u.mg3_original
         var enabled = game.audio.enabled
         game.audio.enabled = true
-        for i in 8:
-            var before = mg.sequence
-            expect(game.audio.gunfire.shot(s,at,Game.Sfx.SHOT,0),"shot not consumed")
-            expect(mg.sequence==(before+1)%8 and not mg.voices.is_empty() and mg.voices.back().stream==u.mg3_samples[before],"wrong sample")
+        for burst in 3:
+            if burst:mg.last_shot = Time.get_ticks_msec()-500
+            for i in [10,10,16][burst]:
+                var index = (burst*3+i)%14
+                expect(game.audio.gunfire.shot(s,at,Game.Sfx.SHOT,0),"shot not consumed")
+                expect(mg.sequence==(index+1)%14 and not mg.voices.is_empty() and mg.voices.back().stream==u.mg3_samples[index],"wrong sample")
+                expect(mg.voices.size()<=12 and is_equal_approx(u.mg3_samples[index].get_length(),0.551),"MG3 sample length or voice limit")
         game.audio.enabled = enabled
         session._scan()
         expect(s.cls==kit and mg.gun.mesh==u.mg3,"repeated scan changed kit or model")
@@ -121,11 +147,13 @@ func check():
         session.sides.clear()
         session._scan()
         expect(mg.gun.mesh==mg.mesh and body[0].get_surface_override_material(0)==body[1],"restore model")
+        expect(s.cls!=kit and not session.kits_by_id.has(id),"restore original gunner")
         expect(game.audio.gunfire==stock and u.gunners.is_empty() and u.rigs.is_empty(),"restore audio or faction")
         if other_gunner:
             session.sides.append(other_gunner.team)
             session._scan()
             var other_mg = u.gunners.get(other_gunner.get_instance_id())
+            check_mg3(session,other_gunner)
             game.audio.enabled = true
             expect(other_mg and u.mg3_router and game.audio.gunfire.shot(other_gunner,at,Game.Sfx.SHOT,0) and other_mg.sequence==1,"MG3 on second team")
             expect(not u._mg3_shot(s,at),"non-Bundeswehr shot intercepted")
@@ -134,6 +162,7 @@ func check():
         session.sides.append(0)
         session._scan()
         expect(u.gunners.has(id) and u.rigs.has(id),"refit after faction change")
+        check_mg3(session,s)
     # Exercise role changes for support roles absent from the squad cards.
     if rifle:
         var base = session.kits_by_id[rifle.get_instance_id()].base
