@@ -58,6 +58,7 @@ func title(t):
     return CARDS[t][0].to_upper()
 
 func description(t):
+    if t==T.ARTILLERY:return "PzH 2000 · 155 mm · 60 shells · 6 s reload · 975 range"
     return MARS_INFO if t==T.GRAD else CARDS[t][0]
 
 func _redraw(c):
@@ -127,14 +128,24 @@ func selection(cmd,models,artillery=null):
             # The stock crew holds its ready timer at 0.5 s during automatic loading.
             var left=artillery.reload_left(rig)
             var full=unit.launcher.round_gap()
-            if not fresh and arms[0].left==left and arms[0].get("full")==full:return
+            var count=unit.launcher.rounds
+            if not fresh and arms[0].left==left and arms[0].get("full")==full and vm.get("_bw_rounds")==count:return
             arms=arms.duplicate()
             arms[0]=arms[0].duplicate()
             arms[0].left=left
             arms[0].full=full
+            if arms.size()>1 and unit.launcher.has_method("configure_shell"):
+                arms[1]=arms[1].duplicate()
+                arms[1].word="%d mm" % unit.launcher.CALIBRE_MM
+                arms[1].n=count
+                arms[1].max=unit.launcher.full_rounds()
         elif not fresh:return
     vm=vm.duplicate()
-    if unit.kind==V.ARTILLERY and vm.has("arms"):vm.arms=arms
+    if unit.kind==V.ARTILLERY and vm.has("arms"):
+        vm.arms=arms
+        vm._bw_rounds=unit.launcher.rounds
+        vm.rounds=unit.launcher.rounds
+        vm.notes=description(T.ARTILLERY)
     var t=by_kind[unit.kind]
     vm._bw_fleet=true
     vm.name=CARDS[t][0]

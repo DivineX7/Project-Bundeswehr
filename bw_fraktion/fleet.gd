@@ -156,6 +156,8 @@ func _prepare(p,kind,a):
     return is_instance_valid(p.template)
 
 func _added(n):
+    if n is HeavyArtilleryShell:
+        _fit_pzh_shell.call_deferred(n)
     if n is GradRocket:
         # launch() assigns the shooter after the projectile enters the tree.
         _fit_rocket.call_deferred(n)
@@ -170,25 +172,49 @@ func _fit_rocket(rocket):
     if models.get(v.get_instance_id())!=V.GRAD or v.team!=rocket.team:return
     session.data.swap(rocket,GradRocket,MarsRocket)
 
-# Only the impacting rocket sees this adapter, and only for the duration of
+func _fit_pzh_shell(shell):
+    if not session or not is_instance_valid(shell) or shell.get_script()!=HeavyArtilleryShell:return
+    if shell.net_cosmetic or not shell.live or shell.get_meta(&"bw_calibre_mm",0)!=155:return
+    if shell._game!=session.game or not session.owns(shell.team):return
+    var v=shell.shooter
+    if not is_instance_valid(v) or not v is Vehicle or v.net_puppet or v.team!=shell.team:return
+    if models.get(v.get_instance_id())!=V.ARTILLERY:return
+    session.data.swap(shell,HeavyArtilleryShell,PzhShell)
+
+# Only the impacting projectile sees this adapter, and only for the duration of
 # its native burst. Keep the engine's hit attribution, cover, FX and network
 # events. Never apply a second blast or modify global explosion presets.
-class MarsImpact extends Node:
+class ArtilleryImpact extends Node:
     var world
+    var damage_scale:float
+
+    func _init(game,scale_damage:float):
+        world=game
+        damage_scale=scale_damage
 
     func apply_blast(at,team,source,lethal,radius,damage,armour=0.0,skip=null,fling=1.0,steel=true,sure=0.0):
-        world.apply_blast(at,team,source,lethal*1.25,radius*1.25,damage*2.0,armour,skip,fling,steel,sure)
+        world.apply_blast(at,team,source,lethal*1.25,radius*1.25,damage*damage_scale,armour,skip,fling,steel,sure)
 
     func on_explosion(at,team,normal=Vector3.UP,size=1.0,kind=0,db=0.0,shock=false,air=false,frag_seed=-1,drone=false,tint=Color.WHITE,struck=false):
         world.on_explosion(at,team,normal,size*1.5,kind,db,shock,air,frag_seed,drone,tint,struck)
+
+class PzhShell extends HeavyArtilleryShell:
+    func _burst(at: Vector3, normal: Vector3, on: Object = null) -> void:
+        if net_cosmetic or not live or not is_instance_valid(_game):
+            super._burst(at,normal,on)
+            return
+        var impact=ArtilleryImpact.new(_game,1.5)
+        _game=impact
+        super._burst(at,normal,on)
+        _game=impact.world
+        impact.free()
 
 class MarsRocket extends GradRocket:
     func _burst(at: Vector3, normal: Vector3, on: Object = null) -> void:
         if net_cosmetic or not live or not is_instance_valid(_game):
             super._burst(at,normal,on)
             return
-        var impact=MarsImpact.new()
-        impact.world=_game
+        var impact=ArtilleryImpact.new(_game,2.0)
         _game=impact
         super._burst(at,normal,on)
         _game=impact.world

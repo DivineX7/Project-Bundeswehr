@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MAX_RANGE := 650.0
+const MAX_RANGE := 975.0
 var variants := {}
 
 # CTD's ResearchFuze uses MAX_REACH in reach_max, _flat_range and
@@ -56,11 +56,15 @@ func apply_to(api,r: Dictionary):
         return
     var minimum: float = gun.reach_min()
     var previous: float = gun.reach_max()
+    var was_full: bool = gun.rounds==gun.full_rounds()
     _swap(gun,variant)
     if gun.get_script()!=variant or gun.reach_min()!=minimum or gun.reach_max()!=MAX_RANGE:
         _swap(gun,base)
         api.log_warn("PzH: ursprüngliche Reichweite wiederhergestellt")
         return
+    # Only enlarge a full stock load. Clients receive the actual count from the host.
+    if was_full and not r.v.net_puppet:
+        gun.rounds = gun.full_rounds()
     r.range_base = base
     r.range_launcher = gun
     r.direct_limit = previous
@@ -72,3 +76,5 @@ func restore(r: Dictionary):
     var gun = r.range_launcher
     if is_instance_valid(gun) and gun.get_script()==variants.get(r.range_base):
         _swap(gun,r.range_base)
+        gun.rounds = mini(gun.rounds,gun.full_rounds())
+        gun.owed = mini(gun.owed,gun.rounds)

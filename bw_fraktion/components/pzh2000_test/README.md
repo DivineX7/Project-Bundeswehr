@@ -1,8 +1,8 @@
 # Bundeswehr · Panzerhaubitze 2000 – Test 0.3.3
 
-Im westlichen RTS-Einzelspieler kostet die PzH 2000 beim Einstieg 800 Versorgungspunkte. Die Mod verwendet den Artilleriepreis des Spiels. Spielmodi mit einer eigenen festen Preisliste behalten ihren Preis.
+Der RTS-Grundpreis der PzH 2000 in der Fraktionsmod beträgt 1.200 Versorgungspunkte. Teamrabatte gelten wie bei der M119.
 
-Die maximale Reichweite manueller Artillerieaufträge beträgt 650 Spieleinheiten. Mindestreichweite, Sichtweite und automatisches Direktfeuer bleiben unverändert.
+In der Fraktionsmod trägt die PzH 60 Schuss im Kaliber 155 mm und lädt in 6 Sekunden nach. Die maximale Reichweite manueller Artillerieaufträge beträgt 975 Spieleinheiten. Mindestreichweite, Sichtweite und Reichweite des automatischen Direktfeuers bleiben unverändert. Im Vergleich zur M119 steigen der Schaden um 50 %, die Explosionsradien um 25 % und die Größe des Explosionseffekts um 50 %.
 
 Im Einzelspieler ist automatisches Direktfeuer bei Stillstand voreingestellt. Ein eigener Fahrbefehl, ein laufender Artillerieauftrag und die direkte Spielersteuerung haben Vorrang. Danach sucht die PzH selbstständig wieder Ziele. Sie fährt keinem Gegner hinterher.
 
@@ -15,6 +15,8 @@ Das Symbol über dem Fahrzeug und in der Einheitenleiste verwendet eine aus der 
 Turm und Rohr bewegen sich beim Zielen und beim Wechsel in Fahrstellung gleichzeitig. Der Turm dreht mit maximal 45°/s, das Rohr hebt und senkt sich mit maximal 22°/s. Beide Achsen beschleunigen und bremsen separat. Die Ladeautomatik kann währenddessen arbeiten.
 
 Die PzH verwendet eine interne Ladeautomatik. Die zwei Bediener der gezogenen Haubitze müssen zum Laden nicht aussteigen. Die Fahrzeugbesatzung bleibt separat. Das Spiel verwaltet weiterhin Munition und Feueraufträge. Die ersten beiden Schüsse je Fahrzeug nach Aktivierung werden mit der Zahl externer Bediener im DefiladeSE-Protokoll vermerkt.
+
+## Historische Hinweise zur eigenständigen Testmod
 
 Eigenständige Einzelspieler-Mod für DefiladeSE. Nach Spielstart unter F9 als „Bundeswehr · Panzerhaubitze 2000 (Test)“ zu finden. Im Einzelspieler heißt die westliche M119 auf den Kaufkarten „PzH 2000“.
 

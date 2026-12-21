@@ -168,11 +168,11 @@ func _attach(v,rig):
     r.stock = stock
     r.old_tip = rig._muzzle
     r.old_rear = rig._breech
-    r.rounds = v.launcher.rounds
     r.packed = _enum_value(v.launcher,"Stance","PACKED")
     r.packing = _enum_value(v.launcher,"Stance","PACKING")
     if artillery_range:
         artillery_range.apply_to(api,r)
+    r.rounds = v.launcher.rounds
     _pose(r,0.0)
     for m in stock:
         m.layers = 0

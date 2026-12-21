@@ -3,14 +3,18 @@ extends RefCounted
 func sight(v) -> float:
     return FogEyes.hull(v)
 
-# Same projectile and effects as the M119. No call to order_to or fire_mission.
+# Share the launcher's ammunition without issuing a fire mission.
 func shoot(g,v,origin:Vector3,at:Vector3,bore:Vector3) -> bool:
     var velocity:Vector3 = GradRocket.solve(origin,at,asin(clampf(bore.y,-1.0,1.0)))
     if not velocity.is_finite() or velocity.is_zero_approx():
         return false
     var shell := HeavyArtilleryShell.new()
-    shell.calibre = HowitzerLauncher.M119_CALIBRE
-    shell.howitzer = true
+    if g.has_method("configure_shell"):
+        g.configure_shell(shell)
+    else:
+        # A third-party launcher may have kept its stock script.
+        shell.calibre = HowitzerLauncher.M119_CALIBRE
+        shell.howitzer = true
     v.game.add_child(shell)
     shell.launch(v.game,v,v.team,origin,velocity)
     g.fired += 1
