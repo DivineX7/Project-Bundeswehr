@@ -229,7 +229,7 @@ func _cards(row,keep):
             var tip="Marder 1A3 · 20 mm, MG3 und MILAN" if tool==IFV else "Gewehrschütze · G36 und Flecktarn"
             if vehicle:
                 title=fleet.title(tool)
-                tip=fleet.CARDS[tool][0]
+                tip=fleet.description(tool)
             edited[c]={"base":c.card,"copy":copy,"tex":c.tex,"image":c._pic.tex,"tooltip":c.tooltip_text,"art":tex,"title":title,"tip":tip}
             c.card=copy
         var r=edited[c]
