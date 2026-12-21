@@ -1,5 +1,9 @@
 extends Node
 
+const REPO_URL = "https://github.com/DivineX7/Defilade-Bundeswehr"
+const RELEASE_URL = REPO_URL + "/releases/latest"
+const ISSUES_URL = REPO_URL + "/issues"
+
 # The engine only sees BLUE. Keep the two roles separate even in BLUE vs BLUE.
 var api
 var menu
@@ -24,6 +28,7 @@ var connections := []
 
 func _mod_init(a):
     api=a
+    _register_info()
     process_mode=Node.PROCESS_MODE_ALWAYS
     process_priority=1100
     session_script=api.load_script("units.gd")
@@ -40,6 +45,16 @@ func _mod_init(a):
         mp.setup(api)
     _update_menu(api.get_game())
     api.log_info("Fraktionstest bereit. Einzelspieler und MP · RTS / Sandbox.")
+
+func _register_info():
+    api.register_setting("github", {
+        "type": "action", "label": "Get latest version", "description": RELEASE_URL,
+        "callback": func(_pressed): OS.shell_open(RELEASE_URL)
+    })
+    api.register_setting("issues", {
+        "type": "action", "label": "Report a bug", "description": ISSUES_URL,
+        "callback": func(_pressed): OS.shell_open(ISSUES_URL)
+    })
 
 func _conflict():
     var mods=api.get_se().mods

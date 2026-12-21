@@ -1,4 +1,4 @@
-# Bundeswehr – Fraktionstest 0.6.1
+# Bundeswehr 0.6.1
 
 Für Defilade 0.1.256 mit DefiladeSE 1.1.3.
 
@@ -6,14 +6,14 @@ Für Defilade 0.1.256 mit DefiladeSE 1.1.3.
 
 1. Das Spiel schließen. Den vollständigen Ordner `bw_fraktion` unter `Defilade/mods` ablegen. Die Datei `mod.json` liegt direkt in `mods/bw_fraktion`.
 2. Der frühere Ordner `mods/bundeswehr` wird nicht mehr benötigt. Eine vorhandene Kopie kann außerhalb von `mods` aufbewahrt werden.
-3. Das Spiel starten und in F9 **Bundeswehr – Fraktionstest** aktivieren. Call to Defilade und eine eventuell noch installierte alte Bundeswehr-Mod ausgeschaltet lassen.
+3. Das Spiel starten und in F9 **Bundeswehr** aktivieren. Call to Defilade und eine eventuell noch installierte alte Bundeswehr-Mod ausgeschaltet lassen.
 
 Die elf Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die benötigten Modelle, Texturen, Sounds, Skripte und Quellenangaben. Die dortigen Hinweise und README-Dateien stammen aus den jeweiligen Originalmodulen. Für die Installation gilt ausschließlich die Anleitung hier. Die Fraktionsauswahl und die Spielwerte bleiben auf dem Stand von 0.5.0.
 
 ## Multiplayer
 
 1. Alle Teilnehmer brauchen dieselbe Spielversion, dieselbe DefiladeSE-Version und den vollständigen Ordner `mods/bw_fraktion` in derselben Version.
-2. Vor dem Verbinden in F9 **Bundeswehr – Fraktionstest 0.6.1** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
+2. Vor dem Verbinden in F9 **Bundeswehr v0.6.1** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
 3. Bei einer direkten Verbindung wählt der Host **BUNDESWEHR** in der Fraktionswahl nach der Karte. Über **Enemy** folgt die Bundeswehr nach BLUFOR.
 4. Zum Vergleich die erste Seite auf BUNDESWEHR und die zweite auf BLUFOR setzen. Der Client übernimmt die Einstellung beim Spielstart. Die Auswahl betrifft das ganze Team. Das andere Team behält bei WEST seine Originaleinheiten.
 5. In der Steam-Lobby für **Skirmish RTS** klickt der Lobby-Besitzer unter **MATCH** auf **West** oder **East**. Die Reihenfolge ist BLUE → RED → REBELS → BUNDESWEHR → BLUE. Beide Seiten lassen sich unabhängig wählen. Bei **West RED** zweimal auf West klicken. Die Teamüberschrift bestätigt die Auswahl. **Your colour** regelt die Spielerfarbe.
@@ -33,7 +33,7 @@ Getestet ohne den früheren Bundeswehr-Ordner und ohne sichtbares Spielfenster. 
 
 ## Einzelspieler · Sandbox
 
-1. In F9 prüfen, ob „Bundeswehr – Fraktionstest“ aktiviert ist.
+1. In F9 prüfen, ob „Bundeswehr“ aktiviert ist.
 2. **Single Player → Sandbox** öffnen. Über jeder Armee steht **BUNDESWEHR** neben WEST, EAST und REBELS. Die Wahl gilt nur für die jeweilige Seite. Auch beide Seiten sind möglich.
 3. Auf der Bundeswehr-Seite beispielsweise **TPZ FUCHS** und **MARS** hinzufügen. Mit WEST wechselt die Seite zu den ursprünglichen Karten zurück. Die gemeinsamen Einheiten behalten ihre Stückzahlen. Der zusätzliche MARS entfällt beim Wechsel zu WEST.
 4. Beim Aufstellen findest du den einzelnen G36-Schützen unter **MEN**. Die Leiste kennzeichnet die gewählte Seite mit **BW**. Die normalen Regeln für Platzieren, Beobachten und Starten gelten weiter. Die Sandbox verwendet keine RTS-Preise.
@@ -41,7 +41,7 @@ Getestet ohne den früheren Bundeswehr-Ordner und ohne sichtbares Spielfenster. 
 
 ## Einzelspieler · Skirmish RTS
 
-1. In F9 prüfen, ob „Bundeswehr – Fraktionstest“ aktiviert ist.
+1. In F9 prüfen, ob „Bundeswehr“ aktiviert ist.
 2. Im Hauptmenü **Single Player → Skirmish RTS** wählen und eine Karte öffnen. Bei einem normalen Gefecht mit zwei Seiten erscheint **BUNDESWEHR** unter REBELS.
 3. **BUNDESWEHR** wählen und für einen direkten Vergleich bei **Enemy** auf **BLUFOR** stellen. Alternativ als BLUFOR spielen und bei **Enemy** nach BLUFOR noch einmal klicken, um gegen BUNDESWEHR zu spielen.
 4. Eine Kaserne und eine Fabrik errichten. **G36 SQUAD** ist die Standard-Schützengruppe. Nur Soldaten der Klasse RIFLEMAN bekommen G36 und Flecktarn, auch in gemischten Gruppen. Spezialisten behalten ihre Ausrüstung. **MARDER 1A3** belegt den Platz des M2A3.
