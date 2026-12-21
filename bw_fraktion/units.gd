@@ -150,22 +150,28 @@ func _fit(n):
         var kit=profiles.make_kit(n.cls)
         kits_by_id[id]={"body":n,"base":n.cls,"kit":kit}
         n.cls=kit
-    if n.cls.kind!=SoldierClass.Kind.RIFLEMAN:return
+    # Keep the faction's existing kits. Only the handheld weapon meshes change.
+    var rifle=n.cls.kind==SoldierClass.Kind.RIFLEMAN
+    if uniform.handheld_mg(n):
+        uniform._fit_mg3(n,id)
+    elif uniform.gunners.has(id):
+        uniform._restore_mg3(id)
     var body=n.get("_model")
     if uniform.rigs.has(id):
         var rig=uniform.rigs[id]
-        if is_instance_valid(rig.model) and rig.model==body and is_instance_valid(rig.gun) and rig.gun.mesh==uniform.weapon:
+        var gun_ok=not rifle or (is_instance_valid(rig.gun) and rig.gun.mesh==uniform.weapon)
+        if is_instance_valid(rig.model) and rig.model==body and rig.use_g36==rifle and gun_ok:
             return
         uniform._restore(id)
-    if is_instance_valid(body):
-        if body.name in [&"mc_1",&"mc_2",&"mc_3",&"mc_4",&"mc_5",&"Swat"]:
-            uniform._fit(body,id,body.name!=&"Swat",true)
+    if is_instance_valid(body) and body.name in [&"mc_1",&"mc_2",&"mc_3",&"mc_4",&"mc_5",&"mc_crew",&"Swat"]:
+        uniform._fit(body,id,body.name!=&"Swat",rifle)
 
 func _release(id):
     var r=kits_by_id[id]
     if is_instance_valid(r.body) and r.body.cls==r.kit:
         r.body.cls=r.base
     if uniform.rigs.has(id): uniform._restore(id)
+    if uniform.gunners.has(id): uniform._restore_mg3(id)
     kits_by_id.erase(id)
 
 func _scan():
@@ -184,6 +190,10 @@ func _scan():
         if is_instance_valid(v) and owns(v.team): _fit(v)
     for s in game.soldiers:
         if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
+    if uniform.gunners.is_empty():
+        uniform._restore_audio()
+    else:
+        uniform._ensure_audio()
 
 func _physics_process(delta):
     if fleet and not is_queued_for_deletion() and not get_tree().paused and api.is_in_match():
@@ -222,7 +232,7 @@ func _inf_card(c):
     if not card_orig.has(c):
         card_orig[c]=[c.label,c.texture,c.tooltip_text,pic.texture if pic is TextureRect else null]
     c.label="G36 SQUAD"
-    c.tooltip_text="Schützengruppe · G36 und Flecktarn für Gewehrschützen. Spezialisten behalten ihre Ausrüstung."
+    c.tooltip_text="Schützengruppe in Flecktarn · Gewehrschützen tragen das G36."
     if c.get("why"):c.tooltip_text+="\n"+c.why
     var tex=uniform.card_icon(card_orig[c][1])
     if tex:
