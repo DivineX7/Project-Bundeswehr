@@ -8,6 +8,20 @@ func _mod_init(service):
         process_mode = Node.PROCESS_MODE_ALWAYS
         check.call_deferred()
 
+func check_troops(sandbox, row, active, expected=10):
+    var pictures = {}
+    for c in row:
+        if c.card.get("vehicle",true):continue
+        var r = sandbox.edited.get(c)
+        if active:
+            if not r or not r.art or r.art==r.tex or c.tex!=r.art or c._pic.tex!=r.art:return false
+            if c.card.tool!=sandbox.RIFLE and (c.card.name!=r.base.name or c.tooltip_text!=r.tooltip):return false
+        elif r or c.tex!=c._pic.tex:
+            return false
+        pictures[c.tex] = true
+    print("SANDBOX infantry cards=",pictures.size()," Flecktarn=",active)
+    return pictures.size()==expected
+
 func check():
     var tree = get_tree()
     tree.create_timer(215).timeout.connect(tree.quit.bind(2))
@@ -22,7 +36,16 @@ func check():
         picker._on_clear(side)
         root.sandbox._choose(side)
     await tree.create_timer(0.6).timeout
+    root.sandbox._west(0)
+    if not check_troops(root.sandbox,picker._cards[0],false) or not check_troops(root.sandbox,picker._cards[1],true):
+        tree.quit(1)
+        return
+    root.sandbox._choose(0)
+    await tree.create_timer(0.6).timeout
     for side in 2:
+        if not check_troops(root.sandbox,picker._cards[side],true):
+            tree.quit(1)
+            return
         var pair = units.pairs[side]
         var mk = pair.tiles.bw_wiesel_mk20
         var tow = pair.tiles.bw_wiesel_tow
@@ -49,6 +72,11 @@ func check():
     while not game.sandbox or not api.is_in_match():
         await tree.create_timer(0.4).timeout
     await tree.create_timer(1).timeout
+    var tray = game.sandbox._tray
+    # Deployment also offers whole squads alongside individual troops.
+    if not is_instance_valid(tray) or not check_troops(root.sandbox,tray._cards,true,22):
+        tree.quit(1)
+        return
     game.sandbox.auto_place()
     game.sandbox.start()
     # Exercise a scan in the spawn frame, before deferred vehicle fitting.

@@ -15,7 +15,9 @@ var uniform
 var data
 var hud
 var kits_by_id := {}
-var card_orig := {}
+var rifle_card
+var rifle_label
+var rifle_tip
 var next_scan := 0.0
 var wiesel
 var fleet
@@ -210,6 +212,7 @@ func tick(delta):
     var cmd=game.command
     portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
+        if not sandbox_mode:_infantry_cards(null)
         return
     var selected=cmd.selected_vehicles
     if selected.size()==1 and is_instance_valid(selected[0]) and vehicle._rigs.has(selected[0].get_instance_id()):
@@ -218,7 +221,9 @@ func tick(delta):
         hud._clear_selection()
     if sandbox_mode:return
     var bar=cmd.get("_rts_sidebar")
-    if not is_instance_valid(bar):return
+    if not is_instance_valid(bar):
+        _infantry_cards(null)
+        return
     var tool=CommandLayer.Tool.BRADLEY
     var card=bar._cards.get(tool)
     # The sidebar can still hold a Bradley quote from before catalog.install().
@@ -229,21 +234,30 @@ func tick(delta):
     if is_instance_valid(card) and card.get("tool")==tool:
         if card.label!="MARDER 1A3" or card.texture!=hud.icon or (card.get("_image") is TextureRect and card._image.texture!=hud.icon):
             hud._card(card)
-    _inf_card(bar._cards.get(CommandLayer.Tool.SQ_RIFLES))
+    _infantry_cards(bar)
 
-func _inf_card(c):
-    if not is_instance_valid(c) or c.get("tool")!=CommandLayer.Tool.SQ_RIFLES:return
-    var pic=c.get("_image")
-    if c.label=="G36 SQUAD" and card_orig.has(c):return
-    if not card_orig.has(c):
-        card_orig[c]=[c.label,c.texture,c.tooltip_text,pic.texture if pic is TextureRect else null]
+func _infantry_cards(bar):
+    # The faction drives this component manually. Let it own both picture
+    # fields on all infantry tiles, including the rifle squad.
+    var grid=bar.get("_grid") if is_instance_valid(bar) else null
+    if is_instance_valid(grid) or not uniform.pictures.is_empty():
+        uniform._update_cards(grid)
+    var c=bar._cards.get(CommandLayer.Tool.SQ_RIFLES) if is_instance_valid(bar) else null
+    if not is_instance_valid(c) or c.get("tool")!=CommandLayer.Tool.SQ_RIFLES:c=null
+    if rifle_card!=c:
+        if is_instance_valid(rifle_card) and rifle_card.tool==CommandLayer.Tool.SQ_RIFLES and rifle_card.label=="G36 SQUAD":
+            rifle_card.label=rifle_label
+            rifle_card.tooltip_text=rifle_tip
+            if rifle_card.get("_face") is CanvasItem:rifle_card._face.queue_redraw()
+            rifle_card.queue_redraw()
+        rifle_card=c
+        if c:
+            rifle_label=c.label
+            rifle_tip=c.tooltip_text
+    if not c or c.label=="G36 SQUAD":return
     c.label="G36 SQUAD"
     c.tooltip_text="Schützengruppe in Flecktarn · Gewehrschützen tragen das G36."
     if c.get("why"):c.tooltip_text+="\n"+c.why
-    var tex=uniform.card_icon(card_orig[c][1])
-    if tex:
-        c.texture=tex
-        if pic is TextureRect:pic.texture=tex
     if c.get("_face") is CanvasItem:c._face.queue_redraw()
     c.queue_redraw()
 
@@ -258,16 +272,7 @@ func stop():
     cfg=null
     for id in kits_by_id.keys():_release(id)
     if catalog:catalog.restore()
-    for c in card_orig:
-        if is_instance_valid(c) and c.get("tool")==CommandLayer.Tool.SQ_RIFLES and c.label=="G36 SQUAD":
-            var original=card_orig[c]
-            c.label=original[0]
-            c.texture=original[1]
-            c.tooltip_text=original[2]
-            if c.get("_image") is TextureRect:c._image.texture=original[3]
-            if c.get("_face") is CanvasItem:c._face.queue_redraw()
-            c.queue_redraw()
-    card_orig.clear()
+    if is_instance_valid(uniform):_infantry_cards(null)
     if hud:hud.restore()
     if is_instance_valid(vehicle):vehicle._mod_unload()
     if is_instance_valid(uniform):uniform._mod_unload()

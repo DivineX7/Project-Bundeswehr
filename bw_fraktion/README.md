@@ -121,6 +121,8 @@ Defilade normally maps a BLUE rocket launcher request to a howitzer. When buildi
 
 All 18 infantry classes wear Flecktarn, including those in mixed squads. The portable machine gun uses the MG3 model and eight gunshot samples. This replacement leaves weapon stats, ammunition, special equipment, mounted guns and vehicle weapons unchanged.
 
+All 12 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
+
 - `catalog.gd` started from the Defilade 0.1.256 catalog. `SHOP` controls purchase cards and `AI` controls RTS commander orders. Both lists use the same Bundeswehr base prices. Discounts depend on the team and unit.
 - `profiles.gd` defines the 18 infantry classes and the Marder's machine gun. Each Bundeswehr team member receives an individual profile that preserves equipment and ammunition already spent. To change only the G36, edit `SoldierClass.Kind.RIFLEMAN` in `ROLES`. All profiles share `BASE`.
 - `marder.gd` gives the Marder 400 hit points, 420 rounds for the 20 mm cannon including the loaded belt, an MG3 and three MILAN missiles. Top speed is 5.8 game units per second. The cannon range is 110 game units and the MILAN limit is 180. The G36 retains a 30-round magazine, 15 damage and a 0.115-second firing interval.
