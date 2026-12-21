@@ -20,6 +20,7 @@ var headings := {}
 var icon
 var fleet
 var cloth
+var air_defence_art := {}
 var display
 var battle
 var network
@@ -213,6 +214,28 @@ func _rocket_card(side,selected):
     picker._refresh()
     picker._layout()
 
+# The two- and four-person MANPADS entries share a stock picture of one pair.
+func _troop_icon(c):
+    var pair=cloth.icon(c.tex)
+    if not pair or c.card.get("squad")!="air_defence" or c.card.get("men")!=4:return pair
+    if air_defence_art.has(pair):return air_defence_art[pair]
+    var img=pair.get_image()
+    img.clear_mipmaps()
+    var w=img.get_width()
+    var h=img.get_height()
+    var group=Image.create(w,h,false,Image.FORMAT_RGBA8)
+    var cutout=img.get_region(img.get_used_rect())
+    for front in [false,true]:
+        var team=cutout.duplicate()
+        var scale=0.86 if front else 0.73
+        team.resize(roundi(team.get_width()*scale),roundi(team.get_height()*scale),Image.INTERPOLATE_LANCZOS)
+        var center=Vector2(0.30,0.57) if front else Vector2(0.70,0.40)
+        var pos=Vector2i(center*Vector2(w,h)-Vector2(team.get_size())*0.5)
+        group.blend_rect(team,Rect2i(Vector2i.ZERO,team.get_size()),pos)
+    group.generate_mipmaps()
+    air_defence_art[pair]=ImageTexture.create_from_image(group)
+    return air_defence_art[pair]
+
 func _cards(row,keep):
     _assets()
     if not display:return
@@ -220,16 +243,23 @@ func _cards(row,keep):
         if not is_instance_valid(c) or not c.get("card") is Dictionary or not is_instance_valid(c.get("_pic")):continue
         var tool=c.card.get("tool")
         var vehicle=fleet and fleet.CARDS.has(tool)
-        if tool!=IFV and tool!=RIFLE and not vehicle:continue
+        var infantry=not c.card.get("vehicle",true)
+        if tool!=IFV and not infantry and not vehicle:continue
         keep[c]=true
         if not edited.has(c) or not is_same(c.card,edited[c].copy):
             var copy=c.card.duplicate()
-            var tex=fleet.icon(tool) if vehicle else (icon if tool==IFV else cloth.icon(c.tex))
-            var title="MARDER 1A3" if tool==IFV else "G36"
-            var tip="Marder 1A3 · 20 mm, MG3 und MILAN" if tool==IFV else "Gewehrschütze · G36 und Flecktarn"
+            var tex=fleet.icon(tool) if vehicle else (icon if tool==IFV else _troop_icon(c))
+            var title=c.card.name
+            var tip=c.tooltip_text
             if vehicle:
                 title=fleet.title(tool)
                 tip=fleet.description(tool)
+            elif tool==IFV:
+                title="MARDER 1A3"
+                tip="Marder 1A3 · 20 mm, MG3 und MILAN"
+            elif tool==RIFLE:
+                title="G36"
+                tip="Gewehrschütze · G36 und Flecktarn"
             edited[c]={"base":c.card,"copy":copy,"tex":c.tex,"image":c._pic.tex,"tooltip":c.tooltip_text,"art":tex,"title":title,"tip":tip}
             c.card=copy
         var r=edited[c]

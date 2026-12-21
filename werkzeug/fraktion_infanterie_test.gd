@@ -18,6 +18,35 @@ func expect(ok, message):
         failures += 1
         print("BW_INFANTRY_FAIL ",message)
 
+func check_cards(session):
+    var bar = game.command._rts_sidebar
+    var u = session.uniform
+    for cycle in 2:
+        bar._select_category(RtsSidebar.CAT_INFANTRY)
+        await get_tree().create_timer(0.7).timeout
+        var pictures = {}
+        for tile in bar._grid.get_children():
+            var pic = tile.get("_image")
+            var state = u.pictures.get(pic)
+            expect(state and state.icon and state.icon!=state.stock,"missing Flecktarn on "+str(tile.tool))
+            if not state or not state.icon:continue
+            expect(pic.texture==state.icon and tile.texture==state.icon,"card texture "+str(tile.tool))
+            expect(state.icon.get_size()==state.stock.get_size(),"card size "+str(tile.tool))
+            pictures[state.icon] = true
+        expect(pictures.size()==12,"expected 12 distinct infantry portraits")
+        var squad = bar._cards[CommandLayer.Tool.SQ_RIFLES]
+        expect(squad.label=="G36 SQUAD","rifle squad label")
+        var saved = u.pictures.duplicate()
+        session._infantry_cards(null)
+        for pic in saved:
+            var state = saved[pic]
+            expect(pic.texture==state.stock and state.tile.texture==state.stock and pic.material==state.original,"restore original card")
+        session._infantry_cards(bar)
+        print("BW_INFANTRY cards=",pictures.size()," cycle=",cycle)
+        bar._select_category(RtsSidebar.CAT_VEHICLES)
+        await get_tree().create_timer(0.5).timeout
+        expect(u.pictures.is_empty(),"infantry art leaked into vehicle tab")
+
 func check():
     var cfg = MatchConfig.new()
     cfg.mode = MatchConfig.Mode.RTS
@@ -117,5 +146,6 @@ func check():
             print("BW_INFANTRY role change ",SoldierClass.Kind.find_key(kind))
         rifle.cls = base
         session._fit(rifle)
+    await check_cards(session)
     if failures==0:print("BW_INFANTRY_OK")
     get_tree().quit(0 if failures==0 else 1)
