@@ -6,6 +6,7 @@ class Rig extends RefCounted:
     func valid(): return true
     func hitch_now(): pass
 class Gun extends Node3D:
+    const M119_CALIBRE := 0.72
     enum State {IDLE,LAYING,FIRING}
     var state := State.FIRING
     var owed := 2
@@ -19,7 +20,12 @@ class Gun extends Node3D:
     var fired := 0
     var _reload_left := 0.0
     var _want_heavy_elev := 0.6
-    func round_gap(): return 10.0
+    func full_rounds() -> int: return 14
+    func round_gap() -> float: return 10.0
+    func _steer_round(_shell:Node3D) -> void: pass
+    func _fire_heavy() -> bool:
+        _reload_left=11.0
+        return true
     func reach_min() -> float: return 60.0
     func reach_max() -> float: return 420.0
     func heavy_max_range() -> float: return 420.0

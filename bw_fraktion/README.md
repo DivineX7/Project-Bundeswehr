@@ -1,4 +1,4 @@
-# Bundeswehr 0.6.4
+# Bundeswehr 0.6.5
 
 Für Defilade 0.1.261 mit DefiladeSE 1.1.3.
 
@@ -13,7 +13,7 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 ## Multiplayer
 
 1. Alle Teilnehmer brauchen dieselbe Spielversion, dieselbe DefiladeSE-Version und den vollständigen Ordner `mods/bw_fraktion` in derselben Version.
-2. Vor dem Verbinden in F9 **Bundeswehr v0.6.4** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
+2. Vor dem Verbinden in F9 **Bundeswehr v0.6.5** aktivieren. Bei einer Bundeswehr-Partie wird die Mod-Version automatisch verglichen.
 3. Bei einer direkten Verbindung wählt der Host **BUNDESWEHR** in der Fraktionswahl nach der Karte. Über **Enemy** folgt die Bundeswehr nach BLUFOR.
 4. Zum Vergleich die erste Seite auf BUNDESWEHR und die zweite auf BLUFOR setzen. Der Client übernimmt die Einstellung beim Spielstart. Die Auswahl betrifft das ganze Team. Das andere Team behält bei WEST seine Originaleinheiten.
 5. In der Steam-Lobby für **Skirmish RTS** klickt der Lobby-Besitzer unter **MATCH** auf **West** oder **East**. Die Reihenfolge ist BLUE → RED → REBELS → BUNDESWEHR → BLUE. Beide Seiten lassen sich unabhängig wählen. Bei **West RED** zweimal auf West klicken. Die Teamüberschrift bestätigt die Auswahl. **Your colour** regelt die Spielerfarbe.
@@ -21,7 +21,11 @@ Die Unterordner in `components` gehören zur Fraktionsmod. Sie enthalten die ben
 
 Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Partie anlegen.
 
-### PzH 2000 in 0.6.4
+### PzH 2000 in 0.6.5
+
+Im RTS kostet die PzH 2000 vor Teamrabatten 1.200 Versorgungspunkte. Die M119 von BLUFOR bleibt bei 650.
+
+Die PzH 2000 führt 60 Geschosse im Kaliber 155 mm mit. Die Ladeautomatik benötigt 6 Sekunden pro Schuss. Manuelle Feueraufträge reichen bei gleicher Mindestreichweite bis 975 Spieleinheiten. Gegenüber der M119 verursacht jeder Einschlag 50 % mehr Schaden. Der Explosionsradius steigt um 25 %, die Größe des sichtbaren Explosionseffekts um 50 %.
 
 Der Host überträgt für eigene PzH 2000 die Stellung von Wanne, Turm und Rohr sowie Schusszähler und Ladezeit an die Clients des Teams. Die Sekundenanzeige zeigt die verbleibende Ladezeit. Ein Zielwechsel oder ein blockiertes Schussfeld kann den nächsten Schuss zusätzlich verzögern.
 
@@ -37,7 +41,7 @@ Die MARS-Raketen haben gegenüber dem GRAD doppelten Schaden, 25 Prozent mehr Wi
 
 In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 300 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 350 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
 
-Die **PzH 2000** lädt intern nach. Zum Feuern steigen keine Geschützbediener aus. Die Reichweite für manuelle Feueraufträge beträgt 650 Spieleinheiten. Die Fahrhilfe unterstützt Fahrbefehle. Automatisches Direktfeuer ist auf den Einzelspieler beschränkt.
+Die **PzH 2000** lädt intern nach. Zum Feuern steigen keine Geschützbediener aus. Die Fahrhilfe unterstützt Fahrbefehle. Automatisches Direktfeuer ist auf den Einzelspieler beschränkt.
 
 MK20 und TOW teilen sich die normale Warteschlange der Fabrik mit den anderen Fahrzeugen. Jeder Linksklick fügt einen Auftrag hinzu. Ein Rechtsklick auf die Karte storniert einen Auftrag dieser Variante. Beim Bestellen zieht die Fabrik Ressourcen und Personal ab. Beim Stornieren gibt sie die Ressourcen zurück und füllt den Personalvorrat bis zum aktuellen Limit auf. Ohne Versorgung pausiert der Bau.
 
@@ -45,7 +49,7 @@ In der Sandbox wählt der Host die Varianten in der Armeeaufstellung. Die beiden
 
 ### Versionsprüfung seit 0.6.1
 
-Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.4 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
+Wenn der Host in RTS oder Sandbox mindestens einer Seite die Bundeswehr zuweist, enthält das Spielangebot die Version aus `mod.json`. Der Client vergleicht sie automatisch. Der Host prüft sie zusätzlich beim regulären Kartenabgleich vor der Spielfreigabe. Bei älteren oder deaktivierten Mods kann daher die Defilade-Meldung zum Kartenabgleich mit dem Zusatz „Bundeswehr 0.6.5 required“ erscheinen. In diesem Fall auf allen Rechnern dieselbe Mod-Version aktivieren und das Spiel neu starten. Die Prüfung gilt für den Beitritt zur Partie. Sie prüft keine einzelnen Dateien und greift bei Partien ohne Bundeswehr nicht.
 
 Das Marder-MG3 zählt jeden abgegebenen Schuss einschließlich Fehlschüssen. Der Host berechnet Treffer, Feuerpausen und Nachladen. `mg3_sync.gd` übermittelt Gurt, Reserve und Nachladestatus an die Clients des eigenen Teams. Die erste Übertragung nach dem Beitritt spielt frühere Schüsse nicht nach. Die Mod nutzt dafür Nachricht 116 unter Defilade 0.1.256. Ist diese Nummer bereits belegt, bleibt der vorhandene Empfänger erhalten und die Mod protokolliert eine Warnung.
 

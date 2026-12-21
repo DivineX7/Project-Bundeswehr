@@ -80,6 +80,7 @@ var v := Hull.new()
 var online := false
 var mod_dir=ProjectSettings.globalize_path(DIR).simplify_path()
 class Figures extends RefCounted:
+    func prepare(): pass
     var original=ImageTexture.new()
     var data={"0|artillery|12":original,"1|artillery|12":original,"0|tank|7":original}
     func cache(): return data
@@ -105,6 +106,7 @@ func load_script(file):
     script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+file).simplify_path()).replace("res://scripts/units/howitzer_crew.gd","res://pzh2000_mock_crew.gd")
     if file=="range_native.gd":
         script.source_code=script.source_code.replace("extends HowitzerLauncher",'extends "res://pzh2000_mock_gun.gd".Gun')
+        script.source_code=script.source_code.replace("HeavyArtilleryShell","Node3D")
     if script.reload()!=OK:
         return null
     return script
@@ -204,18 +206,23 @@ func run():
     assert(buy.label=="PzH 2000")
     assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
     var r=mod.rigs.values()[0]
-    assert(v.launcher.reach_max()==650.0 and r.direct_limit==420.0)
+    var limit=975.0 if faction else 650.0
+    assert(v.launcher.reach_max()==limit and r.direct_limit==420.0)
+    if faction:
+        assert(v.launcher.rounds==60 and v.launcher.full_rounds()==60 and v.launcher.round_gap()==6.0)
+        assert(v.launcher._fire_heavy() and v.launcher._reload_left==6.0)
+        v.launcher._reload_left=0.0
     assert(v.launcher.rig==rig)
-    for d in [59.0,60.0,420.0,421.0,649.0,650.0,650.1,651.0]:
-        assert(v.launcher.accepts(d)==(d>=60 and d<=650))
+    for d in [59.0,60.0,420.0,421.0,650.0,651.0,limit-1,limit,limit+0.1,limit+1]:
+        assert(v.launcher.accepts(d)==(d>=60 and d<=limit))
     var fixture=preload("res://pzh2000_mock_ctd.gd")
     var ctd=fixture.ResearchFuze.new()
     var variant=mod.artillery_range._ctd_variant(ctd.get_script(),fixture)
     assert(variant!=null)
     ctd.rounds=7
     mod.artillery_range._swap(ctd,variant)
-    assert(ctd.rounds==7 and ctd.reach_max()==650.0)
-    assert(ctd.accepts(650) and not ctd.accepts(651))
+    assert(ctd.rounds==7 and ctd.reach_max()==limit)
+    assert(ctd.accepts(limit) and not ctd.accepts(limit+1))
     mod.artillery_range._swap(ctd,fixture.ResearchFuze)
     assert(ctd.reach_max()==420.0 and not ctd.accepts(421))
     ctd.free()
@@ -329,7 +336,7 @@ func run():
     v.launcher.state=Gun.State.FIRING
     assert(v.launcher.attempt_shot(0.1) and not team.take_pull())
     mod._pose(active,0.016)
-    assert(not v.launcher.attempt_shot(9.0))
+    assert(not v.launcher.attempt_shot(v.launcher.round_gap()-1.0))
     assert(v.launcher.attempt_shot(1.0))
     assert(v.launcher.fired==2)
     assert(not v.launcher.attempt_shot(12.0))
@@ -424,7 +431,7 @@ func run():
     assert(auto.contact==enemy)
     for i in 120: mod._physics_process(1.0/60)
     assert(auto.shots==1)
-    for i in 600:
+    for i in int(v.launcher.round_gap()*60):
         mod._physics_process(1.0/60)
     assert(auto.shots==2 and auto.contact==enemy)
     v.set_meta("direct_control",true)
