@@ -207,6 +207,10 @@ func _mod_unload() -> void:
     if is_instance_valid(_template):
         _template.free()
     _template = null
+    _geometry.clear()
+    if is_instance_valid(_wreck_template):
+        _wreck_template.free()
+    _wreck_template = null
     _drive_samples.clear()
     _shots.clear()
     _ramp_samples.clear()
@@ -267,6 +271,9 @@ func _fit(v: Node3D) -> void:
             _toggle(false)
             return
         _paint_marder(_template)
+        _load_variants()
+    if _wrecks.has(v.get_instance_id()):
+        _release_wreck(v.get_instance_id())
     var art := _template.duplicate() as Node3D
     var hull := art.find_child("Hull",true,false) as MeshInstance3D
     if not hull or not hull.has_node("Turret/Gun/Muzzle") or not hull.has_node("Turret/MILAN/MILAN_Exit"):
@@ -293,7 +300,7 @@ func _fit(v: Node3D) -> void:
     for stock in old:
         stock.layers = 0
     _rigs[v.get_instance_id()] = {
-        "source":v, "art":art, "old":old, "yaw":yaw, "barrel":barrel,
+        "source":v, "art":art, "lod":0, "hull":hull, "old":old, "yaw":yaw, "barrel":barrel,
         "turret":hull.get_node("Turret"), "gun":hull.get_node("Turret/Gun"),
         "milan":hull.get_node("Turret/MILAN"),
         "tip":hull.get_node("Turret/Gun/Muzzle"),
@@ -488,9 +495,102 @@ func _align_flash(r: Dictionary, delta: float) -> void:
         r.flash.visible = true
         break
 
-func _restore(id: int) -> void:
+# Store only shared meshes. The live skeleton, audio, track materials and
+# weapon markers must keep their identity when the camera moves.
+var _geometry := {}
+var _wreck_template: Node3D
+var _wrecks := {}
+var _detail_timer := 0.0
+
+func _load_variants() -> void:
+    var hull := _template.find_child("Hull",true,false) as MeshInstance3D
+    if not hull:
+        return
+    var parts := [hull]
+    parts.append_array(hull.find_children("*","MeshInstance3D",true,false))
+    for part in parts:
+        _geometry[hull.get_path_to(part)] = [part.mesh]
+    for level in [1,2]:
+        var scene := _api.load_gltf("Marder-LOD%d.glb" % level) as Node3D
+        var root := scene.find_child("Hull",true,false) if scene else null
+        for path in _geometry:
+            var levels: Array = _geometry[path]
+            var part := root.get_node_or_null(path) as MeshInstance3D if root else null
+            var mesh: Mesh = levels.back()
+            if part and part.mesh and part.mesh.get_surface_count()==mesh.get_surface_count():
+                mesh = part.mesh
+                for slot in mesh.get_surface_count():
+                    mesh.surface_set_material(slot,levels[0].surface_get_material(slot))
+            else:
+                _api.log_warn("Marder LOD%d: missing part %s, keeping previous mesh" % [level,path])
+            levels.append(mesh)
+        if scene:
+            scene.free()
+    _wreck_template = _api.load_gltf("Marder-Wreck.glb") as Node3D
+
+func _set_detail(r: Dictionary, distance: float) -> void:
+    # Same thresholds as Patria. Hysteresis avoids swapping at every camera jitter.
+    var level := 0 if distance < (32 if r.lod==0 else 28) else (1 if distance < (85 if r.lod<2 else 78) else 2)
+    if r.lod==level:
+        return
+    for path in _geometry:
+        var part := r.hull.get_node_or_null(path) as MeshInstance3D
+        if not part:
+            continue
+        var overrides := []
+        for slot in part.get_surface_override_material_count():
+            overrides.append(part.get_surface_override_material(slot))
+        part.mesh = _geometry[path][level]
+        for slot in overrides.size():
+            if overrides[slot]:
+                part.set_surface_override_material(slot,overrides[slot])
+    r.lod=level
+
+func _place_wreck(id: int, r: Dictionary) -> bool:
+    if not is_instance_valid(_wreck_template) or not is_instance_valid(r.source) or not is_instance_valid(r.art):
+        return false
+    var v: Node3D = r.source
+    if not v.is_inside_tree() or not v.get("dead") or v.is_queued_for_deletion() or not r.art.is_inside_tree():
+        return false
+    var wreck := _wreck_template.duplicate() as Node3D
+    wreck.name = "BundeswehrMarderWreck"
+    wreck.transform = v.global_transform.affine_inverse() * r.art.global_transform
+    v.add_child(wreck)
+    _wrecks[id] = {"source":v,"wreck":wreck,"old":r.old}
+    return true
+
+func _release_wreck(id: int) -> void:
+    var entry: Dictionary = _wrecks[id]
+    _wrecks.erase(id)
+    if is_instance_valid(entry.wreck):
+        entry.wreck.hide()
+        entry.wreck.queue_free()
+    _restore_layers(entry.old)
+
+func _restore_layers(old: Dictionary) -> void:
+    for mesh in old:
+        if is_instance_valid(mesh) and mesh.layers == 0:
+            mesh.layers = old[mesh]
+
+func _update_detail() -> void:
+    for id in _wrecks.keys():
+        var v = _wrecks[id].source
+        if not is_instance_valid(v) or not v.is_inside_tree() or not v.get("dead"):
+            _release_wreck(id)
+    if _rigs.is_empty() or not is_inside_tree():
+        return
+    var cam := get_viewport().get_camera_3d()
+    if not cam:
+        return
+    for r in _rigs.values():
+        if is_instance_valid(r.source) and r.source.is_inside_tree() and is_instance_valid(r.hull):
+            var distance := cam.size if cam.projection==Camera3D.PROJECTION_ORTHOGONAL else cam.global_position.distance_to(r.source.global_position)
+            _set_detail(r,distance)
+
+func _restore(id: int, allow_wreck := true) -> void:
     var r: Dictionary = _rigs[id]
     _rigs.erase(id)
+    var destroyed := allow_wreck and _place_wreck(id,r)
     for pool in r.voices.values():
         for speaker in pool:
             if is_instance_valid(speaker):
@@ -503,11 +603,12 @@ func _restore(id: int) -> void:
     if is_instance_valid(r.art):
         r.art.visible = false
         r.art.queue_free()
-    for mesh in r.old:
-        if is_instance_valid(mesh) and mesh.layers == 0:
-            mesh.layers = r.old[mesh]
+    if not destroyed:
+        _restore_layers(r.old)
 
 func _restore_all() -> void:
+    for id in _wrecks.keys():
+        _release_wreck(id)
     _clear_leopards({})
     if _display:
         _display.restore()
@@ -517,7 +618,7 @@ func _restore_all() -> void:
         _battle.child_entered_tree.disconnect(_on_spawn)
     _battle = null
     for id in _rigs.keys():
-        _restore(id)
+        _restore(id,false)
 
 # The game assigns the owner and the TOW flag only after add_child returns.
 func _on_spawn(node: Node) -> void:
@@ -651,6 +752,10 @@ func _process(delta: float) -> void:
         _align_flash(r, delta)
         if r.get("tuned",false) and r.source.has_method("bw_visual"):
             r.source.bw_visual(delta)
+    _detail_timer -= delta
+    if _detail_timer <= 0.0:
+        _detail_timer = 0.12
+        _update_detail()
     _ui_timer -= delta
     if _display and _ui_timer > 0.0 and is_instance_valid(_display.game) and _api.is_in_match():
         _display.refresh_selection(_rigs)
