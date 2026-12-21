@@ -23,7 +23,7 @@ Alle Teilnehmer sollten nach dem Update das Spiel neu starten und eine neue Part
 
 ### Fahrzeuge in 0.6.2
 
-In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 143 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 197 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
+In der Fahrzeugleiste stehen **Wiesel 1 MK20** und **Wiesel 1 TOW** neben dem Marder. Beide benötigen eine versorgte Fabrik und bei aktiver Personalwirtschaft zwei Personalpunkte. Der MK20 kostet 300 Ressourcen und trägt eine 20-mm-Kanone. Der TOW kostet 350 Ressourcen und trägt vier Lenkflugkörper. Beide haben 65 Trefferpunkte und keine Transportplätze. Die Modelle und ihre Quellen sind in [den Credits](components/wiesel/CREDITS.txt) dokumentiert.
 
 Die **PzH 2000** lädt intern nach. Zum Feuern steigen keine Geschützbediener aus. Die Reichweite für manuelle Feueraufträge beträgt 650 Spieleinheiten. Die Fahrhilfe unterstützt Fahrbefehle. Automatisches Direktfeuer ist auf den Einzelspieler beschränkt.
 

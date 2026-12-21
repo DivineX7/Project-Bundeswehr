@@ -106,12 +106,14 @@ func run():
     var site=host.facilities[0]
     var remote=client.facilities[0]
     for id in a.VARIANTS:
-        host.pending[1]={"id":id,"site":site,"team":1,"peer":42,"price":143,"duration":10.0,"left":3.0}
+        var price = 300 if id == "bw_wiesel_mk20" else 350
+        host.pending[1]={"id":id,"site":site,"team":1,"peer":42,"price":price,"duration":10.0,"left":3.0}
         v.set_meta(&"bw_unit_id",id)
         a.next_send=0
         a.tick()
         assert(b.classify(v) and client.choice==id)
         assert(b.job_for(remote).id==id and b.job_for(remote).mine and b.job_for(remote).left==3.0)
+        assert(b.job_for(remote).price == price)
         a.last_order.clear()
         b.request(remote,id,false)
         assert(host.requests.pop_back()==[site,id,1,2,42,false])

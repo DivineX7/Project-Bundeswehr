@@ -9,7 +9,7 @@ func register_vehicle(spec: Dictionary) -> bool:
         return false
     if not spec.get("kind") is int or not spec.get("tool") is int:
         return false
-    if spec.get("price_factor",0) <= 0 or spec.get("crew",0) < 1:
+    if not spec.get("price") is int or spec.price <= 0 or spec.get("crew",0) < 1:
         return false
     if not spec.get("fit") is Callable or not spec.fit.is_valid() or not spec.get("title") is String:
         return false
