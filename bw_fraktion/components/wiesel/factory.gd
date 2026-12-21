@@ -8,7 +8,7 @@ func quote(game, site, spec: Dictionary, team:int, owner:int) -> Dictionary:
         return {}
     if not Faction.ROSTER[Faction.Kind.BLUE].has(spec.kind):
         return {}
-    var price := maxi(1,roundi(net.unit_price(team,spec.tool)*spec.price_factor))
+    var price: int = spec.price
     var men: int = spec.crew if SupplyNet.manpower_enabled() else 0
     var reason := ""
     if not eligible(site,team,owner):

@@ -124,7 +124,7 @@ func _process(dt):
                 art_ok=false
         if card_frames<30:return
         print("CHECK STABLE ",card_frames," ",art_ok)
-        if card.get_index()!=anchor.get_index()+1 or launcher.get_index()!=card.get_index()+1 or card.cost!=143 or launcher.cost!=197 or not card._image.texture or card._image.texture==launcher._image.texture:
+        if card.get_index()!=anchor.get_index()+1 or launcher.get_index()!=card.get_index()+1 or card.cost!=300 or launcher.cost!=350 or not card._image.texture or card._image.texture==launcher._image.texture:
             _finish(false)
             return
         client_step=1
