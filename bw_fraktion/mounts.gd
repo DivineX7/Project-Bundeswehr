@@ -1,7 +1,6 @@
 extends RefCounted
 
-# Visual mount points from the bundle. Keep the existing crew, movement,
-# reload timers, ammunition, weapon classes and projectile simulation.
+# Only the faction's Stryker slot gets the Patria vehicle and weapon profile.
 func patria(p,v):
     var stock = v.get_node_or_null("Model")
     if not stock or (not stock is GeometryInstance3D and stock.find_children("*","MeshInstance3D",true,false).is_empty() and stock.find_children("*","MultiMeshInstance3D",true,false).is_empty()):
@@ -39,7 +38,8 @@ func patria(p,v):
     v.set_meta(&"_bw_patria_title", p.TITLE)
     v.set_meta(&"_bw_patria_hmg", p._play_shot.bind(v.get_instance_id()))
     r.sound_logged = false
-    r.sound_delay = 0.6
+    r.sound_delay = 0.0
+    r.native = p.audio_adapter.attach(v)
     p.rigs[v.get_instance_id()] = r
     detail(p,r)
 

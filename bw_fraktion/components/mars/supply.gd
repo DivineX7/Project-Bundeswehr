@@ -1,6 +1,6 @@
 extends SupplyNet
 
-const MARS_PRICE := 1200.0
+const MARS_PRICE := 1000.0
 const TIGER_PRICE_FACTOR := 0.85
 
 func unit_price(team: int, tool: int) -> float:

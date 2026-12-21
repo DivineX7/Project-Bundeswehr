@@ -26,11 +26,19 @@ func swap(obj, base, replacement):
         if not is_same(obj.get(field),saved[field]):
             obj.set(field,saved[field])
 
+# Keep the damage fraction when fitting or removing the Marder model.
+# Network replicas already receive absolute HP from the host.
+func _swap_hull(v,replacement):
+    var fraction = v.hp / v.max_hp()
+    swap(v,Vehicle,replacement)
+    if not v.net_puppet:
+        v.hp = fraction * v.max_hp()
+
 func attach(r):
     var v = r.source
     if v.get_script() != Vehicle:
         return false
-    swap(v,Vehicle,Marder)
+    _swap_hull(v,Marder)
     r.tuned = true
     v.bw_mg = Marker3D.new()
     v.bw_mg.name = "MG3"
@@ -94,7 +102,7 @@ func detach(r):
         v.set_meta(&"bw_rest",v.bw_rest)
         if is_instance_valid(v.bw_mg):
             v.bw_mg.queue_free()
-        swap(v,Vehicle,Vehicle)
+        _swap_hull(v,Vehicle)
 
 func fit_round(c):
     if c.get_script() == CannonShell:
@@ -118,6 +126,8 @@ class Milan extends Rocket:
         super._burst(at,normal,body)
 
 class Marder extends Vehicle:
+    const MILAN_RANGE := 180.0
+
     var bw_mg: Marker3D
     var bw_kit
     var bw_belt := 0
@@ -132,13 +142,13 @@ class Marder extends Vehicle:
     var bw_shared_target := 0
 
     func max_hp() -> float:
-        return 300.0
+        return 400.0
 
     func top_speed() -> float:
-        return 5.28
+        return 5.8
 
     func weapon_range() -> float:
-        return 103.68
+        return 110.0
 
     func label() -> String:
         return "Marder 1A3"
@@ -147,11 +157,11 @@ class Marder extends Vehicle:
         return weapon_range()
 
     func _ifv_hull_ok(v, sight: Vector3, reach: float, minimum: float) -> bool:
-        var limit := 162.0 if _tow_ready() else weapon_range()
+        var limit := MILAN_RANGE if _tow_ready() else weapon_range()
         return super._ifv_hull_ok(v,sight,minf(limit,reach),minimum)
 
     func _ifv_pick_hull(sight: Vector3, reach: float, minimum: float) -> Vehicle:
-        var limit := 162.0 if _tow_ready() else weapon_range()
+        var limit := MILAN_RANGE if _tow_ready() else weapon_range()
         return super._ifv_pick_hull(sight,minf(limit,reach),minimum)
 
     func _mg_man_in_envelope(who: Soldier) -> bool:
@@ -171,7 +181,7 @@ class Marder extends Vehicle:
             bw_shared_target = target_id if not is_instance_valid(_ifv_hull) else 0
 
     func _fire_tow(at: Vector3) -> void:
-        if global_position.distance_to(at) > 162.0+0.1:
+        if global_position.distance_to(at) > MILAN_RANGE+0.1:
             return
         var prior := tows_fired
         super._fire_tow(at)

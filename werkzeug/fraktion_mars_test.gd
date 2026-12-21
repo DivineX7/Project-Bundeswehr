@@ -85,10 +85,19 @@ func run(api):
     for unit in [v,red,client]:f.fit(unit)
     var g=v.launcher
     var other=red.launcher
-    expect(g.full_rounds()==12 and g.rounds==12 and g.round_gap()==3.0,"capacity and cadence")
+    expect(g.full_rounds()==12 and g.rounds==12 and g.round_gap()==2.0,"capacity and cadence")
     expect(other.get_script()==GradLauncher and other.full_rounds()==30 and other.round_gap()==0.5,"stock GRAD")
-    expect(g.reach_min()==other.reach_min() and g.reach_max()==other.reach_max(),"stock range")
-    expect(g._rack_aim_error()<other._rack_aim_error() and g._rack_spread_error()<other._rack_spread_error(),"accuracy")
+    var limit=340.0
+    print("MARS range ",g.reach_min(),"..",g.reach_max()," GRAD ",other.reach_min(),"..",other.reach_max())
+    expect(g.reach_min()==other.reach_min() and g.reach_max()==limit,"extended range")
+    expect(client.launcher.reach_max()==limit and g._rack_max_range()==limit,"client and rack range")
+    var edge=v.global_position+Vector3.RIGHT*limit
+    expect(not other.refusal(edge).is_empty() and not g.refusal(edge+Vector3.RIGHT).is_empty(),"range boundaries")
+    expect(g.fire_mission(edge,10,1) and g.target.is_equal_approx(edge),"mission at maximum range")
+    g.clear_mission()
+    print("MARS aim/spread ",g._rack_aim_error(),"/",g._rack_spread_error()," GRAD ",other._rack_aim_error(),"/",other._rack_spread_error())
+    expect(is_equal_approx(g._rack_aim_error(),other._rack_aim_error()*0.75),"unchanged aim error")
+    expect(is_equal_approx(g._rack_spread_error(),other._rack_spread_error()*0.5),"half GRAD spread")
     var catalog=b.load_script("catalog.gd").new()
     expect(CommandLayer.Tool.GRAD in catalog.ai and CommandLayer.Tool.GRAD in catalog.shop,"AI and RTS lists")
     catalog.sides=[0]
@@ -98,6 +107,10 @@ func run(api):
     shop.bw=catalog
     shop.team=0
     var tool=CommandLayer.Tool.GRAD
+    var supply=catalog.Prices.new()
+    supply.bw=catalog
+    expect(supply.unit_price(0,tool)==1000 and tool in catalog.FIXED,"fixed MARS price")
+    supply.free()
     expect(shop.tool_hull(tool)==k and shop.tool_available(tool),"RTS shop")
     expect(proc._unit_tool(Facility.Kind.FACTORY,k)==tool and proc._listed(0,Facility.Kind.FACTORY,k),"AI factory slot")
     proc.free()
@@ -108,7 +121,7 @@ func run(api):
     var tile=TestTile.new()
     sidebar._cards[tool]=tile
     cards.shop(sidebar)
-    expect(tile.label=="MARS" and "227 mm" in tile.tooltip_text and tile.why in tile.tooltip_text and tile.texture!=null,"RTS card")
+    expect(tile.label=="MARS" and "227 mm" in tile.tooltip_text and "45 s" in tile.tooltip_text and tile.why in tile.tooltip_text and tile.texture!=null,"RTS card")
     cards.shop(null)
     expect(tile.label=="GRAD" and tile.tooltip_text=="" and tile.texture==null,"RTS reset")
     tile.free()
@@ -141,7 +154,7 @@ func run(api):
             expect(c.vm.rounds==g.rounds and c.vm.arms[0].n==g.rounds,"live card")
         if g.state!=GradLauncher.State.FIRING:break
     print("MARS shots ",shots)
-    expect(shots==[0.0,3.0,6.0,9.0,12.0,15.0,40.0,43.0,46.0,49.0,52.0,55.0],"55s salvo")
+    expect(shots==[0.0,2.0,4.0,6.0,8.0,10.0,35.0,37.0,39.0,41.0,43.0,45.0],"45s salvo")
     expect(g.state==GradLauncher.State.REARM_DRIVE or g.state==GradLauncher.State.REARM_LOAD,"automatic resupply")
     for shell in game.get_children():
         if shell is GradRocket and shell.shooter==v:

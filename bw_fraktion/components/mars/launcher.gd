@@ -2,15 +2,23 @@ extends GradLauncher
 
 const POD := 6
 const CAPACITY := 2 * POD
-const INTERVAL := 3.0
+const INTERVAL := 2.0
 const POD_GAP := 25.0
-const PRECISION := 0.75
+const MAX_REACH := 340.0
+const AIM_ERROR_FACTOR := 0.75
+const SPREAD_FACTOR := 0.5
 
 func _rack_rounds() -> int:
     return CAPACITY
 
 func full_rounds() -> int:
     return CAPACITY
+
+func _rack_max_range() -> float:
+    return MAX_REACH
+
+func reach_max() -> float:
+    return _rack_max_range()
 
 func _rack_cadence() -> float:
     return INTERVAL
@@ -19,16 +27,16 @@ func round_gap() -> float:
     return INTERVAL
 
 func _rack_aim_error() -> float:
-    return super._rack_aim_error() * PRECISION
+    return super._rack_aim_error() * AIM_ERROR_FACTOR
 
 func _rack_spread_error() -> float:
-    return super._rack_spread_error() * PRECISION
+    return super._rack_spread_error() * SPREAD_FACTOR
 
 func _tick_firing(delta: float) -> void:
     if veh.net_puppet:return
     var before := rounds
     super._tick_firing(delta)
-    # A full mission fires at 0..15 and 40..55. Do not start a new order
+    # A full mission fires at 0..10 and 35..45. Do not start a new order
     # or insert a wait after the last rocket of a short mission.
     if before == POD + 1 and rounds == POD and owed > 0:
         _shot_t = POD_GAP

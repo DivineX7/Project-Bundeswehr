@@ -68,13 +68,17 @@ The autoloader works inside the vehicle, so the crew stays aboard when firing. D
 
 The host sends the hull, turret and barrel orientation, shot count and reload time of each friendly PzH 2000 to clients on its team. The countdown shows the remaining reload time. A target change or an obstruction can delay the next shot after the reload finishes.
 
-### MARS II in 0.6.3
+### MARS II
 
-MARS carries two pods of six rockets. A full salvo takes 55 seconds from the first launch to the last. The first six rockets launch three seconds apart. After a 25-second pause, the remaining six launch at the same rate.
+MARS carries two pods of six rockets. A full salvo takes 45 seconds from the first launch to the last. The first six rockets launch two seconds apart. After a 25-second pause, the remaining six launch at the same rate.
 
 An empty launcher automatically seeks resupply. During a full resupply, the ammunition display shows six rockets after 15 seconds and twelve after 30 seconds. The ammunition truck supplies both pods in one transaction. Instant resupply remains available in Sandbox.
 
-Compared with GRAD rockets, MARS rockets deal twice the damage, have a 25% larger blast radius and produce a 50% larger explosion effect. Aiming error and dispersion are both 25% lower. Price and range are unchanged. In multiplayer, ammunition counts travel in the standard vehicle update.
+Compared with GRAD rockets, MARS rockets deal twice the damage, have a 25% larger blast radius and produce a 50% larger explosion effect. MARS has 75% of the GRAD aiming error and 50% of its dispersion. Its maximum range is 340 game units. Minimum range is unchanged. In multiplayer, ammunition counts travel in the standard vehicle update.
+
+### Patria 6x6
+
+The Patria costs 490 resources before team discounts and requires three personnel points. It has 375 hit points, a top speed of 6.3 game units per second and 16 passenger seats. Its machine gun has a range of 100 game units, deals 45 damage per shot and has a spread of 0.85. It fires at 600 rounds per minute within bursts and reloads a 200-round belt in 8.2 seconds. BLUFOR retains the M1130.
 
 ### Wiesel 1 MK20 and Wiesel 1 TOW
 
@@ -82,8 +86,8 @@ Both variants appear next to the Marder in the vehicle bar. Each requires a supp
 
 | Vehicle | RTS cost | Armament |
 | --- | ---: | --- |
-| Wiesel 1 MK20 | 300 | 20 mm cannon |
-| Wiesel 1 TOW | 350 | Four guided missiles |
+| Wiesel 1 MK20 | 350 | 20 mm cannon |
+| Wiesel 1 TOW | 500 | Four guided missiles |
 
 See the [Wiesel credits](components/wiesel/CREDITS.txt) for model sources and attribution.
 
@@ -93,7 +97,7 @@ In Sandbox, the host chooses the variants during army setup. The two Wiesel vari
 
 ### Vehicle slots
 
-The Bundeswehr uses existing vehicle slots and models from `components`. Each card appears only in modes that offer its slot. The Marder costs a fixed 358 resources in RTS.
+The Bundeswehr uses existing vehicle slots and models from `components`. Each card appears only in modes that offer its slot. The Marder costs a fixed 750 resources in RTS.
 
 | WEST slot | Bundeswehr |
 | --- | --- |
@@ -109,7 +113,7 @@ The Bundeswehr uses existing vehicle slots and models from `components`. Each ca
 
 Models, animations and card images follow the selected side. The Zetros replaces enclosed supply trucks. The Ammo Truck uses the Fuchs model and its own card image while retaining its resupply role. The Leopard 2A7V, Gepard and Digger receive Bundeswehr camouflage. Air support retains its mission types and uses the Tornado for conventional missions.
 
-MARS uses the existing GRAD rocket artillery slot and costs 1,200 resources in RTS. Standard factory prerequisites apply. Both players and the AI can order MARS. The game's AI decides when to buy it.
+MARS uses the existing GRAD rocket artillery slot and costs 1,000 resources in RTS. Standard factory prerequisites apply. Both players and the AI can order MARS. The game's AI decides when to buy it.
 
 Defilade normally maps a BLUE rocket launcher request to a howitzer. When building Bundeswehr cards or spawning the launcher, the mod temporarily adds the rocket launcher to the BLUE roster and restores the original list within the same call.
 
@@ -119,7 +123,7 @@ All 18 infantry classes wear Flecktarn, including those in mixed squads. The por
 
 - `catalog.gd` started from the Defilade 0.1.256 catalog. `SHOP` controls purchase cards and `AI` controls RTS commander orders. Both lists use the same Bundeswehr base prices. Discounts depend on the team and unit.
 - `profiles.gd` defines the 18 infantry classes and the Marder's machine gun. Each Bundeswehr team member receives an individual profile that preserves equipment and ammunition already spent. To change only the G36, edit `SoldierClass.Kind.RIFLEMAN` in `ROLES`. All profiles share `BASE`.
-- `marder.gd` gives the Marder 300 hit points, 420 rounds for the 20 mm cannon including the loaded belt, an MG3 and three MILAN missiles. The cannon range is 103.68 game units and the MILAN limit is 162. The G36 retains a 30-round magazine, 15 damage and a 0.115-second firing interval.
+- `marder.gd` gives the Marder 400 hit points, 420 rounds for the 20 mm cannon including the loaded belt, an MG3 and three MILAN missiles. Top speed is 5.8 game units per second. The cannon range is 110 game units and the MILAN limit is 180. The G36 retains a 30-round magazine, 15 damage and a 0.115-second firing interval.
 
 ### Marder MG3 in multiplayer
 
