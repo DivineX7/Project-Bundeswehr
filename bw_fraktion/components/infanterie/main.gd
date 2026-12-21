@@ -45,11 +45,20 @@ func _texture(path: String, width: int, expected: int, height := 1024) -> ImageT
     var image := Image.create_from_data(width, height, true, Image.FORMAT_DXT1, data)
     return ImageTexture.create_from_image(image)
 
-func _prepare(source: BaseMaterial3D) -> bool:
-    var atlas := _texture("G36.dxt1", 1536, 1048592)
+func _prepare_swat() -> bool:
+    if shader:
+        return true
     fabric = _texture("Flecktarn.dxt1", 1024, 699064)
     var code := FileAccess.get_file_as_string(api.mod_dir.path_join("uniform.gdshader"))
-    if not atlas or not fabric or code.is_empty():
+    if not fabric or code.is_empty():
+        return false
+    shader = Shader.new()
+    shader.code = code
+    return true
+
+func _prepare(source: BaseMaterial3D) -> bool:
+    var atlas := _texture("G36.dxt1", 1536, 1048592)
+    if not atlas:
         return false
     var model = api.load_gltf("G36.glb")
     if not model:
@@ -64,8 +73,6 @@ func _prepare(source: BaseMaterial3D) -> bool:
     mat.metallic_specular = .24
     mat.roughness = .76
     mesh.surface_set_material(0, mat)
-    shader = Shader.new()
-    shader.code = code
     weapon = mesh
     return true
 
@@ -139,7 +146,7 @@ func _rifle(model) -> MeshInstance3D:
         return null
     if not weapon and not _prepare(original):
         failed = true
-        api.log_warn("G36 oder Swat-Uniform fehlt. Originalwaffen bleiben erhalten.")
+        api.log_warn("G36 fehlt. Originalwaffen bleiben erhalten.")
         return null
     return gun
 
@@ -379,9 +386,13 @@ func _ensure_audio():
     mg3_router.bw_callback = _mg3_shot
     output.gunfire = mg3_router
 
+func handheld_mg(s) -> bool:
+    return s.cls != null and s.cls.kind == SoldierClass.Kind.LMG and s.cls.foot_gunner \
+        and not s.cls.heavy_gun and not is_instance_valid(s.get("on_gun"))
+
 func _mg3_shot(s, origin: Vector3) -> bool:
     var r = gunners.get(s.get_instance_id())
-    if not r or s.dead or s.team != 0 or not s.cls or s.cls.kind != SoldierClass.Kind.LMG or is_instance_valid(s.get("on_gun")):
+    if not r or s.dead or s.team != r.team or not handheld_mg(s):
         return false
     if not is_instance_valid(r.gun) or r.gun.mesh != mg3 or mg3_samples.is_empty():
         return false
@@ -414,7 +425,7 @@ func _mg3_shot(s, origin: Vector3) -> bool:
 func _fit_mg3(s, id):
     if gunners.has(id):
         var current = gunners[id].gun
-        if is_instance_valid(current) and current.mesh == mg3 and s.is_ancestor_of(current):
+        if gunners[id].team == s.team and is_instance_valid(current) and current.mesh == mg3 and s.is_ancestor_of(current):
             return
         _restore_mg3(id)
     var gun: MeshInstance3D
@@ -428,7 +439,7 @@ func _fit_mg3(s, id):
             hidden.append([part, part.layers])
     if not gun or gun.mesh.get_surface_count() != 1 or not _load_mg3():
         return
-    gunners[id] = {"gun": gun, "mesh": gun.mesh, "pose": gun.transform, "hidden": hidden,
+    gunners[id] = {"team": s.team, "gun": gun, "mesh": gun.mesh, "pose": gun.transform, "hidden": hidden,
         "override": gun.material_override, "surface": gun.get_surface_override_material(0)}
     for slot in hidden:
         slot[0].layers = 0
@@ -438,6 +449,7 @@ func _fit_mg3(s, id):
     gun.transform = gun.transform * MG3_POSE
     gunners[id].voices = []
     gunners[id].sequence = 0
+    _ensure_audio()
 
 func _restore_mg3(id):
     var r = gunners[id]
@@ -503,7 +515,7 @@ func _fit(model, id, west: bool, use_g36: bool):
     if not body or not body.mesh or body.material_override or body.mesh.get_surface_count() < 1:
         return
     var gun := _rifle(model) if use_g36 else null
-    if not west and not gun:
+    if not west and not _prepare_swat():
         return
     var jacket := _west_skin(body) if west else _skin(body, false)
     if not jacket:
