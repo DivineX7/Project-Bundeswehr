@@ -219,8 +219,14 @@ func tick(delta):
     if sandbox_mode:return
     var bar=cmd.get("_rts_sidebar")
     if not is_instance_valid(bar):return
-    var card=bar._cards.get(CommandLayer.Tool.BRADLEY)
-    if is_instance_valid(card) and card.get("tool")==CommandLayer.Tool.BRADLEY:
+    var tool=CommandLayer.Tool.BRADLEY
+    var card=bar._cards.get(tool)
+    # The sidebar can still hold a Bradley quote from before catalog.install().
+    # Refresh the native purchase state along with the displayed amount.
+    if is_instance_valid(card) and card.tool==tool and card.cost!=catalog.prices[tool]:
+        bar._refresh(true)
+        card=bar._cards.get(tool)
+    if is_instance_valid(card) and card.get("tool")==tool:
         if card.label!="MARDER 1A3" or card.texture!=hud.icon or (card.get("_image") is TextureRect and card._image.texture!=hud.icon):
             hud._card(card)
     _inf_card(bar._cards.get(CommandLayer.Tool.SQ_RIFLES))

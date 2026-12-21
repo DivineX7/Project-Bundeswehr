@@ -4,7 +4,7 @@ extends RefCounted
 # or the sidebar texture cache. A second BLUE player can be ordinary WEST.
 const T = CommandLayer.Tool
 const V = Vehicle.Kind
-const MARS_INFO = "MARS II · 227 mm rocket artillery. Two pods of six rockets. Full salvo in 55 s. Automatically seeks ammunition when empty."
+const MARS_INFO = "MARS II · 227 mm rocket artillery. Two pods of six rockets. Full salvo in 45 s. Automatically seeks ammunition when empty."
 # Title, bundle directory, picture, hull. Support actions keep their own function.
 const CARDS := {
     T.AMMO_TRUCK:["Ammo Truck","fuchs","FuchsAmmo.png",V.AMMO],

@@ -44,6 +44,7 @@ func check():
             var u=bw.active.wiesel
             var mk=u.buttons["bw_wiesel_mk20"]
             var tow=u.buttons["bw_wiesel_tow"]
+            if mk.cost!=350 or tow.cost!=500 or mk.men!=2 or tow.men!=2:break
             var regular=Vehicle.Kind.BRADLEY
             var a=u.rules.ORDERS.bw_wiesel_mk20
             var b=u.rules.ORDERS.bw_wiesel_tow
@@ -69,11 +70,13 @@ func check():
             u._refresh_cards(g)
             print("MIXED ",f.queue," ",f.queue_paid," ",mk.queued_count," ",tow.queued_count)
             if Array(f.queue)!=[regular,a,b,a] or mk.queued_count!=2 or tow.queued_count!=1:break
+            if f.queue_paid[1].x!=350 or f.queue_paid[2].x!=500 or f.queue_paid[3].x!=350:break
             mk._gui_input(click)
             if Array(f.queue)!=[regular,a,b]:break
             if not cmd._buy_unit_now(CommandLayer.Tool.BRADLEY,false,false):break
             if Array(f.queue)!=[regular,a,b,regular]:break
             var before=net.balance(0,owner)
+            if balance-before!=2*750+350+500:break
             var size=g.vehicles.size()
             var output=[]
             for step in 4:
