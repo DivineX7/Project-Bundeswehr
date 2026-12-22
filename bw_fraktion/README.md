@@ -119,7 +119,7 @@ Defilade normally maps a BLUE rocket launcher request to a howitzer. When buildi
 
 ## Infantry and weapon settings
 
-All 18 infantry classes wear Flecktarn, including those in mixed squads. The portable machine gun uses the MG3 model and eight gunshot samples. This replacement leaves weapon stats, ammunition, special equipment, mounted guns and vehicle weapons unchanged.
+All 18 infantry classes wear Flecktarn, including those in mixed squads. The handheld MG3 cycles through seven single-shot samples at 1,200 rounds per minute within bursts (variant B). The standard gunner deals 11.2 damage per shot every 0.05 seconds, preserving 224 damage per second while firing. Air damage and individual gunner bonuses scale proportionally. Burst counts, ammunition and reload times stay the same, so the gun finishes each burst sooner. Mounted guns and vehicle weapons keep their original settings.
 
 All 12 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
 

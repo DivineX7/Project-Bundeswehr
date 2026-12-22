@@ -445,7 +445,9 @@ const MG3 := {
 # (e.g. special forces). A changed default never replaces our stored value.
 var reference := {}
 
-func make_kit(source: SoldierClass) -> SoldierClass:
+const HANDHELD_MG3_INTERVAL := 0.05
+
+func make_kit(source: SoldierClass, handheld_mg: bool) -> SoldierClass:
     var k=source.kind
     if not ROLES.has(k):return source
     if not reference.has(k):reference[k]=SoldierClass.make(k)
@@ -456,6 +458,12 @@ func make_kit(source: SoldierClass) -> SoldierClass:
     for key in BASE:
         var value=source.get(key)
         kit.set(key,role.get(key,BASE[key]) if value==normal.get(key) else value)
+    if handheld_mg and k==SoldierClass.Kind.LMG and kit.fire_interval>0:
+        # Preserve the individual gunner's damage per second within a burst.
+        var scale=HANDHELD_MG3_INTERVAL/kit.fire_interval
+        kit.damage*=scale
+        kit.air_damage*=scale
+        kit.fire_interval=HANDHELD_MG3_INTERVAL
     return kit
 
 func mg_kit() -> SoldierClass:
