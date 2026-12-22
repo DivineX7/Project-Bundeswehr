@@ -14,6 +14,9 @@ var mg3: Mesh
 var mg3_failed := false
 var gunners := {}
 var mg3_samples: Array[AudioStreamWAV] = []
+var g36_samples: Array[AudioStreamWAV] = []
+var g36_checked := false
+var rifles := {}
 var mg3_audio_checked := false
 # The stock sniper mesh points along +Z. Keep the grip at the hand pivot.
 var g28_pose := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT).scaled(Vector3.ONE * .057), Vector3(0, -.011, 0))
@@ -372,10 +375,18 @@ func load_mg3_samples():
     return mg3_samples
 
 func _ensure_audio():
-    if gunners.is_empty():
-        return
-    load_mg3_samples()
-    if mg3_samples.is_empty():
+    if not rifles.is_empty() and not g36_checked:
+        g36_checked = true
+        for i in [1,2]:
+            var sample := api.load_audio("sounds/G36-%d.wav" % i) as AudioStreamWAV
+            if sample:
+                sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
+                g36_samples.append(sample)
+        if g36_samples.is_empty():
+            api.log_warn("G36-Sounds fehlen. Originalton bleibt aktiv.")
+    if not gunners.is_empty():load_mg3_samples()
+    if (gunners.is_empty() or mg3_samples.is_empty()) and (rifles.is_empty() or g36_samples.is_empty()):
+        _restore_audio()
         return
     var game = api.get_game()
     var output = game.get("audio") if is_instance_valid(game) else null
@@ -394,8 +405,24 @@ func _ensure_audio():
     mg3_output = output
     mg3_router = script.new(output)
     _copy_audio_state(mg3_original, mg3_router)
-    mg3_router.bw_callback = _mg3_shot
+    mg3_router.bw_callback = _infantry_shot
     output.gunfire = mg3_router
+
+func _infantry_shot(s, origin: Vector3) -> bool:
+    var r = rifles.get(s.get_instance_id())
+    if not r:return _mg3_shot(s,origin)
+    if s.dead or s.team!=r.team or not s.cls or s.cls.kind!=SoldierClass.Kind.RIFLEMAN or is_instance_valid(s.on_gun):
+        return false
+    if g36_samples.is_empty() or not is_instance_valid(r.gun) or r.gun.mesh!=weapon:
+        return false
+    if not mg3_output.enabled:return true
+    var speaker = _shot_voice(r.voices,3)
+    speaker.global_position = origin
+    speaker.volume_db = speaker.max_db
+    speaker.stream = g36_samples[r.sequence]
+    r.sequence = (r.sequence+1)%g36_samples.size()
+    speaker.play()
+    return true
 
 func handheld_mg(s) -> bool:
     return s.cls != null and s.cls.kind == SoldierClass.Kind.LMG and s.cls.foot_gunner \
@@ -411,25 +438,26 @@ func _mg3_shot(s, origin: Vector3) -> bool:
         return true
     return play_mg3(r,origin,mg3_samples)
 
-func play_mg3(r, origin: Vector3, samples, db := 0.0, step := 1) -> bool:
-    var speaker: AudioStreamPlayer3D
-    for voice in r.voices:
+func _shot_voice(voices: Array, limit: int) -> AudioStreamPlayer3D:
+    for voice in voices:
         if not voice.playing:
-            speaker = voice
-            break
-    if not speaker:
-        # Allow the 551 ms tails to finish at 20 shots per second.
-        if r.voices.size() >= 12:
-            speaker = r.voices.pop_front()
-            speaker.stop()
-        else:
-            speaker = AudioStreamPlayer3D.new()
-            speaker.bus = MenuMusic.sfx_bus()
-            speaker.unit_size = 34.0
-            speaker.max_distance = 420.0
-            speaker.max_db = -9.33
-            add_child(speaker)
-        r.voices.append(speaker)
+            return voice
+    var speaker: AudioStreamPlayer3D
+    if voices.size() >= limit:
+        speaker = voices.pop_front()
+        speaker.stop()
+    else:
+        speaker = AudioStreamPlayer3D.new()
+        speaker.bus = MenuMusic.sfx_bus()
+        speaker.unit_size = 34.0
+        speaker.max_distance = 420.0
+        speaker.max_db = -9.33
+        add_child(speaker)
+    voices.append(speaker)
+    return speaker
+
+func play_mg3(r, origin: Vector3, samples, db := 0.0, step := 1) -> bool:
+    var speaker = _shot_voice(r.voices,12)
     speaker.global_position = origin
     speaker.volume_db = speaker.max_db + db
     # Vary the opening of each burst without playing extra shots.
@@ -563,6 +591,11 @@ func _fit(model, id, west: bool, use_g36: bool):
         gun.set_surface_override_material(0, null)
         gun.transform = gun.transform * gun_pose
     rigs[id] = rig
+    if gun and use_g36:
+        var soldier = instance_from_id(id)
+        if soldier is Soldier and soldier.cls and soldier.cls.kind==SoldierClass.Kind.RIFLEMAN:
+            rifles[id] = {"gun":gun,"team":soldier.team,"voices":[],"sequence":0}
+            _ensure_audio()
     for slot in clothes:
         slot[0].set_surface_override_material(0, slot[2])
     if not reported and api.has_method("log_info"):
@@ -572,6 +605,11 @@ func _fit(model, id, west: bool, use_g36: bool):
 func _restore(id):
     var r = rigs[id]
     rigs.erase(id)
+    if rifles.has(id):
+        for voice in rifles[id].voices:
+            voice.stop()
+            voice.queue_free()
+        rifles.erase(id)
     if is_instance_valid(r.gun) and r.gun.mesh == weapon:
         r.gun.mesh = r.mesh
         r.gun.material_override = r.override
@@ -695,6 +733,8 @@ func restore_all():
         _restore_mg3(id)
     mg3 = null
     mg3_samples.clear()
+    g36_samples.clear()
+    g36_checked = false
     mg3_audio_checked = false
     mg3_failed = false
     for id in snipers.keys():

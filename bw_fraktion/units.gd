@@ -194,10 +194,7 @@ func _scan():
         if is_instance_valid(v) and owns(v.team): _fit(v)
     for s in game.soldiers:
         if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
-    if uniform.gunners.is_empty():
-        uniform._restore_audio()
-    else:
-        uniform._ensure_audio()
+    uniform._ensure_audio()
 
 func _physics_process(delta):
     if fleet and not is_queued_for_deletion() and not get_tree().paused and api.is_in_match():
