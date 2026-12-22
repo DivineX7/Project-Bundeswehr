@@ -2,9 +2,13 @@ extends RefCounted
 
 # A separate RTS shop card. Reuse the native six-person training slot so
 # army limits, barracks production time and reserved manpower all agree.
-const ID = "bw_sicherung"
-const TITLE = "Sicherungsgruppe"
-const PRICE = 135
+var ID = "bw_sicherung"
+var TITLE = "Sicherungsgruppe"
+var PRICE = 135
+var note = "6 × G36 · Sicherung von Stellungen und Nachschubwegen"
+var roster = []
+var artwork
+var position_after
 const SIZE = 6
 const T = CommandLayer.Tool
 
@@ -15,7 +19,7 @@ var card
 var portrait
 var mark
 var cooldown = 0.0
-const FIG = &"bw_sicherung"
+var FIG = &"bw_sicherung"
 const RIFLES = &"rifles"
 
 func _mark_key():
@@ -36,46 +40,46 @@ func sync_marks(cmd,restore=false):
         else:
             if row.fig!=RIFLES or not is_instance_valid(row.sq):continue
             var kinds=row.sq.get_meta(&"made_kinds",[])
-            if kinds.size()!=SIZE or kinds.count(SoldierClass.Kind.RIFLEMAN)!=SIZE:continue
+            if artwork:
+                if not artwork.matches_squad(row.sq,session.wiesel.client()):continue
+            elif kinds.size()!=SIZE or kinds.count(SoldierClass.Kind.RIFLEMAN)!=SIZE:continue
             row.fig=FIG
         var node=hud._nodes.get(row.id)
         if is_instance_valid(node) and node.get("e") is Dictionary:
             node.e.fig=row.fig
             node.queue_redraw()
 
-func setup(owner):
+func setup(owner,definition=null,previous=null):
     session=owner
+    if definition:
+        ID=definition.ID
+        TITLE=definition.TITLE
+        PRICE=definition.PRICE
+        FIG=StringName(ID)
+        roster=definition.ROSTER.duplicate()
+        note=definition.NOTE
+        artwork=definition
+        mark=artwork.mark()
+        position_after=previous
+    else:
+        roster.resize(SIZE)
+        roster.fill(SoldierClass.Kind.RIFLEMAN)
     rules=owner.wiesel.rules.get_script().new()
     rules.trainer=Facility.Kind.BARRACKS
     slot=SquadCards.unit_of(SquadCards.index_of_tool(T.SQ_SAPPERS))
     rules.codes={ID:slot}
-    rules.filter_order=_guard_order
+    rules.filter_order=_matches_order
 
 # The paid amount is recorded per entry and follows the entry on cancellation.
 # Engineers cost 440 before discounts. Never identify an order by position.
-func _guard_order(site,i,_id):
+func _matches_order(site,i,_id):
+    var link=session.wiesel.link
+    if link and link.barracks and session.wiesel.client():
+        return link.barracks.matches(link,site,i,ID)
     return i<site.queue_paid.size() and site.queue_paid[i].x==PRICE
 
 func delivery(site,unit):
     return unit==slot and site.last_paid.x==PRICE
-
-# Exclude our entries during native engineer lookups, including right-click
-# cancellation. A cancellation can shift every subsequent queue index.
-const HIDDEN = 219
-func hide_orders(team):
-    var changed=[]
-    for f in session.game.supply.facilities:
-        if not is_instance_valid(f) or f.team!=team or f.kind!=rules.trainer:continue
-        for i in f.queue.size():
-            if rules.matches(f,i,ID):
-                f.queue[i]=HIDDEN
-                if f not in changed:changed.append(f)
-    return changed
-
-func restore_orders(changed):
-    for f in changed:
-        for i in f.queue.size():
-            if f.queue[i]==HIDDEN:f.queue[i]=slot
 
 func quote(site,team,owner):
     var net=session.game.supply
@@ -153,9 +157,10 @@ func tick(delta):
         return
     if not portrait:
         if not session.uniform.card_art:return
-        portrait=session.uniform.card_art.guard_portrait(bar)
-        mark=session.uniform.card_art.guard_mark()
-        if not portrait:portrait=session.uniform.card_icon(bar._texture_for(T.SQ_RIFLES))
+        var art=session.uniform.card_art
+        portrait=artwork.portrait(art,bar) if artwork else art.guard_portrait(bar)
+        if not artwork:mark=art.guard_mark()
+        if not portrait and not artwork:portrait=session.uniform.card_icon(bar._texture_for(T.SQ_RIFLES))
         if not portrait:return
     if not is_instance_valid(card) or card.is_queued_for_deletion() or card.get_parent()!=grid:
         clear_card()
@@ -166,7 +171,7 @@ func tick(delta):
         card.initialise(anchor._look)
         if mark:
             var badge=TextureRect.new()
-            badge.name="GuardMark"
+            badge.name="SquadMark" if artwork else "GuardMark"
             badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
             badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -179,12 +184,13 @@ func tick(delta):
         card.pressed.connect(_order)
         card.cancel_pressed.connect(_order.bind(true))
     card.custom_minimum_size=anchor.custom_minimum_size
+    if position_after and is_instance_valid(position_after.card) and position_after.card.get_parent()==grid:
+        anchor=position_after.card
     if card.get_index()!=anchor.get_index()+1:grid.move_child(card,anchor.get_index()+1)
     var q=quote(rules.factory(session.game),cmd.team,cmd.force)
     var queue=rules.state(session.game,ID)
     if queue.running and queue.seconds>0:
         queue.rate=(1.0-queue.progress)/queue.seconds
-    var note="6 × G36 · Sicherung von Stellungen und Nachschubwegen"
     var item={"tool":-1,"name":TITLE.to_upper(),"cost":PRICE,"was":PRICE,
         "cat":bar._category,"ok":q.reason=="","why":q.reason,"note":note,
         "roll":"","current":false,"queue":queue,"keep":true}

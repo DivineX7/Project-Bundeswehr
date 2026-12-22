@@ -6,9 +6,9 @@ const ORDER=117
 const STATE=118
 const TAG=0x42575733
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
-# The order channel also accepts the additional barracks card. Vehicle
+# The order channel also accepts additional barracks cards. Vehicle
 # snapshots continue to use only the two original variant indices.
-const PURCHASES=["bw_wiesel_mk20","bw_wiesel_tow","bw_sicherung"]
+const PURCHASES=["bw_wiesel_mk20","bw_wiesel_tow","bw_sicherung","bw_panzergrenadiere"]
 var units
 var ng
 var net
@@ -18,6 +18,7 @@ var next_send=0
 var refresh=0
 var known={}
 var seats={}
+var barracks
 
 func setup(owner):
     units=owner
@@ -74,7 +75,7 @@ func _order(peer,b):
     burst.count+=1
     # Facility IDs are process-local. Resolve the requested position only
     # among the sender's live factories, never trust peer cost or force.
-    var handler=units if index<VARIANTS.size() else units.session.guard
+    var handler=units if index<VARIANTS.size() else units.session.barracks_cards.get(PURCHASES[index])
     if not handler:return
     for site in units.session.game.supply.facilities:
         if handler.rules.eligible(site,team,owner) and _position(site).distance_squared_to(at)<1.0:
@@ -102,6 +103,7 @@ func tick():
         if net.clients[peer].stage==net.Stage.LIVE:live.append(peer)
     if live.is_empty():
         seats.clear()
+        if barracks:barracks.sent.clear()
         return
     var rows={}
     for v in units.session.game.vehicles:
@@ -117,6 +119,7 @@ func tick():
     var next={}
     for peer in live:
         next[peer]=true
+        if barracks:barracks.send_queues(self,peer,full)
         if changed.is_empty() and not full:continue
         var b=net.packet(STATE)
         b.put_u32(TAG)
@@ -129,7 +132,12 @@ func tick():
     seats=next
 
 func _state(peer,b):
-    if peer!=1 or not net.is_client() or b.get_available_bytes()<7 or b.get_u32()!=TAG:return
+    if peer!=1 or not net.is_client() or b.get_available_bytes()<6:return
+    var tag=b.get_u32()
+    if barracks and tag==barracks.TAG:
+        barracks.receive(b)
+        return
+    if tag!=TAG or b.get_available_bytes()<3:return
     var full=b.get_u8()
     var count=b.get_u16()
     if full>1 or b.get_available_bytes()!=5*count:return
