@@ -127,9 +127,11 @@ Defilade normally maps a BLUE rocket launcher request to a howitzer. When buildi
 
 All 18 infantry classes wear Flecktarn, including those in mixed squads. The handheld MG3 cycles through seven single-shot samples at 1,200 rounds per minute within bursts (variant B). The standard gunner deals 11.2 damage per shot every 0.05 seconds, preserving 224 damage per second while firing. Air damage and individual gunner bonuses scale proportionally. Burst counts, ammunition and reload times stay the same, so the gun finishes each burst sooner. Mounted guns and vehicle weapons keep their original settings.
 
-All 14 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
+All 15 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
 
 The **Sicherungsgruppe** is a separate RTS barracks purchase next to the **Schützengruppe**. It costs a fixed 135 resources and fields six standard G36 riflemen. The regular nine-person Schützengruppe remains available. The shop composes the new portrait from Defilade's own infantry figures at runtime. Left-click to train and right-click to cancel.
+
+The **Jägergruppe** costs 390 resources and uses the same nine-person training cycle as the Schützengruppe. Five riflemen, an MG3 gunner, a G28 marksman, a Panzerfaust 3 gunner and a medic deploy together. They carry no supply crate. The G28 uses the standard marksman profile with 58 damage per hit. Look for the oak leaf beside the infantry symbol. You can cancel each group's orders separately, even when both share a barracks queue.
 
 - `catalog.gd` started from the Defilade 0.1.256 catalog. `SHOP` controls purchase cards and `AI` controls RTS commander orders. Both lists use the same Bundeswehr base prices. Discounts depend on the team and unit.
 - `profiles.gd` defines the 18 infantry classes and the Marder's machine gun. Each Bundeswehr team member receives an individual profile that preserves equipment and ammunition already spent. To change only the G36, edit `SoldierClass.Kind.RIFLEMAN` in `ROLES`. All profiles share `BASE`.

@@ -45,6 +45,7 @@ LEGACY = {
     "zetrostest": ("--zetros-test", "TEST_DONE"),
 }
 FACTION = {
+    "fraktion_jaeger_test": ("--bw-check", "JAEGER_OK"),
     "fraktion_panzergrenadiere_test": ("--bw-check", "PG_OK"),
     "fraktion_sicherung_test": ("--bw-check", "GUARD_OK"),
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
@@ -189,7 +190,7 @@ def main():
     print("Logs:", LOGS, flush=True)
     coverage()
     for path in TOOLS.glob("*test*.gd"):
-        if path.stem in ("fraktion_wiesel_mp_test", "fraktion_panzergrenadiere_mp_test"):
+        if path.stem in ("fraktion_wiesel_mp_test", "fraktion_panzergrenadiere_mp_test", "fraktion_jaeger_mp_test"):
             report(path.stem, "SKIP", "requires separate host and client processes")
         elif path.stem not in LOCAL and path.stem not in GAME and path.stem != "test_gunfire":
             report(path.stem, "FAIL", "unregistered test")

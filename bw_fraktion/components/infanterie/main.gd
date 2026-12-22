@@ -518,6 +518,11 @@ func _restore_mg3(id):
         r.gun.set_surface_override_material(0, r.surface)
 
 func _sniper_gun(s) -> MeshInstance3D:
+    if s.cls.kind==SoldierClass.Kind.MARKSMAN:
+        for gun in s.find_children("blue_ac_g3", "MeshInstance3D", true, false):
+            if gun.mesh and gun.mesh.resource_path.begins_with("res://Assets/Rifles/blue_ac_g3.glb::") and gun.mesh.get_surface_count()==1:
+                return gun
+        return null
     for gun in s.find_children("sniper", "MeshInstance3D", true, false):
         if gun.mesh and gun.mesh.resource_path.begins_with("res://Assets/Rifles/sniper.glb::") and gun.mesh.get_surface_count() == 1:
             return gun

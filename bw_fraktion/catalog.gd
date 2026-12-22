@@ -44,15 +44,17 @@ var adapter
 var wiesel
 var barracks_cards := {}
 
-# All six-person cards share the engineer slot. Hide their orders only for
-# the duration of a native engineer query, which can also remove an entry.
+# Only mask the queried slot. A mixed queue can contain both custom
+# engineer and rifle orders, and cancellation can shift every index.
 const HIDDEN = 219
-func hide_orders(team):
+func hide_orders(team,tool):
     var changed={}
+    var slot=SquadCards.unit_of(SquadCards.index_of_tool(tool))
     var groups=barracks_cards.values()
     for site in supply.facilities:
         if not is_instance_valid(site) or site.team!=team or site.kind!=Facility.Kind.BARRACKS:continue
         for i in site.queue.size():
+            if site.queue[i]!=slot:continue
             for group in groups:
                 if not group.rules.matches(site,i,group.ID):continue
                 changed[site]=group.slot
@@ -68,8 +70,8 @@ func restore_orders(changed):
 class Prices extends SupplyNet:
     var bw
     func cancel_unit(team:int,t:int) -> Vector2:
-        if not bw or t!=T.SQ_SAPPERS or team not in bw.sides:return super.cancel_unit(team,t)
-        var changed=bw.hide_orders(team)
+        if not bw or t not in [T.SQ_SAPPERS,T.SQ_RIFLES] or team not in bw.sides:return super.cancel_unit(team,t)
+        var changed=bw.hide_orders(team,t)
         var result=super.cancel_unit(team,t)
         bw.restore_orders(changed)
         ArmyCap.forget(team)
@@ -95,9 +97,15 @@ class Prices extends SupplyNet:
                 var roles=original.duplicate()
                 roles.resize(group.roster.size())
                 for j in group.roster.size():roles[j]=group.roster[j]
+                var squads=group.session.game.squads
+                var first=squads.size()
                 book.men_i=roles
                 super._produce(who,kind,SquadCards.unit_of(i))
                 book.men_i=original
+                if group.artwork and group.artwork.has_method("delivered"):
+                    for j in range(first,squads.size()):
+                        var squad=squads[j]
+                        if is_instance_valid(squad) and squad.team==who.team:group.artwork.delivered(squad)
                 group.rules.invalidate(who.team)
                 return
         if bw and kind==Facility.Kind.FACTORY and is_instance_valid(who) and who.team in bw.sides:
@@ -115,8 +123,8 @@ class Prices extends SupplyNet:
 class Shop extends CommandLayer:
     var bw
     func queue_state(t:int) -> Dictionary:
-        if not bw or t!=T.SQ_SAPPERS or team not in bw.sides:return super.queue_state(t)
-        var changed=bw.hide_orders(team)
+        if not bw or t not in [T.SQ_SAPPERS,T.SQ_RIFLES] or team not in bw.sides:return super.queue_state(t)
+        var changed=bw.hide_orders(team,t)
         var result=super.queue_state(t)
         bw.restore_orders(changed)
         return result

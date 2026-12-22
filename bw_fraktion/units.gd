@@ -25,6 +25,7 @@ var wiesel
 var guard
 var barracks_cards := {}
 var grenadiers
+var jaeger
 var fleet
 var portraits
 var catalog
@@ -129,7 +130,8 @@ func start(a,g,side,selected: Array = []):
     catalog.wiesel=wiesel
     var guard_script=api.load_script("components/infanterie/sicherung.gd")
     var grenadier_script=infantry.load_script("panzergrenadiere.gd")
-    if not guard_script or not grenadier_script:return false
+    var jaeger_script=infantry.load_script("jaegergruppe.gd")
+    if not guard_script or not grenadier_script or not jaeger_script:return false
     grenadiers=grenadier_script.new()
     guard=guard_script.new()
     guard.setup(self)
@@ -137,6 +139,9 @@ func start(a,g,side,selected: Array = []):
     var group=guard_script.new()
     group.setup(self,grenadiers,guard)
     barracks_cards[group.ID]=group
+    jaeger=guard_script.new()
+    jaeger.setup(self,jaeger_script.new(),group)
+    barracks_cards[jaeger.ID]=jaeger
     catalog.barracks_cards=barracks_cards
     if wiesel.link:
         var queue_sync=infantry.load_script("kasernen_sync.gd")
@@ -214,7 +219,12 @@ func _scan():
         if is_instance_valid(v) and owns(v.team): _fit(v)
     for s in game.soldiers:
         if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
-    if grenadiers:grenadiers.sync_launchers(self)
+    if grenadiers:
+        # Both squads share the same launcher mesh cache. Release stale
+        # replacements only after both have marked their active models.
+        var launchers={}
+        jaeger.artwork.fit_squads(self,launchers)
+        grenadiers.sync_launchers(self,launchers)
     uniform._ensure_audio()
 
 func _physics_process(delta):
