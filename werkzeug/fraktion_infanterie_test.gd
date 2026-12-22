@@ -69,13 +69,17 @@ func check_cards(session):
         var pictures = {}
         for tile in bar._grid.get_children():
             var pic = tile.get("_image")
+            if tile==session.guard.card:
+                expect(pic.texture==session.guard.portrait and tile.texture==pic.texture,"guard portrait")
+                pictures[pic.texture]=true
+                continue
             var state = u.pictures.get(pic)
             expect(state and state.icon and state.icon!=state.stock,"missing Flecktarn on "+str(tile.tool))
             if not state or not state.icon:continue
             expect(pic.texture==state.icon and tile.texture==state.icon,"card texture "+str(tile.tool))
             expect(state.icon.get_size()==state.stock.get_size(),"card size "+str(tile.tool))
             pictures[state.icon] = true
-        expect(pictures.size()==12,"expected 12 distinct infantry portraits")
+        expect(pictures.size()==13,"expected 13 distinct infantry portraits")
         var squad = bar._cards[CommandLayer.Tool.SQ_RIFLES]
         expect(squad.label=="G36 SQUAD","rifle squad label")
         var saved = u.pictures.duplicate()

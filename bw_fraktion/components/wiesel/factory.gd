@@ -3,6 +3,15 @@ extends RefCounted
 # Factory order codes only. These never become vehicle kinds or shop tools.
 const ORDERS = {"bw_wiesel_mk20":110,"bw_wiesel_tow":111}
 
+# Each producer has its own queue namespace, even on the same team.
+var trainer = Facility.Kind.FACTORY
+var codes = ORDERS
+var filter_order: Callable
+
+func matches(site,i,id):
+    if site.queue[i]!=codes[id]:return false
+    return not filter_order.is_valid() or filter_order.call(site,i,id)
+
 func quote(game, site, spec: Dictionary, team:int, owner:int) -> Dictionary:
     var net = game.supply
     if team < 0 or Game.faction_of(team) != Faction.Kind.BLUE:
@@ -34,14 +43,14 @@ func invalidate(team: int):
     MenCap.forget(team)
 
 func eligible(site,team,owner) -> bool:
-    return is_instance_valid(site) and site.kind == Facility.Kind.FACTORY and site.team == team and site.built and site.hp > 0 and SupplyNet.counts_for(site.force,owner)
+    return is_instance_valid(site) and site.kind == trainer and site.team == team and site.built and site.hp > 0 and SupplyNet.counts_for(site.force,owner)
 
 func factory(game):
     var cmd=game.command
     var net=game.supply
     var want=cmd.selected_facility
     if not eligible(want,cmd.team,cmd.force):want=null
-    return net.producer(cmd.team,Facility.Kind.FACTORY,true,false,cmd.force,true,want)
+    return net.producer(cmd.team,trainer,true,false,cmd.force,true,want)
 
 func refund(net,team,owner,paid):
     if paid.x>0:net.credit(team,paid.x,owner)
@@ -57,7 +66,7 @@ func enqueue(net,site,id,owner,q):
         net.credit(team,q.price,owner)
         return false
     var before=site.queue.size()
-    site.order(ORDERS[id],q.price,q.men,owner)
+    site.order(codes[id],q.price,q.men,owner)
     if site.queue.size()==before:
         refund(net,team,owner,Vector2(q.price,q.men))
         return false
@@ -66,7 +75,7 @@ func enqueue(net,site,id,owner,q):
 
 func cancel(net,site,id,owner):
     for i in range(site.queue.size()-1,-1,-1):
-        if site.queue[i]==ORDERS[id] and site.queue_force[i]==owner:
+        if matches(site,i,id) and site.queue_force[i]==owner:
             var paid=site.cancel_at(i)
             refund(net,site.team,site.cancel_force,paid)
             return true
@@ -75,16 +84,17 @@ func cancel(net,site,id,owner):
 # Remove our order codes before the vanilla production handler takes over.
 func release(net,sides):
     for site in net.facilities:
-        if not is_instance_valid(site) or site.kind!=Facility.Kind.FACTORY or site.team not in sides:continue
+        if not is_instance_valid(site) or site.kind!=trainer or site.team not in sides:continue
         for i in range(site.queue.size()-1,-1,-1):
-            if ORDERS.find_key(site.queue[i])==null:continue
+            var id=codes.find_key(site.queue[i])
+            if id==null or not matches(site,i,id):continue
             var paid=site.cancel_at(i)
             refund(net,site.team,site.cancel_force,paid)
 
 # Clients receive the queue but no queue_force array. Only use this
 # fallback for the UI. The host checks the actual payer in cancel().
 func visible_order(site,i,id,owner):
-    return site.queue[i]==ORDERS[id] and (i>=site.queue_force.size() or site.queue_force[i]==owner)
+    return matches(site,i,id) and (i>=site.queue_force.size() or site.queue_force[i]==owner)
 
 func cancel_site(game,id):
     var cmd=game.command
