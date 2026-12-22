@@ -1,4 +1,4 @@
-# Bundeswehr faction 0.6.5
+# Bundeswehr faction 0.6.6-pg.1
 
 Play as the Bundeswehr on either side in **Skirmish RTS** or **Sandbox**, in single-player or multiplayer. This version targets Defilade 0.1.261 with DefiladeSE 1.1.3.
 
@@ -6,13 +6,13 @@ Play as the Bundeswehr on either side in **Skirmish RTS** or **Sandbox**, in sin
 
 1. Close Defilade. Copy the entire `bw_fraktion` folder into `Defilade/mods`. Check that the manifest is at `mods/bw_fraktion/mod.json`.
 2. If you have the older `mods/bundeswehr` folder, you can move it outside `mods` for safekeeping.
-3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.5**. Keep Call to Defilade and any older Bundeswehr mod disabled.
+3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.6-pg.1**. Keep Call to Defilade and any older Bundeswehr mod disabled.
 
 The `components` folder contains the models, textures, sounds, scripts and source credits for this mod. Its individual README files describe the original modules. Follow the installation steps above for the faction mod.
 
 ## Multiplayer
 
-All players need the same versions of Defilade and DefiladeSE, and the same complete `mods/bw_fraktion` folder. Enable **Bundeswehr v0.6.5** in **F9** before connecting. After an update, everyone should restart the game and start a new match.
+All players need the same versions of Defilade and DefiladeSE, and the same complete `mods/bw_fraktion` folder. Enable **Bundeswehr v0.6.6-pg.1** in **F9** before connecting. After an update, everyone should restart the game and start a new match.
 
 ### Direct connection
 
@@ -29,7 +29,7 @@ To compare the factions, set the first side to **BUNDESWEHR** and the second to 
 
 When the host assigns the Bundeswehr to at least one side in RTS or Sandbox, the match listing includes the version from `mod.json`. The client checks this version automatically. The host checks it again during the normal map check before the match starts.
 
-If the map check reports **Bundeswehr 0.6.5 required**, enable the same mod version on every machine and restart the game. The check runs when players join a Bundeswehr match. It compares version numbers only. It skips individual file checks and matches without the Bundeswehr.
+If the map check reports **Bundeswehr 0.6.6-pg.1 required**, enable the same mod version on every machine and restart the game. The check runs when players join a Bundeswehr match. It compares version numbers only. It skips individual file checks and matches without the Bundeswehr.
 
 ## Single-player
 
@@ -41,6 +41,12 @@ Enable **Bundeswehr** in **F9** before choosing a mode.
 2. Select **BUNDESWEHR** and set **Enemy** to **BLUFOR** for a direct comparison. To play as BLUFOR against the Bundeswehr, cycle **Enemy** one step past BLUFOR.
 3. Build a barracks and a factory. **SCHÜTZENGRUPPE** is the standard rifle squad. **FALLSCHIRMJÄGER** is the Bundeswehr name for Special Forces. All Bundeswehr infantry wear Flecktarn. Riflemen carry the G36 and machine gunners carry the MG3. **MARDER 1A3** takes the M2A3 slot.
 4. To compare the original units, start a new standard BLUFOR match.
+
+#### Panzergrenadiere
+
+The **PANZERGRENADIERE** card appears beside **SICHERUNGSGRUPPE** in the infantry tab. A supplied barracks trains three G36 riflemen, one MG3 gunner and two Panzerfaust 3 operators with four rounds each. A squad costs a fixed 300 resources and reserves six personnel when manpower is enabled. It uses the same training cycle as the Sicherungsgruppe. Right-click its card to cancel the last matching order.
+
+The squad fights on foot and can board a Marder. Buy the vehicle separately. Two squads occupy 12 of its 14 passenger seats.
 
 ### Sandbox
 
@@ -121,7 +127,7 @@ Defilade normally maps a BLUE rocket launcher request to a howitzer. When buildi
 
 All 18 infantry classes wear Flecktarn, including those in mixed squads. The handheld MG3 cycles through seven single-shot samples at 1,200 rounds per minute within bursts (variant B). The standard gunner deals 11.2 damage per shot every 0.05 seconds, preserving 224 damage per second while firing. Air damage and individual gunner bonuses scale proportionally. Burst counts, ammunition and reload times stay the same, so the gun finishes each burst sooner. Mounted guns and vehicle weapons keep their original settings.
 
-All 13 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
+All 14 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
 
 The **Sicherungsgruppe** is a separate RTS barracks purchase next to the **Schützengruppe**. It costs a fixed 135 resources and fields six standard G36 riflemen. The regular nine-person Schützengruppe remains available. The shop composes the new portrait from Defilade's own infantry figures at runtime. Left-click to train and right-click to cancel.
 

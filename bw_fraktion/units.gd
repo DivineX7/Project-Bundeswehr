@@ -23,6 +23,8 @@ var renamed_cards := {}
 var next_scan := 0.0
 var wiesel
 var guard
+var barracks_cards := {}
+var grenadiers
 var fleet
 var portraits
 var catalog
@@ -126,10 +128,20 @@ func start(a,g,side,selected: Array = []):
     catalog=orders.new()
     catalog.wiesel=wiesel
     var guard_script=api.load_script("components/infanterie/sicherung.gd")
-    if not guard_script:return false
+    var grenadier_script=infantry.load_script("panzergrenadiere.gd")
+    if not guard_script or not grenadier_script:return false
+    grenadiers=grenadier_script.new()
     guard=guard_script.new()
     guard.setup(self)
-    catalog.guard=guard
+    barracks_cards[guard.ID]=guard
+    var group=guard_script.new()
+    group.setup(self,grenadiers,guard)
+    barracks_cards[group.ID]=group
+    catalog.barracks_cards=barracks_cards
+    if wiesel.link:
+        var queue_sync=infantry.load_script("kasernen_sync.gd")
+        if not queue_sync:return false
+        wiesel.link.barracks=queue_sync.new()
     if not catalog.install(g,sides,data):
         api.log_error("Inkompatible Kauf- oder KI-Logik. Bundeswehr in dieser Partie deaktiviert.")
         return false
@@ -202,6 +214,7 @@ func _scan():
         if is_instance_valid(v) and owns(v.team): _fit(v)
     for s in game.soldiers:
         if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
+    if grenadiers:grenadiers.sync_launchers(self)
     uniform._ensure_audio()
 
 func _physics_process(delta):
@@ -216,7 +229,7 @@ func tick(delta):
     vehicle._process(delta)
     fleet.tick(delta)
     wiesel.tick(delta)
-    if guard:guard.tick(delta)
+    for group in barracks_cards.values():group.tick(delta)
     var cmd=game.command
     portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
@@ -275,7 +288,8 @@ func _redraw_card(c):
 
 func stop():
     _team_names(true)
-    if guard:guard.close()
+    for group in barracks_cards.values():group.close()
+    barracks_cards.clear()
     if is_instance_valid(game) and game.child_entered_tree.is_connected(_entered):
         game.child_entered_tree.disconnect(_entered)
     if wiesel:wiesel.close()

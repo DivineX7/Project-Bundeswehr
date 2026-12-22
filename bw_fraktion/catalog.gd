@@ -42,16 +42,38 @@ var commander
 var supply
 var adapter
 var wiesel
-var guard
+var barracks_cards := {}
+
+# All six-person cards share the engineer slot. Hide their orders only for
+# the duration of a native engineer query, which can also remove an entry.
+const HIDDEN = 219
+func hide_orders(team):
+    var changed={}
+    var groups=barracks_cards.values()
+    for site in supply.facilities:
+        if not is_instance_valid(site) or site.team!=team or site.kind!=Facility.Kind.BARRACKS:continue
+        for i in site.queue.size():
+            for group in groups:
+                if not group.rules.matches(site,i,group.ID):continue
+                changed[site]=group.slot
+                site.queue[i]=HIDDEN
+                break
+    return changed
+
+func restore_orders(changed):
+    for site in changed:
+        for i in site.queue.size():
+            if site.queue[i]==HIDDEN:site.queue[i]=changed[site]
 
 class Prices extends SupplyNet:
     var bw
     func cancel_unit(team:int,t:int) -> Vector2:
         if not bw or t!=T.SQ_SAPPERS or team not in bw.sides:return super.cancel_unit(team,t)
-        var changed=bw.guard.hide_orders(team)
+        var changed=bw.hide_orders(team)
         var result=super.cancel_unit(team,t)
-        bw.guard.restore_orders(changed)
-        bw.guard.rules.invalidate(team)
+        bw.restore_orders(changed)
+        ArmyCap.forget(team)
+        MenCap.forget(team)
         return result
     func unit_price(t: int, tool: int) -> float:
         if bw and t in bw.sides and bw.prices.has(tool):
@@ -63,20 +85,21 @@ class Prices extends SupplyNet:
     # A BLUE factory would resolve a requested rocket launcher to a howitzer.
     # Limit the native lookup to this one synchronous BW factory dispatch.
     func _produce(who:Node,kind:int,unit:int) -> void:
-        if bw and kind==Facility.Kind.BARRACKS and is_instance_valid(who) and who.team in bw.sides and bw.guard.delivery(who,unit):
-            # Use native rifle deployment, rally, force and squad bookkeeping.
-            # Only replace the roster for this synchronous delivery.
-            var i=SquadCards.index_of_tool(T.SQ_RIFLES)
-            var book=SquadCards.def(i)
-            var original=book.men_i
-            var rifles=original.duplicate()
-            rifles.resize(bw.guard.SIZE)
-            rifles.fill(SoldierClass.Kind.RIFLEMAN)
-            book.men_i=rifles
-            super._produce(who,kind,SquadCards.unit_of(i))
-            book.men_i=original
-            bw.guard.rules.invalidate(who.team)
-            return
+        if bw and kind==Facility.Kind.BARRACKS and is_instance_valid(who) and who.team in bw.sides:
+            for group in bw.barracks_cards.values():
+                if not group.delivery(who,unit):continue
+                # Preserve native rally, ownership and squad bookkeeping.
+                var i=SquadCards.index_of_tool(T.SQ_RIFLES)
+                var book=SquadCards.def(i)
+                var original=book.men_i
+                var roles=original.duplicate()
+                roles.resize(group.roster.size())
+                for j in group.roster.size():roles[j]=group.roster[j]
+                book.men_i=roles
+                super._produce(who,kind,SquadCards.unit_of(i))
+                book.men_i=original
+                group.rules.invalidate(who.team)
+                return
         if bw and kind==Facility.Kind.FACTORY and is_instance_valid(who) and who.team in bw.sides:
             if bw.wiesel.produce(who,unit):return
         if bw and is_instance_valid(who) and who.team in bw.sides and kind==Facility.Kind.FACTORY and unit==Vehicle.Kind.GRAD and unit not in Faction.ROSTER[Faction.Kind.BLUE]:
@@ -93,9 +116,9 @@ class Shop extends CommandLayer:
     var bw
     func queue_state(t:int) -> Dictionary:
         if not bw or t!=T.SQ_SAPPERS or team not in bw.sides:return super.queue_state(t)
-        var changed=bw.guard.hide_orders(team)
+        var changed=bw.hide_orders(team)
         var result=super.queue_state(t)
-        bw.guard.restore_orders(changed)
+        bw.restore_orders(changed)
         return result
     func tool_hull(t:int) -> int:
         if bw and team in bw.sides and t==Tool.GRAD:return Vehicle.Kind.GRAD
