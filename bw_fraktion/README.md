@@ -39,7 +39,7 @@ Enable **Bundeswehr** in **F9** before choosing a mode.
 
 1. Open **Single Player → Skirmish RTS** and choose a map. In a standard two-sided match, **BUNDESWEHR** appears below REBELS.
 2. Select **BUNDESWEHR** and set **Enemy** to **BLUFOR** for a direct comparison. To play as BLUFOR against the Bundeswehr, cycle **Enemy** one step past BLUFOR.
-3. Build a barracks and a factory. **G36 SQUAD** is the standard rifle squad. All Bundeswehr infantry wear Flecktarn. Riflemen carry the G36 and machine gunners carry the MG3. **MARDER 1A3** takes the M2A3 slot.
+3. Build a barracks and a factory. **SCHÜTZENGRUPPE** is the standard rifle squad. **FALLSCHIRMJÄGER** is the Bundeswehr name for Special Forces. All Bundeswehr infantry wear Flecktarn. Riflemen carry the G36 and machine gunners carry the MG3. **MARDER 1A3** takes the M2A3 slot.
 4. To compare the original units, start a new standard BLUFOR match.
 
 ### Sandbox
@@ -123,7 +123,7 @@ All 18 infantry classes wear Flecktarn, including those in mixed squads. The han
 
 All 13 infantry cards in the RTS purchase menu show their own unit portraits in Flecktarn. The sandbox army picker and deployment menu use the same uniform pattern for Bundeswehr troops. Switching back to WEST restores the original portraits.
 
-The **Sicherungsgruppe** is a separate RTS barracks purchase next to G36 Squad. It costs a fixed 135 resources and fields six standard G36 riflemen. The regular nine-person G36 Squad remains available. The shop composes the new portrait from Defilade's own infantry figures at runtime. Left-click to train and right-click to cancel.
+The **Sicherungsgruppe** is a separate RTS barracks purchase next to the **Schützengruppe**. It costs a fixed 135 resources and fields six standard G36 riflemen. The regular nine-person Schützengruppe remains available. The shop composes the new portrait from Defilade's own infantry figures at runtime. Left-click to train and right-click to cancel.
 
 - `catalog.gd` started from the Defilade 0.1.256 catalog. `SHOP` controls purchase cards and `AI` controls RTS commander orders. Both lists use the same Bundeswehr base prices. Discounts depend on the team and unit.
 - `profiles.gd` defines the 18 infantry classes and the Marder's machine gun. Each Bundeswehr team member receives an individual profile that preserves equipment and ammunition already spent. To change only the G36, edit `SoldierClass.Kind.RIFLEMAN` in `ROLES`. All profiles share `BASE`.
