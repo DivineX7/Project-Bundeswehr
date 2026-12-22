@@ -46,6 +46,7 @@ LEGACY = {
 }
 FACTION = {
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
+    "fraktion_leopard_test": ("--bw-check", "LEOPARD_MG3_OK"),
     "fraktion_marder_test": ("--bw-check", "MARDER checks complete, failures 0"),
     "fraktion_patria_test": ("--bw-check", "PAT checks complete, failures 0"),
     "fraktion_mars_test": ("--bw-check", "MARS checks complete, failures 0"),
