@@ -6,6 +6,9 @@ const ORDER=117
 const STATE=118
 const TAG=0x42575733
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
+# The order channel also accepts the additional barracks card. Vehicle
+# snapshots continue to use only the two original variant indices.
+const PURCHASES=["bw_wiesel_mk20","bw_wiesel_tow","bw_sicherung"]
 var units
 var ng
 var net
@@ -40,11 +43,11 @@ func _position(site):
     return Vector2(site.global_position.x,site.global_position.z)
 
 func request(site,id,cancel):
-    if not net.is_client() or id not in VARIANTS:return
+    if not net.is_client() or id not in PURCHASES:return
     var b=net.packet(ORDER)
     var at=_position(site)
     b.put_u32(TAG)
-    b.put_u8(VARIANTS.find(id))
+    b.put_u8(PURCHASES.find(id))
     b.put_u8(int(cancel))
     b.put_float(at.x)
     b.put_float(at.y)
@@ -57,7 +60,7 @@ func _order(peer,b):
     var index=b.get_u8()
     var cancel=b.get_u8()
     var at=Vector2(b.get_float(),b.get_float())
-    if index>=VARIANTS.size() or cancel>1 or not at.is_finite():return
+    if index>=PURCHASES.size() or cancel>1 or not at.is_finite():return
     var team=ng.team_of_peer(peer)
     var owner=ng.force_of_peer(peer)
     if not authorized(peer,team,owner):return
@@ -71,9 +74,11 @@ func _order(peer,b):
     burst.count+=1
     # Facility IDs are process-local. Resolve the requested position only
     # among the sender's live factories, never trust peer cost or force.
+    var handler=units if index<VARIANTS.size() else units.session.guard
+    if not handler:return
     for site in units.session.game.supply.facilities:
-        if units.rules.eligible(site,team,owner) and _position(site).distance_squared_to(at)<1.0:
-            units.submit(site,VARIANTS[index],team,owner,cancel==1)
+        if handler.rules.eligible(site,team,owner) and _position(site).distance_squared_to(at)<1.0:
+            handler.submit(site,PURCHASES[index],team,owner,cancel==1)
             next_send=0
             return
 

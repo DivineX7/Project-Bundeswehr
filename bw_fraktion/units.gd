@@ -20,6 +20,7 @@ var rifle_label
 var rifle_tip
 var next_scan := 0.0
 var wiesel
+var guard
 var fleet
 var portraits
 var catalog
@@ -122,6 +123,11 @@ func start(a,g,side,selected: Array = []):
         return true
     catalog=orders.new()
     catalog.wiesel=wiesel
+    var guard_script=api.load_script("components/infanterie/sicherung.gd")
+    if not guard_script:return false
+    guard=guard_script.new()
+    guard.setup(self)
+    catalog.guard=guard
     if not catalog.install(g,sides,data):
         api.log_error("Inkompatible Kauf- oder KI-Logik. Bundeswehr in dieser Partie deaktiviert.")
         return false
@@ -208,6 +214,7 @@ func tick(delta):
     vehicle._process(delta)
     fleet.tick(delta)
     wiesel.tick(delta)
+    if guard:guard.tick(delta)
     var cmd=game.command
     portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
@@ -262,6 +269,7 @@ func _infantry_cards(bar):
 
 func stop():
     _team_names(true)
+    if guard:guard.close()
     if is_instance_valid(game) and game.child_entered_tree.is_connected(_entered):
         game.child_entered_tree.disconnect(_entered)
     if wiesel:wiesel.close()

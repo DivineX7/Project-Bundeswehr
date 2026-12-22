@@ -1,0 +1,196 @@
+extends RefCounted
+
+# A separate RTS shop card. Reuse the native six-person training slot so
+# army limits, barracks production time and reserved manpower all agree.
+const ID = "bw_sicherung"
+const TITLE = "Sicherungsgruppe"
+const PRICE = 135
+const SIZE = 6
+const T = CommandLayer.Tool
+
+var session
+var rules
+var slot
+var card
+var portrait
+var mark
+var cooldown = 0.0
+const FIG = &"bw_sicherung"
+const RIFLES = &"rifles"
+
+func _mark_key():
+    return "%d|%s|-1" % [Faction.Kind.BLUE,FIG]
+
+# Use the composition at delivery. An ordinary rifle squad which loses
+# three men must keep its own symbol. Leave the stock rifle texture alone.
+func sync_marks(cmd,restore=false):
+    var hud=cmd.get("_unit_marks") if is_instance_valid(cmd) else null
+    if not is_instance_valid(hud) or not hud.get("ours") is Array:return
+    if not restore:
+        if not mark or not session.owns(cmd.team):return
+        UnitFigures._tex[_mark_key()]=mark
+    for row in hud.ours:
+        if restore:
+            if row.fig!=FIG:continue
+            row.fig=RIFLES
+        else:
+            if row.fig!=RIFLES or not is_instance_valid(row.sq):continue
+            var kinds=row.sq.get_meta(&"made_kinds",[])
+            if kinds.size()!=SIZE or kinds.count(SoldierClass.Kind.RIFLEMAN)!=SIZE:continue
+            row.fig=FIG
+        var node=hud._nodes.get(row.id)
+        if is_instance_valid(node) and node.get("e") is Dictionary:
+            node.e.fig=row.fig
+            node.queue_redraw()
+
+func setup(owner):
+    session=owner
+    rules=owner.wiesel.rules.get_script().new()
+    rules.trainer=Facility.Kind.BARRACKS
+    slot=SquadCards.unit_of(SquadCards.index_of_tool(T.SQ_SAPPERS))
+    rules.codes={ID:slot}
+    rules.filter_order=_guard_order
+
+# The paid amount is recorded per entry and follows the entry on cancellation.
+# Engineers cost 440 before discounts. Never identify an order by position.
+func _guard_order(site,i,_id):
+    return i<site.queue_paid.size() and site.queue_paid[i].x==PRICE
+
+func delivery(site,unit):
+    return unit==slot and site.last_paid.x==PRICE
+
+# Exclude our entries during native engineer lookups, including right-click
+# cancellation. A cancellation can shift every subsequent queue index.
+const HIDDEN = 219
+func hide_orders(team):
+    var changed=[]
+    for f in session.game.supply.facilities:
+        if not is_instance_valid(f) or f.team!=team or f.kind!=rules.trainer:continue
+        for i in f.queue.size():
+            if rules.matches(f,i,ID):
+                f.queue[i]=HIDDEN
+                if f not in changed:changed.append(f)
+    return changed
+
+func restore_orders(changed):
+    for f in changed:
+        for i in f.queue.size():
+            if f.queue[i]==HIDDEN:f.queue[i]=slot
+
+func quote(site,team,owner):
+    var net=session.game.supply
+    var men=SIZE if SupplyNet.manpower_enabled() else 0
+    var reason=""
+    if not rules.eligible(site,team,owner):
+        reason="NEEDS BARRACKS"
+    elif not site.supplied():
+        reason="NEEDS SUPPLY"
+    elif net.balance(team,owner)<PRICE:
+        reason="NOT ENOUGH RESOURCES"
+    elif men and not net.has_men(team,men,owner):
+        reason="NOT ENOUGH MANPOWER"
+    elif ArmyCap.active(session.game) and not ArmyCap.fits(net,team,SIZE,owner,true):
+        reason="UNIT CAP REACHED"
+    elif MenCap.on() and not MenCap.room(net,team,SIZE,true):
+        reason="MANPOWER CAP REACHED"
+    return {"price":PRICE,"men":men,"reason":reason}
+
+func allowed(team):
+    var g=session.game
+    if not is_instance_valid(g) or g.cfg!=session.cfg or g.match_over or not session.owns(team):return false
+    var net=g.supply
+    return is_instance_valid(net) and not net.campaign_rules() and not net.hunt_rules() and not net.survival_rules() and not InfantryMode.is_out(T.SQ_RIFLES) and SquadCards.men_of_unit(slot)==SIZE
+
+func submit(site,id,team,owner,cancel):
+    if id!=ID or session.wiesel.client() or not allowed(team):return false
+    var net=session.game.supply
+    if not rules.eligible(site,team,owner) or not site in net.facilities:return false
+    cooldown=0
+    if cancel:return rules.cancel(net,site,id,owner)
+    var q=quote(site,team,owner)
+    return q.reason=="" and rules.enqueue(net,site,id,owner,q)
+
+func _order(cancel=false):
+    var g=session.game
+    if not is_instance_valid(g) or not is_instance_valid(g.command) or g.command.spectating or not allowed(g.command.team):return
+    var site=rules.cancel_site(g,ID) if cancel else rules.factory(g)
+    if not is_instance_valid(site):return
+    if session.wiesel.client():
+        session.wiesel.link.request(site,ID,cancel)
+    else:
+        submit(site,ID,g.command.team,g.command.force,cancel)
+
+func clear_card():
+    if is_instance_valid(card):
+        card.hide()
+        if card.get_parent():card.get_parent().remove_child(card)
+        card.queue_free()
+    card=null
+
+func close():
+    clear_card()
+    var g=session.game
+    if is_instance_valid(g):sync_marks(g.command,true)
+    if mark and UnitFigures._tex.get(_mark_key())==mark:UnitFigures._tex.erase(_mark_key())
+    if not session.wiesel.client() and is_instance_valid(g) and g.cfg==session.cfg and is_instance_valid(g.supply):
+        rules.release(g.supply,session.sides)
+    rules.filter_order=Callable()
+
+func tick(delta):
+    var cmd=session.game.command
+    sync_marks(cmd)
+    cooldown-=delta
+    if cooldown>0:return
+    cooldown=0.15
+    if not is_instance_valid(cmd) or cmd.spectating or not allowed(cmd.team):
+        clear_card()
+        return
+    var bar=cmd.get("_rts_sidebar")
+    var grid=bar.get("_grid") if is_instance_valid(bar) else null
+    var anchor=bar._cards.get(T.SQ_RIFLES) if is_instance_valid(grid) else null
+    if not is_instance_valid(anchor) or anchor.get_parent()!=grid or not anchor.visible:
+        clear_card()
+        return
+    if not portrait:
+        if not session.uniform.card_art:return
+        portrait=session.uniform.card_art.guard_portrait(bar)
+        mark=session.uniform.card_art.guard_mark()
+        if not portrait:portrait=session.uniform.card_icon(bar._texture_for(T.SQ_RIFLES))
+        if not portrait:return
+    if not is_instance_valid(card) or card.is_queued_for_deletion() or card.get_parent()!=grid:
+        clear_card()
+        card=anchor.get_script().new()
+        card.name=ID
+        card.size_flags_horizontal=anchor.size_flags_horizontal
+        grid.add_child(card)
+        card.initialise(anchor._look)
+        if mark:
+            var badge=TextureRect.new()
+            badge.name="GuardMark"
+            badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+            badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            badge.texture=mark
+            badge.modulate=Color("cddcaa")
+            card.add_child(badge)
+            badge.set_anchors_preset(Control.PRESET_TOP_LEFT)
+            badge.position=Vector2(2,4)
+            badge.size=Vector2(25,19)
+        card.pressed.connect(_order)
+        card.cancel_pressed.connect(_order.bind(true))
+    card.custom_minimum_size=anchor.custom_minimum_size
+    if card.get_index()!=anchor.get_index()+1:grid.move_child(card,anchor.get_index()+1)
+    var q=quote(rules.factory(session.game),cmd.team,cmd.force)
+    var queue=rules.state(session.game,ID)
+    if queue.running and queue.seconds>0:
+        queue.rate=(1.0-queue.progress)/queue.seconds
+    var note="6 × G36 · Sicherung von Stellungen und Nachschubwegen"
+    var item={"tool":-1,"name":TITLE.to_upper(),"cost":PRICE,"was":PRICE,
+        "cat":bar._category,"ok":q.reason=="","why":q.reason,"note":note,
+        "roll":"","current":false,"queue":queue,"keep":true}
+    card.update_view(item,portrait,queue,true)
+    if card.men!=q.men:
+        card.men=q.men
+        card._face.queue_redraw()
+    card.tooltip_text=TITLE+"\n"+note+"\n"+(q.reason if q.reason else "Linksklick zum Ausbilden")
+    if queue.count:card.tooltip_text+=" · Rechtsklick zum Stornieren"

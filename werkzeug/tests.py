@@ -45,6 +45,7 @@ LEGACY = {
     "zetrostest": ("--zetros-test", "TEST_DONE"),
 }
 FACTION = {
+    "fraktion_sicherung_test": ("--bw-check", "GUARD_OK"),
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
     "fraktion_leopard_test": ("--bw-check", "LEOPARD_MG3_OK"),
     "fraktion_marder_test": ("--bw-check", "MARDER checks complete, failures 0"),
