@@ -31,9 +31,8 @@ func matches_squad(squad,client):
 
 # The faction drives the uniform module manually. Apply its existing PzF3
 # meshes only to the two launcher roles in this squad, including refits.
-func sync_launchers(session):
+func sync_launchers(session,active):
     var uniform=session.uniform
-    var active={}
     for squad in session.game.squads:
         if not is_instance_valid(squad):continue
         if not matches_squad(squad,session.wiesel.client()):continue

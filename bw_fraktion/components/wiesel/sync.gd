@@ -8,7 +8,7 @@ const TAG=0x42575733
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
 # The order channel also accepts additional barracks cards. Vehicle
 # snapshots continue to use only the two original variant indices.
-const PURCHASES=["bw_wiesel_mk20","bw_wiesel_tow","bw_sicherung","bw_panzergrenadiere"]
+const PURCHASES=["bw_wiesel_mk20","bw_wiesel_tow","bw_sicherung","bw_panzergrenadiere","bw_jaegergruppe"]
 var units
 var ng
 var net

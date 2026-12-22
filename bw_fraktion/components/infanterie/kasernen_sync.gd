@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Native clients receive the six-person slot, but no queue_paid/queue_force.
+# Native clients receive training slots, but no queue_paid/queue_force.
 # Send only card identifiers for the player's own barracks. The host still
 # owns the actual queue, money, personnel, cancellation and delivery.
 const TAG = 0x42574931

@@ -1,7 +1,7 @@
 extends RefCounted
 
-# A separate RTS shop card. Reuse the native six-person training slot so
-# army limits, barracks production time and reserved manpower all agree.
+# Match the native training slot to the roster so limits, cycle time
+# and reserved personnel agree for both six- and nine-person squads.
 var ID = "bw_sicherung"
 var TITLE = "Sicherungsgruppe"
 var PRICE = 135
@@ -9,7 +9,7 @@ var note = "6 × G36 · Sicherung von Stellungen und Nachschubwegen"
 var roster = []
 var artwork
 var position_after
-const SIZE = 6
+var SIZE = 6
 const T = CommandLayer.Tool
 
 var session
@@ -57,6 +57,7 @@ func setup(owner,definition=null,previous=null):
         PRICE=definition.PRICE
         FIG=StringName(ID)
         roster=definition.ROSTER.duplicate()
+        SIZE=roster.size()
         note=definition.NOTE
         artwork=definition
         mark=artwork.mark()
@@ -66,12 +67,13 @@ func setup(owner,definition=null,previous=null):
         roster.fill(SoldierClass.Kind.RIFLEMAN)
     rules=owner.wiesel.rules.get_script().new()
     rules.trainer=Facility.Kind.BARRACKS
-    slot=SquadCards.unit_of(SquadCards.index_of_tool(T.SQ_SAPPERS))
+    var tool=T.SQ_RIFLES if SIZE==9 else T.SQ_SAPPERS
+    slot=SquadCards.unit_of(SquadCards.index_of_tool(tool))
     rules.codes={ID:slot}
     rules.filter_order=_matches_order
 
 # The paid amount is recorded per entry and follows the entry on cancellation.
-# Engineers cost 440 before discounts. Never identify an order by position.
+# Native engineers cost 440 and rifle squads 275 before discounts.
 func _matches_order(site,i,_id):
     var link=session.wiesel.link
     if link and link.barracks and session.wiesel.client():
