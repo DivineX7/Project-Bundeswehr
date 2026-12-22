@@ -10,6 +10,7 @@ const MODELS={
 var session
 var cards
 var mounts
+var leopard_audio
 var parts := {}
 var models := {}
 const PAINTED=[V.LEOPARD,V.SAM,V.EXCAVATOR]
@@ -68,6 +69,8 @@ func start(owner):
     cards=library.new()
     cards.setup(owner.api)
     mounts=visual.new()
+    var audio_script=owner.api.load_script("leopard_audio.gd")
+    if audio_script:leopard_audio=audio_script.new()
     var paint=owner.api.load_script("components/digger.gd")
     if not paint:return false
     digger=paint.new()
@@ -231,6 +234,7 @@ func fit(v):
     if not session.owns(v.team):return
     var id=v.get_instance_id()
     if kind in PAINTED:
+        if kind==V.LEOPARD and leopard_audio:leopard_audio.attach(v,session)
         if kind==V.EXCAVATOR:
             if not digger.painted.has(id):digger._attach(v)
         elif v.has_node("Model/Sprung/Hull") and (kind==V.LEOPARD or session.vehicle._is_gepard(v)):
@@ -310,6 +314,7 @@ func tick(dt):
 func _remove(id):
     var k=models[id]
     if k in PAINTED:
+        if k==V.LEOPARD and leopard_audio:leopard_audio.detach(instance_from_id(id),session)
         if k==V.EXCAVATOR and digger.painted.has(id):digger._remove(id)
         models.erase(id)
         return
@@ -326,12 +331,12 @@ func stop():
         session.data.swap(hand,SandboxHand,SandboxHand)
     if is_instance_valid(deployment) and deployment.get_script()==Deployment:
         session.data.swap(deployment,Sandbox,Sandbox)
-    session=null
     if cards:cards.clear()
     if tree and tree.node_added.is_connected(_added):tree.node_added.disconnect(_added)
     if is_instance_valid(planes):
         for id in planes.replacements.keys():planes._restore(id)
     for id in models.keys():_remove(id)
+    session=null
     dispose()
 
 # On application exit the game tree already owns and releases all mounted

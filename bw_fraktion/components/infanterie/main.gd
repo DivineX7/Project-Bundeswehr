@@ -355,9 +355,7 @@ func _restore_audio():
 # Variant B uses seven single attacks. The old double-hit take 1 stays out.
 const MG3_ORDER := [4,7,3,5,8,2,6,3,8,4,6,5,2,7]
 
-func _ensure_audio():
-    if gunners.is_empty():
-        return
+func load_mg3_samples():
     if not mg3_audio_checked:
         mg3_audio_checked = true
         var clips := {}
@@ -371,6 +369,12 @@ func _ensure_audio():
                 mg3_samples.append(clips[i])
         if mg3_samples.is_empty():
             api.log_warn("MG3-Sounds fehlen. Originalton bleibt aktiv.")
+    return mg3_samples
+
+func _ensure_audio():
+    if gunners.is_empty():
+        return
+    load_mg3_samples()
     if mg3_samples.is_empty():
         return
     var game = api.get_game()
@@ -405,6 +409,9 @@ func _mg3_shot(s, origin: Vector3) -> bool:
         return false
     if not mg3_output.enabled:
         return true
+    return play_mg3(r,origin,mg3_samples)
+
+func play_mg3(r, origin: Vector3, samples, db := 0.0, step := 1) -> bool:
     var speaker: AudioStreamPlayer3D
     for voice in r.voices:
         if not voice.playing:
@@ -421,18 +428,18 @@ func _mg3_shot(s, origin: Vector3) -> bool:
             speaker.unit_size = 34.0
             speaker.max_distance = 420.0
             speaker.max_db = -9.33
-            speaker.volume_db = speaker.max_db
             add_child(speaker)
         r.voices.append(speaker)
     speaker.global_position = origin
+    speaker.volume_db = speaker.max_db + db
     # Vary the opening of each burst without playing extra shots.
     var now := Time.get_ticks_msec()
     if r.last_shot >= 0 and now-r.last_shot > 300:
-        r.start = (r.start + 3) % mg3_samples.size()
+        r.start = (r.start + 3) % samples.size()
         r.sequence = r.start
     r.last_shot = now
-    speaker.stream = mg3_samples[r.sequence]
-    r.sequence = (r.sequence + 1) % mg3_samples.size()
+    speaker.stream = samples[r.sequence]
+    r.sequence = (r.sequence + step) % samples.size()
     speaker.play()
     return true
 
