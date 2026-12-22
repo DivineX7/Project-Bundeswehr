@@ -127,6 +127,8 @@ All 12 infantry cards in the RTS purchase menu show their own unit portraits in 
 - `profiles.gd` defines the 18 infantry classes and the Marder's machine gun. Each Bundeswehr team member receives an individual profile that preserves equipment and ammunition already spent. To change only the G36, edit `SoldierClass.Kind.RIFLEMAN` in `ROLES`. All profiles share `BASE`.
 - `marder.gd` gives the Marder 400 hit points, 420 rounds for the 20 mm cannon including the loaded belt, an MG3 and three MILAN missiles. Top speed is 5.8 game units per second. The cannon range is 110 game units and the MILAN limit is 180. The G36 retains a 30-round magazine, 15 damage and a 0.115-second firing interval.
 
+Bundeswehr G36 riflemen alternate between two spatial single-shot recordings. The game still handles reload sounds, mounted weapons and other factions. Missing recordings fall back to the original rifle sound.
+
 ### Leopard 2A7V coaxial audio
 
 The Bundeswehr Leopard plays two variant B sound impulses 50 ms apart for each local coaxial shot. It retains the game's 95 ms firing interval, one projectile per shot, ammunition consumption and damage. The main gun, other factions and remote vehicle replicas keep their original audio.

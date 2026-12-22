@@ -29,6 +29,37 @@ func check_mg3(session, s):
         expect(kit.get(key)==previous.get(key),"MG3 changed "+key)
     print("BW_INFANTRY MG3 interval=",kit.fire_interval," damage=",kit.damage," DPS=",kit.damage/kit.fire_interval)
 
+func check_g36(session, rifle, at):
+    var u = session.uniform
+    var state = u.rifles.get(rifle.get_instance_id())
+    expect(state and u.g36_samples.size()==2,"G36 sound bank")
+    if not state or u.g36_samples.size()!=2:return
+    var kit = rifle.cls
+    var stats = [kit.damage,kit.fire_interval,kit.mag_size,kit.reload_time,rifle.ammo]
+    var enabled = game.audio.enabled
+    game.audio.enabled = true
+    for i in 2:
+        expect(game.audio.gunfire.shot(rifle,at,Game.Sfx.SHOT,0),"G36 sound not handled")
+        expect(state.voices.size()>0 and state.voices.back().stream==u.g36_samples[i],"wrong G36 sample")
+    # Test the actual game event. The parked mixer does not receive live updates.
+    var before = state.voices.size()
+    var callback = u.mg3_router.bw_callback
+    var calls = []
+    u.mg3_router.bw_callback = func(source,origin):
+        calls.append(source)
+        return callback.call(source,origin)
+    game.on_sound(rifle,at,Game.Sfx.RELOAD)
+    game.audio.gunfire.shot(rifle,at,Game.Sfx.RELOAD,0)
+    u.mg3_router.bw_callback = callback
+    expect(calls.is_empty(),"reload reached weapon sound callback")
+    expect(state.sequence==0 and state.voices.size()==before,"reload played G36 gunfire")
+    print("G36 reload weapon calls=",calls.size())
+    game.audio.enabled = false
+    expect(game.audio.gunfire.shot(rifle,at,Game.Sfx.SHOT,0) and state.sequence==0,"G36 mute")
+    game.audio.enabled = enabled
+    expect(stats==[kit.damage,kit.fire_interval,kit.mag_size,kit.reload_time,rifle.ammo],"G36 ammo or profile changed")
+    print("G36 rifles=",u.rifles.size()," samples=",u.g36_samples.size()," stats=",stats)
+
 func check_cards(session):
     var bar = game.command._rts_sidebar
     var u = session.uniform
@@ -102,7 +133,7 @@ func check():
         var rig = u.rigs.get(id)
         if s.team!=0:
             other += 1
-            expect(not rig and not u.gunners.has(id),"other faction changed")
+            expect(not rig and not u.gunners.has(id) and not u.rifles.has(id),"other faction changed")
             if u.handheld_mg(s):other_gunner = s
             continue
         count += 1
@@ -113,6 +144,7 @@ func check():
         expect(dressed, str(kind)+" missing Flecktarn")
         if rig:
             expect((rig.gun!=null)==(s.cls.kind==SoldierClass.Kind.RIFLEMAN),str(kind)+" unexpected G36")
+            expect(u.rifles.has(id)==(s.cls.kind==SoldierClass.Kind.RIFLEMAN),str(kind)+" G36 audio scope")
         var mg = u.gunners.get(id)
         if s.cls.kind==SoldierClass.Kind.LMG and s.cls.foot_gunner and not s.cls.heavy_gun and not is_instance_valid(s.on_gun):
             expect(mg and mg.gun.mesh==u.mg3 and mg.mesh.resource_path.begins_with("res://Assets/models/pkm.glb::"),"missing handheld MG3")
@@ -123,6 +155,12 @@ func check():
     print("BW_INFANTRY checked=",count," dressed=",u.rigs.size()," roles=",roles.keys()," MG3=",gunners.size()," other=",other)
     expect(count>=46 and gunners.size()>=3 and roles.size()>=14 and other>0,"incomplete roster")
     expect(u.mg3_samples.size()==14 and u.mg3_router and game.audio.gunfire==u.mg3_router,"sound bank or mixer")
+    if rifle and u.mg3_router:
+        for id in u.gunners.keys():u._restore_mg3(id)
+        u._ensure_audio()
+        expect(u.mg3_router and game.audio.gunfire==u.mg3_router,"no sound without MG team")
+        check_g36(session,rifle,at)
+        session._scan()
     if not gunners.is_empty() and u.mg3_router:
         var s = gunners.front()
         var id = s.get_instance_id()
@@ -148,7 +186,7 @@ func check():
         session._scan()
         expect(mg.gun.mesh==mg.mesh and body[0].get_surface_override_material(0)==body[1],"restore model")
         expect(s.cls!=kit and not session.kits_by_id.has(id),"restore original gunner")
-        expect(game.audio.gunfire==stock and u.gunners.is_empty() and u.rigs.is_empty(),"restore audio or faction")
+        expect(game.audio.gunfire==stock and u.gunners.is_empty() and u.rifles.is_empty() and u.rigs.is_empty(),"restore audio or faction")
         if other_gunner:
             session.sides.append(other_gunner.team)
             session._scan()
