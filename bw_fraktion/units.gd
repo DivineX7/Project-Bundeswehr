@@ -15,9 +15,11 @@ var uniform
 var data
 var hud
 var kits_by_id := {}
-var rifle_card
-var rifle_label
-var rifle_tip
+const INFANTRY_LABELS = {
+    CommandLayer.Tool.SQ_RIFLES:"SCHÜTZENGRUPPE",
+    CommandLayer.Tool.SQ_SF:"FALLSCHIRMJÄGER",
+}
+var renamed_cards := {}
 var next_scan := 0.0
 var wiesel
 var guard
@@ -248,22 +250,26 @@ func _infantry_cards(bar):
     var grid=bar.get("_grid") if is_instance_valid(bar) else null
     if is_instance_valid(grid) or not uniform.pictures.is_empty():
         uniform._update_cards(grid)
-    var c=bar._cards.get(CommandLayer.Tool.SQ_RIFLES) if is_instance_valid(bar) else null
-    if not is_instance_valid(c) or c.get("tool")!=CommandLayer.Tool.SQ_RIFLES:c=null
-    if rifle_card!=c:
-        if is_instance_valid(rifle_card) and rifle_card.tool==CommandLayer.Tool.SQ_RIFLES and rifle_card.label=="G36 SQUAD":
-            rifle_card.label=rifle_label
-            rifle_card.tooltip_text=rifle_tip
-            if rifle_card.get("_face") is CanvasItem:rifle_card._face.queue_redraw()
-            rifle_card.queue_redraw()
-        rifle_card=c
-        if c:
-            rifle_label=c.label
-            rifle_tip=c.tooltip_text
-    if not c or c.label=="G36 SQUAD":return
-    c.label="G36 SQUAD"
-    c.tooltip_text="Schützengruppe in Flecktarn · Gewehrschützen tragen das G36."
-    if c.get("why"):c.tooltip_text+="\n"+c.why
+    for tool in INFANTRY_LABELS:
+        var c=bar._cards.get(tool) if is_instance_valid(bar) else null
+        if not is_instance_valid(c) or c.get("tool")!=tool:c=null
+        var saved=renamed_cards.get(tool)
+        if saved and (not is_instance_valid(saved.card) or saved.card!=c):
+            var old=saved.card
+            if is_instance_valid(old) and old.tool==tool and old.label==INFANTRY_LABELS[tool]:
+                old.label=saved.label
+                if tool==CommandLayer.Tool.SQ_RIFLES:old.tooltip_text=saved.tip
+                _redraw_card(old)
+            renamed_cards.erase(tool)
+        if not c or c.label==INFANTRY_LABELS[tool]:continue
+        renamed_cards[tool]={"card":c,"label":c.label,"tip":c.tooltip_text}
+        c.label=INFANTRY_LABELS[tool]
+        if tool==CommandLayer.Tool.SQ_RIFLES:
+            c.tooltip_text="Schützengruppe in Flecktarn · Gewehrschützen tragen das G36."
+            if c.get("why"):c.tooltip_text+="\n"+c.why
+        _redraw_card(c)
+
+func _redraw_card(c):
     if c.get("_face") is CanvasItem:c._face.queue_redraw()
     c.queue_redraw()
 

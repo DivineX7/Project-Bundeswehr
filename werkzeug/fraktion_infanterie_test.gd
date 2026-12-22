@@ -81,9 +81,14 @@ func check_cards(session):
             pictures[state.icon] = true
         expect(pictures.size()==13,"expected 13 distinct infantry portraits")
         var squad = bar._cards[CommandLayer.Tool.SQ_RIFLES]
-        expect(squad.label=="G36 SQUAD","rifle squad label")
+        var sf = bar._cards[CommandLayer.Tool.SQ_SF]
+        expect(squad.label=="SCHÜTZENGRUPPE","rifle squad label")
+        expect(sf.label=="FALLSCHIRMJÄGER","special forces label")
+        expect(bar._cards[CommandLayer.Tool.SQ_SUPPORT].label=="SUPPORT SQUAD","support squad label")
         var saved = u.pictures.duplicate()
         session._infantry_cards(null)
+        expect(squad.label=="RIFLE SQUAD","restore rifle squad label")
+        expect(sf.label=="SPECIAL FORCES","restore special forces label")
         for pic in saved:
             var state = saved[pic]
             expect(pic.texture==state.stock and state.tile.texture==state.stock and pic.material==state.original,"restore original card")
