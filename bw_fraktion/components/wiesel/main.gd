@@ -55,6 +55,9 @@ func client():
 func classify(v):
     if v.has_meta(&"bw_unit_id"):return true
     if client():return link.classify(v)
+    if v.has_meta(&"bw_carrier"):
+        var selected=v.get_meta(&"bw_carrier")
+        return selected!="" and registry.configure(selected,v)
     if not plan.has(v.team):return false
     var row=plan[v.team]
     for i in 3:

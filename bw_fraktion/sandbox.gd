@@ -5,23 +5,38 @@ extends RefCounted
 const BLUE = Faction.Kind.BLUE
 const RIFLE = CommandLayer.Tool.RIFLEMAN
 const IFV = CommandLayer.Tool.BRADLEY
-const INK = Color("101112")
 const DIM = Color("9399a1")
 const ACCENT = Color("a7db9e")
 
+# Draw the original three tabs with no stock faction highlighted when
+# Bundeswehr is active. The real army stays BLUE for input and networking.
+class ArmyTabs extends AutoBattlerPage._FactionTabs:
+    var bundeswehr=false
+    var neutral=AutoBattle.new()
+
+    func _draw() -> void:
+        if not bundeswehr:
+            super._draw()
+            return
+        var battle=page.battle
+        neutral.factions[side]=-1
+        page.battle=neutral
+        super._draw()
+        page.battle=battle
+
+var adapter
 var api
 var picker
 var tabs := {}
 var chosen := []
+var initialized := []
 var pending := []
 var sides := []
 var edited := {}
-var headings := {}
 var icon
 var fleet
 var cloth
 var air_defence_art := {}
-var display
 var battle
 var network
 var lobby_edit := false
@@ -31,10 +46,11 @@ var counts={}
 
 func setup(service):
     api=service
+    adapter=api.load_script("marder.gd").new()
     var picker_script=api.load_script("components/wiesel/sandbox.gd")
     if picker_script:
         wiesel=picker_script.new()
-        wiesel.setup(api)
+        wiesel.setup(api,adapter)
     var squads=api.load_script("components/infanterie/sandbox_gruppen.gd")
     if squads:
         infantry=squads.new()
@@ -45,19 +61,17 @@ func setup(service):
         fleet.setup(api)
 
 func _assets():
-    if display:return
+    if cloth:return
     var folder=api.mod_dir.path_join("components")
     var armor=folder.path_join("marder_test")
     var inf=folder.path_join("infanterie")
-    var painter=api.load_script(armor.path_join("display.gd"))
     var uniforms=api.load_script(inf.path_join("karten.gd"))
-    if not painter or not uniforms:return
-    display=painter.new()
+    if not uniforms:return
     cloth=uniforms.new()
     cloth.setup(inf)
     icon=api.load_texture(armor.path_join("Marder-Icon.png"))
 
-func _button(text: String, description: String, cover := false) -> Button:
+func _button(text: String, description: String) -> Button:
     var b=Button.new()
     b.text=text
     b.tooltip_text=description
@@ -70,7 +84,7 @@ func _button(text: String, description: String, cover := false) -> Button:
     b.add_theme_color_override("font_pressed_color",ACCENT)
     for style in ["normal","hover","pressed","hover_pressed","focus"]:
         var box=StyleBoxFlat.new()
-        box.bg_color=INK if cover else Color.TRANSPARENT
+        box.bg_color=Color.TRANSPARENT
         b.add_theme_stylebox_override(style,box)
     return b
 
@@ -84,14 +98,9 @@ func _attach(t):
     line.mouse_filter=Control.MOUSE_FILTER_IGNORE
     line.color=ACCENT
     bw.add_child(line)
-    # Match the native BLUE tab even while its selected highlight is covered.
-    var west=_button("BLUE","BLUE",true)
-    west.name="WestOriginal"
-    west.alignment=HORIZONTAL_ALIGNMENT_LEFT
-    t.add_child(west)
-    west.pressed.connect(_west.bind(side))
+    adapter.swap(t,AutoBattlerPage._FactionTabs,ArmyTabs)
     t.gui_input.connect(_native_input.bind(t))
-    tabs[t]={"bw":bw,"west":west,"line":line,"on":null}
+    tabs[t]={"bw":bw,"line":line,"on":null}
 
 func _layout(t):
     var entry=tabs[t]
@@ -103,12 +112,11 @@ func _layout(t):
     entry.bw.size=Vector2(maxf(width,1),t.size.y)
     entry.line.position=Vector2(7,t.size.y-5)
     entry.line.size=Vector2(maxf(width-14,0),2)
-    entry.west.position=Vector2(spans[0].x,0)
-    entry.west.size=Vector2(spans[0].y+8,t.size.y)
     var selected=chosen.has(t.side)
     if entry.on!=selected:
         entry.on=selected
-        entry.west.visible=selected
+        t.bundeswehr=selected
+        t.queue_redraw()
         entry.line.visible=selected
         entry.bw.add_theme_color_override("font_color",ACCENT if selected else DIM)
 
@@ -124,9 +132,27 @@ func _choose(side):
     if picker.battle.factions[side]==BLUE and not chosen.has(side):
         chosen.append(side)
     _picker_view()
+    if side in chosen and side not in initialized:
+        initialized.append(side)
+        _defaults(side)
+
+# Apply the same limits and reservations as real clicks. A restored army
+# already includes the extra groups and carriers in its native totals.
+func _defaults(side):
+    if not wiesel or not infantry or not wiesel.pairs.has(side) or not infantry.pages.has(side):return
+    var pair=wiesel.pairs[side]
+    var page=infantry.pages[side]
+    if pair.restored or page.restored:return
+    for tile in page.tiles.values():page.step_card(tile,3)
+    for tile in pair.tiles.values():pair.step_card(tile,3)
+    for tile in picker._cards[side]:
+        if tile.card.tool==CommandLayer.Tool.GRAD and battle.count(side,tile.card)==0:
+            picker.step_card(tile,3)
+            break
 
 func _west(side):
     chosen.erase(side)
+    if wiesel:wiesel.remove_side(side)
     if infantry and infantry.pages.has(side):
         infantry.pages[side].release(true)
         infantry.pages.erase(side)
@@ -167,6 +193,7 @@ func menu_tick(g,allowed,mp):
     var context=mp if online else null
     if battle!=picker.battle or network!=context or lobby_edit!=picker.lobby_mode:
         chosen.clear()
+        initialized.clear()
         pending.clear()
         battle=picker.battle
         network=context
@@ -271,7 +298,7 @@ func _troop_icon(c):
 
 func _cards(row,keep):
     _assets()
-    if not display:return
+    if not cloth:return
     for c in row:
         if not is_instance_valid(c) or not c.get("card") is Dictionary or not is_instance_valid(c.get("_pic")):continue
         var tool=c.card.get("tool")
@@ -327,10 +354,13 @@ func _leave_picker():
     for t in tabs:
         if is_instance_valid(t) and t.gui_input.is_connected(_native_input.bind(t)):
             t.gui_input.disconnect(_native_input.bind(t))
-        for b in [tabs[t].bw,tabs[t].west]:
-            if is_instance_valid(b):
-                b.hide()
-                b.queue_free()
+        if is_instance_valid(t) and t is ArmyTabs:
+            adapter.swap(t,AutoBattlerPage._FactionTabs,AutoBattlerPage._FactionTabs)
+            t.queue_redraw()
+        var b=tabs[t].bw
+        if is_instance_valid(b):
+            b.hide()
+            b.queue_free()
     tabs.clear()
     _restore_cards({})
     chosen.clear()
@@ -351,7 +381,6 @@ func deployment(g):
     var sb=g.get("sandbox")
     if not is_instance_valid(sb):return
     var tray=sb.get("_tray")
-    _headings(sb,tray,sb.get("_bar"))
     var keep={}
     var panel
     if is_instance_valid(tray) and tray.get("_side")==sb.side and tray.get("_faction")==BLUE and tray.get("_cards") is Array:
@@ -361,6 +390,7 @@ func deployment(g):
             _cards(tray._cards,keep)
             panel=tray
     if infantry:infantry.deploy(panel,cloth,edited)
+    if wiesel:wiesel.deploy(panel)
     _jet(sb.get("_jet_card"),sides.has(sb.side))
     _restore_cards(keep)
 
@@ -393,51 +423,10 @@ func _tray_rocket(tray,own):
     tray._layout()
     tray.queue_redraw()
 
-# The sandbox draws faction names directly, including both BLUE labels
-# in a mirror match. Overlay only the chosen side, leaving hit areas intact.
-func _headings(sb,tray,bar):
-    for panel in headings.keys():
-        if not is_instance_valid(panel) or (panel!=tray and panel!=bar):
-            _remove_heading(panel)
-    for panel in [tray,bar]:
-        if not is_instance_valid(panel) or not panel.is_visible_in_tree():continue
-        if not headings.has(panel):
-            var ink=Node2D.new()
-            ink.name="BWSeite"
-            panel.add_child(ink)
-            ink.draw.connect(_paint.bind(panel,ink,sb))
-            headings[panel]=ink
-        headings[panel].queue_redraw()
-
-func _paint(panel,ink,sb):
-    if not display or not is_instance_valid(sb) or not is_instance_valid(panel):return
-    if panel==sb._tray and panel.get("_sides") is Array:
-        for entry in panel._sides:
-            var i=entry[0]
-            if not sides.has(i):continue
-            var rect: Rect2=entry[1]
-            if panel._sides.size()==1:rect.size.x=126
-            display._heading(ink,rect,i==sb.side)
-    elif panel==sb._bar and panel.get("_spans") is Array:
-        for i in sides:
-            if i>=panel._spans.size():continue
-            var span: Vector2=panel._spans[i]
-            var width=span.y+10
-            if i+1<panel._spans.size():
-                width=minf(width,panel._spans[i+1].x-span.x-6)
-            display._heading(ink,Rect2(span.x-5,11,width,31),i==sb.side)
-
-func _remove_heading(panel):
-    var ink=headings[panel]
-    headings.erase(panel)
-    if is_instance_valid(ink):
-        ink.hide()
-        ink.queue_free()
-
 func end_match():
     if infantry:infantry.clear_tray()
+    if wiesel:wiesel.clear_tray()
     _jet(null,false)
-    for panel in headings.keys():_remove_heading(panel)
     pending.clear()
     sides.clear()
     _restore_cards({})

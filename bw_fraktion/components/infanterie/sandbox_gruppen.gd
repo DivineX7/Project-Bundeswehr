@@ -76,6 +76,7 @@ class Counts extends AutoBattle:
         return total-reserved()
 
 class Page extends AutoBattlerPage:
+    var restored=false
     var picker
     var anchor
     var tiles={}
@@ -210,6 +211,7 @@ func refresh(picker,chosen,art,edited):
             page.battle.rifle=anchor.card
             if previous.get("armies")==picker.battle.to_dict().armies:
                 page.battle.orders=previous.get(str(side),{}).duplicate()
+                page.restored=previous.has(str(side))
             anchor.page=page
             pages[side]=page
             for group in groups.values():

@@ -84,6 +84,61 @@ class Deployment extends Sandbox:
 class Hand extends SandboxHand:
     var bw_sides := []
     var groups={}
+    var carriers={}
+    var updating_hulls=false
+
+    # Native inventory keeps one BRADLEY column. Count placed vehicles by
+    # their selected card even before the deferred model fitting pass.
+    func remaining(t):
+        var counts=carriers[t].duplicate()
+        for unit in sb.units[t]:
+            if not is_instance_valid(unit) or not unit is Vehicle or unit.kind!=Vehicle.Kind.BRADLEY:continue
+            var id=unit.get_meta(&"bw_carrier",unit.get_meta(&"bw_unit_id",""))
+            if counts.has(id):counts[id]-=1
+        return counts
+
+    func _carrier(t,card):
+        return t in bw_sides and card.get("tool")==CommandLayer.Tool.BRADLEY
+
+    # Native mutations use left_of() to rewrite the whole shared column.
+    # Only the UI and placement limits should see the per-card balance.
+    func _take(t:int,card:Dictionary,n:int) -> void:
+        updating_hulls=true
+        super._take(t,card,n)
+        updating_hulls=false
+
+    func _grow(t:int,card:Dictionary,n:int) -> void:
+        updating_hulls=true
+        super._grow(t,card,n)
+        updating_hulls=false
+
+    func drop(t:int,card:Dictionary,at:Vector3,n:int) -> Array:
+        if not _carrier(t,card):return super.drop(t,card,at,n)
+        var amount=mini(n,left_of(t,card))
+        if amount<=0:return []
+        var made=super.drop(t,card,at,amount)
+        for v in made:v.set_meta(&"bw_carrier",card.get("bw_id",""))
+        return made
+
+    func scatter(t:int,card:Dictionary,c:Vector3,r:float) -> Array:
+        if not _carrier(t,card):return super.scatter(t,card,c,r)
+        if left_of(t,card)<=0:return []
+        var made=super.scatter(t,card,c,r)
+        for v in made:v.set_meta(&"bw_carrier",card.get("bw_id",""))
+        return made
+
+    func drop_rest(t:int,at:Vector3) -> Array:
+        if not carriers.has(t):return super.drop_rest(t,at)
+        var counts=remaining(t)
+        var made=super.drop_rest(t,at)
+        for v in made:
+            if not v is Vehicle or v.kind!=Vehicle.Kind.BRADLEY:continue
+            for id in counts:
+                if counts[id]>0:
+                    v.set_meta(&"bw_carrier",id)
+                    counts[id]-=1
+                    break
+        return made
 
     # Inspect only the just-created squads. Never infer identity from a
     # depleted squad later in the fight.
@@ -109,6 +164,13 @@ class Hand extends SandboxHand:
                     break
 
     func left_of(t:int,card:Dictionary) -> int:
+        if not updating_hulls and _carrier(t,card):
+            # Marder-only armies have no Wiesel plan. Never offer their
+            # native stock on either of the two empty variant cards.
+            if not carriers.has(t):
+                return 0 if card.has("bw_id") else super.left_of(t,card)
+            var available=remaining(t).get(card.get("bw_id",""),0)
+            return clampi(available,0,super.left_of(t,card))
         var group=groups.get(card.get("bw_id"))
         if not group or t not in bw_sides:return super.left_of(t,card)
         var count=left[t].total_men()
@@ -159,6 +221,9 @@ func install_sandbox(sb):
     session.data.swap(hand,SandboxHand,Hand)
     hand.bw_sides=session.sides.duplicate()
     hand.groups=session.barracks_cards
+    for side in session.wiesel.plan:
+        var row=session.wiesel.plan[side]
+        hand.carriers[side]={"":row[0],"bw_wiesel_mk20":row[1],"bw_wiesel_tow":row[2]}
     return true
 
 func start(owner):

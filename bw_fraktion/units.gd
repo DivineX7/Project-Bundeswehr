@@ -175,8 +175,14 @@ func start(a,g,side,selected: Array = []):
     portraits.fleet=fleet
     portraits.marder=vehicle._rigs
     portraits.marder_icon=hud.icon
-    if api.is_online_mp() and not MpSplit.child:
+    if sandbox_mode or (api.is_online_mp() and not MpSplit.child):
         _team_names(false)
+        # Both deployment panels size their own labels from Game.TEAM_NAME.
+        if sandbox_mode and is_instance_valid(g.sandbox):
+            if is_instance_valid(g.sandbox._tray):
+                g.sandbox._tray._layout()
+                g.sandbox._tray.queue_redraw()
+            if is_instance_valid(g.sandbox._bar):g.sandbox._bar.queue_redraw()
     var registry=infantry.load_script("gruppen.gd")
     var presentation=infantry.load_script("kasernen_hud.gd")
     if not registry or not presentation:return false

@@ -4,7 +4,7 @@ This repository contains two DefiladeSE mods. Choose one and enable it in the **
 
 | Mod | When to use it | Installation |
 | --- | --- | --- |
-| [Bundeswehr faction 0.6.7-hud.1](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
+| [Bundeswehr faction 0.6.8](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
 | [Bundeswehr 1.0.0](#install-bundeswehr-100) | Enable all 14 legacy components together. This package is designed for single-player. Each component retains its own multiplayer restrictions. | Extract `Bundeswehr-1.0.0.zip` beside `Defilade.exe`. |
 
 **For multiplayer**, everyone needs the same version of the faction mod. Follow the [faction setup guide](bw_fraktion/README.md#multiplayer) to configure a direct connection or Steam lobby.

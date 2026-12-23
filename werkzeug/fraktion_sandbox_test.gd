@@ -26,10 +26,10 @@ func check_picker(sb,side,selected):
     var picker=sb.picker
     var tab=picker._tabs[side]
     var entry=sb.tabs[tab]
-    if entry.west.text!="BLUE" or entry.west.visible!=selected or entry.line.visible!=selected:return false
+    if tab.bundeswehr!=selected or entry.line.visible!=selected:return false
     if entry.bw.text!="BUNDESWEHR" or sb.chosen.has(side)!=selected:return false
     if picker.battle.factions[side]!=Faction.Kind.BLUE:return false
-    if entry.west.get_rect().intersects(entry.bw.get_rect()):return false
+    if tab._spans()[-1].x+tab._spans()[-1].y>entry.bw.position.x:return false
     var cards=picker._cards[side].duplicate()
     if selected:
         if not sb.wiesel.pairs.has(side) or not sb.infantry.pages.has(side):return false
@@ -97,6 +97,68 @@ func check_squads(game,groups):
                 return false
     return true
 
+func check_defaults(sb,side):
+    var picker=sb.picker
+    var pair=sb.wiesel.pairs[side]
+    var page=sb.infantry.pages[side]
+    for tile in page.tiles.values():
+        if page.battle.count(side,tile.card)!=3:return false
+    for tile in pair.tiles.values():
+        if pair.battle.count(side,tile.card)!=3:return false
+    var rockets=picker._cards[side].filter(func(c):return c.card.tool==CommandLayer.Tool.GRAD)
+    if rockets.size()!=1 or picker.battle.count(side,rockets[0].card)!=3:return false
+    if picker.battle.men(side)!=63 or picker.battle.hulls(side)!=9:return false
+    picker._on_clear(side)
+    sb.tabs[picker._tabs[side]].bw.pressed.emit()
+    return picker.battle.men(side)==0 and picker.battle.hulls(side)==0
+
+func check_manual(root,tray):
+    var panel=root.sandbox.wiesel
+    var sb=tray.sandbox
+    var side=sb.side
+    if side!=0 or panel.carriers.size()!=2 or not is_instance_valid(panel.origin):return false
+    var cards=[panel.origin,panel.carriers.bw_wiesel_mk20,panel.carriers.bw_wiesel_tow]
+    var labels=["Marder 1A3","Wiesel 1 MK20","Wiesel 1 TOW"]
+    var expected=[1,2,1]
+    var counts=func():return cards.map(func(c):return sb.hand.left_of(side,c.card))
+    var plan=sb.hand.carriers[side]
+    sb.hand.carriers.erase(side)
+    var marder_only=counts.call()
+    sb.hand.carriers[side]=plan
+    if marder_only!=[4,0,0]:return false
+    print("MANUAL cards ",counts.call()," expected ",expected)
+    if counts.call()!=expected:return false
+    for tile in cards:
+        if not tile.is_visible_in_tree() or not tile._pic.tex or tile.get_rect().end.y>tray._goal_y:return false
+        if not tray.get_global_rect().encloses(tile.get_global_rect()):return false
+        for other in tray._cards+panel.carriers.values():
+            if other!=tile and other.visible and other.get_rect().intersects(tile.get_rect()):return false
+    var click=InputEventMouseButton.new()
+    click.pressed=true
+    click.button_index=MOUSE_BUTTON_LEFT
+    var placed=[]
+    # TOW first, while both the Marder and the cannon variant are available.
+    for i in [2,1,0,1]:
+        var tile=cards[i]
+        tile._gui_input(click)
+        if not tile.armed() or cards.filter(func(c):return c.armed()).size()!=1:return false
+        var card=sb.tool.get("card",{})
+        if card!=tile.card:return false
+        var made=sb.hand.drop(side,card,Vector3(placed.size()*25,0,0),1)
+        if made.size()!=1:return false
+        placed.append(made[0])
+        root.active._scan()
+        expected[i]-=1
+        print("MANUAL ",made[0].label()," left ",counts.call()," native ",sb.hand.left_hulls(side))
+        if made[0].label()!=labels[i] or counts.call()!=expected or sb.hand.left_hulls(side)!=expected.reduce(func(a,b):return a+b):return false
+        if expected[i]==0 and not sb.hand.drop(side,card,Vector3.ZERO,1).is_empty():return false
+    sb.hand.remove([placed.pop_front()])
+    if counts.call()!=[0,0,1]:return false
+    sb.hand.remove(placed)
+    sb.arm({})
+    print("MANUAL removed ",counts.call())
+    return counts.call()==[1,2,1]
+
 func check():
     var tree = get_tree()
     tree.create_timer(320,true,false,true).timeout.connect(tree.quit.bind(2))
@@ -111,10 +173,19 @@ func check():
         picker._on_clear(side)
         root.sandbox.tabs[picker._tabs[side]].bw.pressed.emit()
     await tree.create_timer(0.6).timeout
+    for side in 2:
+        if not check_defaults(root.sandbox,side):
+            print("SANDBOX default or clear failed ",side)
+            tree.quit(1)
+            return
     if not check_orders(root.sandbox,0):
         tree.quit(1)
         return
-    root.sandbox.tabs[picker._tabs[0]].west.pressed.emit()
+    var blue=InputEventMouseButton.new()
+    blue.button_index=MOUSE_BUTTON_LEFT
+    blue.pressed=true
+    blue.position=Vector2(picker._tabs[0]._spans()[0].x+2,10)
+    picker._tabs[0].gui_input.emit(blue)
     await tree.create_timer(.4).timeout
     if picker.battle.men(0) or not check_picker(root.sandbox,0,false) or not check_picker(root.sandbox,1,true) or not check_troops(root.sandbox,picker._cards[0],false) or not check_troops(root.sandbox,picker._cards[1],true):
         tree.quit(1)
@@ -147,6 +218,7 @@ func check():
         if picker.battle.hulls(side) != 4 or pair.battle.count(side,mk.card) != 2-side or pair.battle.count(side,tow.card) != 1:
             return
     print("SPLIT ",units.counts())
+    picker.battle.set_ground(AutoBattle.Map.WINTER,0)
     picker._start(false)
     while not game.sandbox or not api.is_in_match():
         await tree.create_timer(0.4).timeout
@@ -163,6 +235,11 @@ func check():
     if not is_instance_valid(tray) or not check_troops(root.sandbox,tray._cards,true,22) or not check_presets(root.sandbox,tray):
         tree.quit(1)
         return
+    if Game.TEAM_NAME[0]!="BUNDESWEHR" or Game.TEAM_NAME[1]!="BUNDESWEHR" or not check_manual(root,tray):
+        print("SANDBOX manual placement failed")
+        tree.quit(1)
+        return
+    await tree.create_timer(.3).timeout
     game.sandbox.auto_place()
     game.sandbox.start()
     # Exercise a scan in the spawn frame, before deferred vehicle fitting.
