@@ -121,6 +121,8 @@ func state(game,id):
             info.front=true
             info.running=site.supplied()
             info.progress=progress
-            info.seconds=ceili((1.0-progress)*site.cycle_time())
-            info.rate=1.0 if info.running else 0.0
+            var cycle=site.cycle_time()
+            info.seconds=ceili((1.0-progress)*cycle)
+            # The card advances by this fraction per second between queue updates.
+            info.rate=1.0/cycle if info.running and cycle>0.0 else 0.0
     return info
