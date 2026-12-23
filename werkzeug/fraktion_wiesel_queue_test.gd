@@ -70,6 +70,7 @@ func check():
             u._refresh_cards(g)
             print("MIXED ",f.queue," ",f.queue_paid," ",mk.queued_count," ",tow.queued_count)
             if Array(f.queue)!=[regular,a,b,a] or mk.queued_count!=2 or tow.queued_count!=1:break
+            if u.rules.state(g,"bw_wiesel_mk20").rate!=0.0 or u.rules.state(g,"bw_wiesel_tow").rate!=0.0:break
             if f.queue_paid[1].x!=350 or f.queue_paid[2].x!=500 or f.queue_paid[3].x!=350:break
             mk._gui_input(click)
             if Array(f.queue)!=[regular,a,b]:break
@@ -80,6 +81,13 @@ func check():
             var size=g.vehicles.size()
             var output=[]
             for step in 4:
+                if step in [1,2]:
+                    var id="bw_wiesel_mk20" if step==1 else "bw_wiesel_tow"
+                    var initial=u.rules.state(g,id)
+                    f.tick(0.15)
+                    var current=u.rules.state(g,id)
+                    print("WIESEL PROGRESS ",id," cycle ",f.cycle_time()," rate ",initial.rate," actual ",current.progress-initial.progress)
+                    if not initial.running or initial.rate<=0.0 or not is_equal_approx(current.progress-initial.progress,initial.rate*0.15):break
                 f.tick(f.cycle_time()+0.1)
                 if g.vehicles.size()!=size+step+1:
                     print("BLOCKED ",f.queue," ",f.progress()," ",f.departure_active())
