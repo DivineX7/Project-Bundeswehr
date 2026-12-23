@@ -117,6 +117,18 @@ func round_trip(game):
     var slot = store.new_slot_id()
     var before = game.vehicles[0].get_instance_id()
     tree.paused = true
+    # A re-created Wiesel must keep its saved damage and ammunition.
+    var graph = load("res://scripts/core/save_graph.gd")
+    for v in game.vehicles:
+        if v.label() == "Wiesel 1 MK20":
+            v.hp = 41.0
+            v.hull_ammo.stow = 123
+        elif v.label() == "Wiesel 1 TOW":
+            v.hp = 47.0
+            v.hull_ammo.tows = 2
+        if graph.key_of(v.get_script()) != graph.key_of(Vehicle):
+            print("SAVE_UNREGISTERED ", v.label(), " ", graph.key_of(v.get_script()))
+            return false
     if not saves.can_save(game):
         print("SAVE_UNAVAILABLE")
         return false
@@ -138,14 +150,20 @@ func round_trip(game):
         var marder = [0,0]
         var tow_counts = [0,0]
         for v in game.vehicles:
-            if v.get_meta(&"bw_unit_id","") == "bw_wiesel_mk20" and v.label() == "Wiesel 1 MK20" and not v.bay:
+            var id = v.get_meta(&"bw_unit_id","")
+            if (id == "bw_wiesel_mk20" and v.label() == "Wiesel 1 MK20" and not v.bay
+                    and v.hp == 41.0 and v.hull_ammo and v.hull_ammo.stow == 123):
                 wiesel[v.team] += 1
             elif v.label() == "Marder 1A3" and v.bay:
                 marder[v.team] += 1
-            elif v.get_meta(&"bw_unit_id","") == "bw_wiesel_tow" and v.label() == "Wiesel 1 TOW" and not v.bay:
+            elif (id == "bw_wiesel_tow" and v.label() == "Wiesel 1 TOW" and not v.bay
+                    and v.hp == 47.0 and v.hull_ammo and v.hull_ammo.tows == 2):
                 tow_counts[v.team] += 1
         if wiesel == [2,1] and marder == [1,2] and tow_counts == [1,1]:
             print("SAVE_ROUNDTRIP_OK")
             return true
     print("LOAD_INCOMPLETE")
+    for v in game.vehicles:
+        print("LOADED_HULL ", v.label(), " ", v.get_meta(&"bw_unit_id",""), " ", v.hp,
+            " bay=", is_instance_valid(v.bay), " ammo=", [v.hull_ammo.stow,v.hull_ammo.tows] if v.hull_ammo else [])
     return false

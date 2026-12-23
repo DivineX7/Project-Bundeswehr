@@ -38,6 +38,32 @@ func pricing(enabled: bool):
             settings.tool_cost[t] = price_base
         price_base = -1.0
 
+# The save graph otherwise records external subclasses as a CharacterBody3D
+# with no vehicle fields. Let the native vehicle maker rebuild the hull and
+# crew. The normal mod scan restores the variant from its saved metadata.
+var save_type
+
+func register_save_type(script):
+    if not ResourceLoader.exists("res://scripts/core/save_graph.gd"):
+        return
+    var graph = load("res://scripts/core/save_graph.gd")
+    if not graph or not graph.get("_inner_keys") is Dictionary:
+        return
+    if graph.key_of(script) != "":
+        return
+    var keys = graph.get("_inner_keys")
+    if keys is Dictionary and not keys.has(script):
+        keys[script] = graph.key_of(Vehicle)
+        save_type = script
+
+func unregister_save_type():
+    if save_type:
+        var graph = load("res://scripts/core/save_graph.gd")
+        var keys = graph.get("_inner_keys")
+        if keys is Dictionary and keys.get(save_type) == graph.key_of(Vehicle):
+            keys.erase(save_type)
+        save_type = null
+
 func swap(obj, base, replacement):
     var saved := {}
     for prop in base.get_script_property_list():

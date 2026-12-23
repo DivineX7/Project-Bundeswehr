@@ -30,9 +30,7 @@ Run `python werkzeug/tests.py --only fraktion_kaserne_test fraktion_sandbox_test
 
 ### Wiesel 1 MK20 and Wiesel 1 TOW
 
-> **Save warning for Defilade 0.1.256**
->
-> Saves containing a converted Wiesel or Marder failed to load during testing. Use separate save slots for test matches.
+New legacy Sandbox saves store converted hulls as native vehicles and restore each Wiesel variant on load. Earlier saves that omitted the vehicle data cannot be repaired by this change.
 
 The following prices and production rules apply to the legacy package. The [faction mod](bw_fraktion/README.md#wiesel-1-mk20-and-wiesel-1-tow) has its own prices and factory queue.
 
@@ -76,6 +74,20 @@ python werkzeug/tests.py --game "C:\Program Files (x86)\Steam\steamapps\common\D
 
 The first command runs the automated suite, including local multiplayer tests. `--quick` checks the vehicle registry and runs the Godot tests, marking the in-game tests as `SKIP`. Use `--only` to rerun selected checks.
 
+### Automatic local checks before a push
+
+Run this once per Windows clone from the repository root, using the paths to your Godot console and Defilade installation. Run it again after changing those paths or updating `werkzeug/pre_push.py`.
+
+```powershell
+py -3 werkzeug/pre_push.py --install --godot "D:\Tools\godot_console.exe" --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade"
+```
+
+The installer adds a local Git hook shared by this clone's linked worktrees. It refuses to replace unrelated hooks. Git exports each distinct outgoing commit tip to a temporary directory, so uncommitted changes stay out of the run. A deletion-only push checks `HEAD`. The branch being pushed needs the current test runner.
+
+The hook requires all 44 cases, including 19 Godot checks and 25 Defilade tests. Six multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped cases, failures and setup errors block the push. Only start a push for code you trust, as the tests run locally. Keep Defilade closed and run one push at a time because multiplayer tests use fixed ports.
+
+Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Inspect only the failing cases. Logs stay local. Each retry runs the full suite again.
+
 ### Test environment and results
 
 The runner looks for Defilade with DefiladeSE in the parent directory. Use `--game` to specify another installation. The runner copies the game and the mod from this checkout into a temporary directory, runs the tests sequentially with separate Windows profile folders for saves, then removes the copy. The drive needs about 10 GiB of free space in addition to the copy. Use `--scratch D:/` to choose another drive.
@@ -86,6 +98,6 @@ Each run writes individual logs and `summary.json` to `Spieltest/results/<timest
 
 - `wiesel_hud_test` simulates repeated Bradley updates and ammunition changes. `fraktion_wiesel_hud_test` checks the selected vehicle's name, portrait, weapon and card height across 36 late game updates per variant. It also checks double-click groups, supply crates, TOW firing and the card after a mod reload.
 - `fraktion_wiesel_mp_test` starts a local host and client. The client buys both variants and checks their detail cards. The test covers a live MK20 shot, simulated reload and resupply states, the last partial belt, an empty store and a change from four TOW missiles to two.
-- `sandbox_save` saves a battle with three MK20s, two TOWs and three Marders. Loading the save into a new game world must restore the same split for both teams. The known loading issue counts as a suite failure.
+- `sandbox_save` saves a battle with three MK20s, two TOWs and three Marders. Loading the save into a new game world must restore the same split for both teams and preserve Wiesel damage and remaining ammunition.
 
 When adding a vehicle definition under `units/`, register its ID in `VEHICLES` in `werkzeug/tests.py` with checks for vehicle behavior, RTS purchases, Sandbox and loading. The native test compares registered IDs with this list. Add new scripts with `test` in their filename to `LOCAL` or `GAME`. Model replacements outside the registry retain their own tests.

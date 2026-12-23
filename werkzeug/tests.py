@@ -15,6 +15,7 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 RESULTS = ROOT / "Spieltest" / "results"
 LOGS = RESULTS / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+quiet = False
 # A process exit of zero alone is not proof: several probes return early.
 LOCAL = {
     "pruefen": ("GODOT_CHECK=true", "marder_test/Marder.glb"),
@@ -35,9 +36,8 @@ LOCAL = {
     "registry_test": ("REGISTRY_OK", ""),
     "wiesel_network_test": ("WIESEL_NETWORK_OK", ""),
     "wiesel_hud_test": ("WIESEL_HUD_OK", ""),
+    "icon_test": ("ICON_TEST_DONE failures=0", ""),
 }
-if (TOOLS / "icon_test.gd").is_file():
-    LOCAL["icon_test"] = ("ICON_TEST_DONE failures=0", "")
 
 LEGACY = {
     "sandbox_save": ("--bw-save-test", "SAVE_ROUNDTRIP_OK"),
@@ -49,7 +49,9 @@ LEGACY = {
 }
 FACTION = {
     "fraktion_jaeger_test": ("--bw-check", "JAEGER_OK"),
+    "fraktion_jaeger_mp_test": ("--bw-check", "TEST"),
     "fraktion_panzergrenadiere_test": ("--bw-check", "PG_OK"),
+    "fraktion_panzergrenadiere_mp_test": ("--bw-check", "PG MP"),
     "fraktion_sicherung_test": ("--bw-check", "GUARD_OK"),
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
     "fraktion_leopard_test": ("--bw-check", "LEOPARD_MG3_OK"),
@@ -64,6 +66,7 @@ FACTION = {
     "fraktion_kaserne_mp_test": ("--bw-check", "TEST"),
     "fraktion_sandbox_mp_test": ("--bw-check", "TEST"),
     "fraktion_pzh_test": ("--bw-check", "PZH FACTION PASS"),
+    "fraktion_pzh_mp_test": ("--bw-check", "PZH_MP"),
 }
 GAME = {**LEGACY, **FACTION}
 # Each module with definition() must declare coverage in all four modes.
@@ -105,7 +108,8 @@ def coverage():
 
 def report(name, status, reason=""):
     results[name] = dict(status=status, reason=reason)
-    print(status, name, reason, flush=True)
+    if not quiet or status != "PASS":
+        print(status, name, reason, flush=True)
 
 
 def execute(name, command, folder, marker, timeout, profile):
@@ -114,7 +118,8 @@ def execute(name, command, folder, marker, timeout, profile):
     env = dict(os.environ, APPDATA=str(profile / "roaming"), LOCALAPPDATA=str(profile / "local"))
     for key in ("APPDATA", "LOCALAPPDATA"):
         Path(env[key]).mkdir(parents=True, exist_ok=True)
-    print("RUN", name, flush=True)
+    if not quiet:
+        print("RUN", name, flush=True)
     try:
         with (LOGS / (name + ".console.log")).open("wb") as out:
             run = subprocess.run([command[0], "--headless", "--log-file", log, *command[1:]],
@@ -141,8 +146,9 @@ def run_pair(name, stage, command):
             if role == "client":
                 time.sleep(10)
             key = name + "." + role
+            marker = f"{GAME[name][1]} {role.upper()} PASS"
             jobs.append(pair.submit(execute, key, [*command, "--bw-" + role], stage,
-                                    "TEST " + role.upper() + " PASS", 840, stage / key))
+                                    marker, 840, stage / key))
         for job in jobs:
             job.result()
 
@@ -204,23 +210,49 @@ def install_legacy(mods):
         shutil.copytree(part.parent, dest / part.parent.name)
 
 
+def full_status():
+    # A multiplayer pair counts as one case and must pass on both sides.
+    cases = [*LOCAL, *GAME]
+    passed = 0
+    for name in cases:
+        keys = [name + ".host", name + ".client"] if name.endswith("_mp_test") else [name]
+        for key in keys:
+            if key not in results:
+                report(key, "FAIL", "missing result")
+        if all(results[key]["status"] == "PASS" for key in keys):
+            passed += 1
+    if len(cases) < 44:
+        report("suite", "FAIL", "expected at least 44 tests")
+    # Include discovery and registry errors, without counting them as tests.
+    failed = any(row["status"] != "PASS" for row in results.values())
+    print(f"{passed}/{len(cases)} tests passed" + (f" | FAILED | {LOGS}" if failed else ""))
+    return int(failed)
+
+
 def main():
+    global LOGS, quiet
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     parser.add_argument("--game", type=Path, default=ROOT.parent)
     parser.add_argument("--scratch", type=Path, default=RESULTS)
     parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--pre-push", type=Path, metavar="RESULTS",
+                        help="require the complete suite and print only failures and totals")
     parser.add_argument("--only", nargs="+", choices=[*LOCAL, *GAME])
     args = parser.parse_args()
+    if args.pre_push:
+        if args.only or args.quick:
+            parser.error("--pre-push requires all tests")
+        quiet = True
+        LOGS = args.pre_push.resolve()
     if args.quick and args.only and set(GAME).intersection(args.only):
         parser.error("--quick excludes game tests")
     LOGS.mkdir(parents=True)
-    print("Logs:", LOGS, flush=True)
+    if not quiet:
+        print("Logs:", LOGS, flush=True)
     coverage()
     for path in TOOLS.glob("*test*.gd"):
-        if path.stem in ("fraktion_panzergrenadiere_mp_test", "fraktion_jaeger_mp_test"):
-            report(path.stem, "SKIP", "requires separate host and client processes")
-        elif path.stem not in LOCAL and path.stem not in GAME and path.stem != "test_gunfire":
+        if path.stem not in LOCAL and path.stem not in GAME and path.stem != "test_gunfire":
             report(path.stem, "FAIL", "unregistered test")
     if not args.scratch.is_dir():
         parser.error("--scratch must point to an existing directory")
@@ -262,7 +294,10 @@ def main():
                 report("Defilade", "FAIL", str(exc))
                 for name in (GAME.keys() & set(args.only or GAME)) - results.keys():
                     report(name, "SKIP", "setup failed")
+    status = full_status() if not args.only and not args.quick else None
     (LOGS / "summary.json").write_text(json.dumps(results, indent=2), encoding="utf8")
+    if status is not None:
+        return status
     print(" ".join(f"{key}={sum(v['status']==key for v in results.values())}" for key in ("PASS","FAIL","SKIP")), LOGS)
     return int(any(v["status"] == "FAIL" for v in results.values()))
 

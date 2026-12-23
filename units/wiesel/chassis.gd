@@ -9,6 +9,7 @@ func setup(service, bridge, tow: bool):
     api = service
     balance = bridge
     missile = tow
+    balance.register_save_type(TOW if missile else MK20)
 
 func prepare() -> bool:
     if is_instance_valid(template):
@@ -24,6 +25,7 @@ func prepare() -> bool:
     return true
 
 func close():
+    balance.unregister_save_type()
     if is_instance_valid(template):
         template.free()
 
@@ -35,7 +37,7 @@ func weapon_row(v):
     return {"word":label,"arm":1,"frac":clampf(float(amount)/maxi(1,capacity),0,1),
         "changing":v._tow_t>0 if missile else v._mg_reload>0}
 
-func fit(v) -> bool:
+func fit(v, restored=false) -> bool:
     # Never overwrite another mod's vehicle subclass.
     if v.get_script() != Vehicle or not prepare():
         return false
@@ -48,7 +50,8 @@ func fit(v) -> bool:
     base.add_child(rig)
     rig.build(v, art, missile)
     balance.swap(v, Vehicle, TOW if missile else MK20)
-    v.hp = v.max_hp()
+    if not restored:
+        v.hp = v.max_hp()
     if is_instance_valid(v.bay):
         if v.bay is Node:
             v.bay.queue_free()
