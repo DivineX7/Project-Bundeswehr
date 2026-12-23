@@ -56,7 +56,7 @@ func check():
     var img=c.texture.get_image()
     img.save_png(OS.get_environment("APPDATA").path_join("Sicherungsgruppe.png"))
     var mark=guard.mark
-    expect(mark and c.get_node("GuardMark").texture==mark,"shield mark")
+    expect(mark and not c.has_node("GuardMark"),"shield only on map")
     if mark:mark.get_image().save_png(OS.get_environment("APPDATA").path_join("Sicherungsgruppe-Icon.png"))
     expect(not c.why.is_empty(),"no barracks")
     bar._select_category(RtsSidebar.CAT_VEHICLES)

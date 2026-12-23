@@ -7,6 +7,61 @@ const TAG = 0x42574931
 var sent := {}
 var received := {}
 
+# Replicas do not always receive made_kinds. Associate one surviving
+# member's native network ID with the originating card on the owning team.
+const GROUPS=0x42574932
+var last_groups={}
+var members={}
+
+func send_groups(link,peer,full):
+    var session=link.units.session
+    var team=link.ng.team_of_peer(peer)
+    if not session.owns(team):return
+    var rows={}
+    for squad in session.game.squads:
+        if not is_instance_valid(squad) or squad.team!=team:continue
+        var group=squad.get_meta(&"bw_squad","")
+        if not session.barracks_cards.has(group):continue
+        for brain in squad.members:
+            if not is_instance_valid(brain) or not is_instance_valid(brain.body) or brain.body.dead:continue
+            var id=link.ng.id_of(brain.body)
+            if id<=0:continue
+            rows[id]=link.PURCHASES.find(group)
+            break
+    if not full and last_groups.get(peer)==rows:return
+    last_groups[peer]=rows
+    var packet=link.net.packet(link.STATE)
+    packet.put_u32(GROUPS)
+    packet.put_u16(rows.size())
+    for id in rows:
+        packet.put_u32(id)
+        packet.put_u8(rows[id])
+    link.net.send(packet,peer,false)
+
+func receive_groups(link,packet):
+    var count=packet.get_u16()
+    if packet.get_available_bytes()!=5*count:return
+    var rows={}
+    for i in count:
+        var id=packet.get_u32()
+        var index=packet.get_u8()
+        if index<link.VARIANTS.size() or index>=link.PURCHASES.size():return
+        rows[id]=link.PURCHASES[index]
+    members=rows
+    apply_groups(link)
+
+func apply_groups(link):
+    if members.is_empty():return
+    var session=link.units.session
+    for squad in session.game.squads:
+        if not is_instance_valid(squad) or squad.has_meta(&"bw_squad") or not session.owns(squad.team):continue
+        for brain in squad.members:
+            if not is_instance_valid(brain) or not is_instance_valid(brain.body):continue
+            var key=members.get(link.ng.id_of(brain.body))
+            if key:
+                squad.set_meta(&"bw_squad",key)
+                break
+
 func send_queues(link,peer,full):
     var session=link.units.session
     var team=link.ng.team_of_peer(peer)

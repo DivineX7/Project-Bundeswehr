@@ -56,7 +56,7 @@ func check():
     expect(c.texture and c.texture==c._image.texture and c.texture!=bar._cards[tool].texture and c.texture!=bw.active.guard.portrait,"art")
     var dir=OS.get_environment("APPDATA")
     c.texture.get_image().save_png(dir.path_join("Jaegergruppe.png"))
-    expect(j.mark and c.get_node("SquadMark").texture==j.mark,"badge")
+    expect(j.mark and not c.has_node("SquadMark"),"symbol only on map")
     if j.mark:
         var icon=j.mark.get_image()
         icon.save_png(dir.path_join("Jaeger-Icon.png"))

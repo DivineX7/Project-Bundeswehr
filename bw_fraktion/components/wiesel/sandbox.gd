@@ -61,6 +61,7 @@ func setup(api):
 
 func close():
     for pair in pairs.values():pair.release()
+    if not pairs.is_empty() and is_instance_valid(picker) and picker.battle:picker._layout()
     pairs.clear()
     picker=null
 
@@ -110,15 +111,7 @@ func refresh(page,chosen):
                 tile.tooltip_text = spec.title + "\n" + spec.note
                 picker.add_child(tile)
             pairs[side] = pair
-        var last = row.back()
-        var offset = last.position-row[-2].position
-        var position = last.position
         pair.battle.count(side,anchor.card)
-        for tile in pair.tiles.values():
-            position += offset
-            tile.size = last.size
-            tile.position = position
-            tile.queue_redraw()
     if not pairs.is_empty():previous.clear()
 
 func counts():

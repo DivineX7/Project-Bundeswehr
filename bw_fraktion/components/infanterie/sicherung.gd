@@ -14,6 +14,7 @@ const T = CommandLayer.Tool
 
 var session
 var rules
+var native_tool
 var slot
 var card
 var portrait
@@ -25,8 +26,12 @@ const RIFLES = &"rifles"
 func _mark_key():
     return "%d|%s|-1" % [Faction.Kind.BLUE,FIG]
 
-# Use the composition at delivery. An ordinary rifle squad which loses
-# three men must keep its own symbol. Leave the stock rifle texture alone.
+func delivered(squad):
+    squad.set_meta(&"bw_squad",ID)
+    if artwork and artwork.has_method("delivered"):artwork.delivered(squad)
+
+# Only the authority identifies a new group. A reduced rifle squad must
+# never turn into a guard when its last specialists leave.
 func sync_marks(cmd,restore=false):
     var hud=cmd.get("_unit_marks") if is_instance_valid(cmd) else null
     if not is_instance_valid(hud) or not hud.get("ours") is Array:return
@@ -36,21 +41,18 @@ func sync_marks(cmd,restore=false):
     for row in hud.ours:
         if restore:
             if row.fig!=FIG:continue
-            row.fig=RIFLES
+            row.fig=row.get("bw_original_fig",RIFLES)
         else:
-            if row.fig!=RIFLES or not is_instance_valid(row.sq):continue
-            var kinds=row.sq.get_meta(&"made_kinds",[])
-            if artwork:
-                if not artwork.matches_squad(row.sq,session.wiesel.client()):continue
-            elif kinds.size()!=SIZE or kinds.count(SoldierClass.Kind.RIFLEMAN)!=SIZE:continue
+            if row.fig==FIG or not is_instance_valid(row.sq):continue
+            if row.sq.get_meta(&"bw_squad","")!=ID:continue
+            row.bw_original_fig=row.fig
             row.fig=FIG
         var node=hud._nodes.get(row.id)
         if is_instance_valid(node) and node.get("e") is Dictionary:
             node.e.fig=row.fig
             node.queue_redraw()
 
-func setup(owner,definition=null,previous=null):
-    session=owner
+func configure(definition=null,previous=null):
     if definition:
         ID=definition.ID
         TITLE=definition.TITLE
@@ -60,15 +62,20 @@ func setup(owner,definition=null,previous=null):
         SIZE=roster.size()
         note=definition.NOTE
         artwork=definition
-        mark=artwork.mark()
         position_after=previous
     else:
         roster.resize(SIZE)
         roster.fill(SoldierClass.Kind.RIFLEMAN)
+
+func setup(owner):
+    session=owner
+    # A player may never open the infantry tab before receiving a squad.
+    mark=artwork.mark() if artwork else owner.uniform.api.load_script("karten.gd").new().guard_mark()
+    if owner.sandbox_mode:return
     rules=owner.wiesel.rules.get_script().new()
     rules.trainer=Facility.Kind.BARRACKS
-    var tool=T.SQ_RIFLES if SIZE==9 else T.SQ_SAPPERS
-    slot=SquadCards.unit_of(SquadCards.index_of_tool(tool))
+    native_tool=T.SQ_RIFLES if SIZE==9 else T.SQ_SAPPERS
+    slot=SquadCards.unit_of(SquadCards.index_of_tool(native_tool))
     rules.codes={ID:slot}
     rules.filter_order=_matches_order
 
@@ -138,6 +145,7 @@ func close():
     var g=session.game
     if is_instance_valid(g):sync_marks(g.command,true)
     if mark and UnitFigures._tex.get(_mark_key())==mark:UnitFigures._tex.erase(_mark_key())
+    if not rules:return
     if not session.wiesel.client() and is_instance_valid(g) and g.cfg==session.cfg and is_instance_valid(g.supply):
         rules.release(g.supply,session.sides)
     rules.filter_order=Callable()
@@ -145,6 +153,7 @@ func close():
 func tick(delta):
     var cmd=session.game.command
     sync_marks(cmd)
+    if session.sandbox_mode:return
     cooldown-=delta
     if cooldown>0:return
     cooldown=0.15
@@ -161,7 +170,6 @@ func tick(delta):
         if not session.uniform.card_art:return
         var art=session.uniform.card_art
         portrait=artwork.portrait(art,bar) if artwork else art.guard_portrait(bar)
-        if not artwork:mark=art.guard_mark()
         if not portrait and not artwork:portrait=session.uniform.card_icon(bar._texture_for(T.SQ_RIFLES))
         if not portrait:return
     if not is_instance_valid(card) or card.is_queued_for_deletion() or card.get_parent()!=grid:
@@ -171,18 +179,6 @@ func tick(delta):
         card.size_flags_horizontal=anchor.size_flags_horizontal
         grid.add_child(card)
         card.initialise(anchor._look)
-        if mark:
-            var badge=TextureRect.new()
-            badge.name="SquadMark" if artwork else "GuardMark"
-            badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-            badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-            badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            badge.texture=mark
-            badge.modulate=Color("cddcaa")
-            card.add_child(badge)
-            badge.set_anchors_preset(Control.PRESET_TOP_LEFT)
-            badge.position=Vector2(2,4)
-            badge.size=Vector2(25,19)
         card.pressed.connect(_order)
         card.cancel_pressed.connect(_order.bind(true))
     card.custom_minimum_size=anchor.custom_minimum_size

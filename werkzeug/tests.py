@@ -1,5 +1,6 @@
 """Run the current checkout, never the installed Bundeswehr mod."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import json
 import os
@@ -8,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -17,6 +19,7 @@ LOGS = RESULTS / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 LOCAL = {
     "pruefen": ("GODOT_CHECK=true", "marder_test/Marder.glb"),
     "modtest": ("MARDER_MOD_TEST_OK", "marder_test"),
+    "marder_lod_test": ("MARDER_LOD_WRECK_OK", "."),
     "gepard_test": ("GEPARD OK", "marder_test"),
     "koax_test": ("MARDER_COAX_TEST_OK", "marder_test"),
     "uitest": ("MARDER_UI_BALANCE_OK", "marder_test"),
@@ -55,7 +58,10 @@ FACTION = {
     "fraktion_mars_test": ("--bw-check", "MARS checks complete, failures 0"),
     "fraktion_wiesel_queue_test": ("--bw-check", "WIESEL QUEUE PASS"),
     "fraktion_wiesel_hud_test": ("--bw-check", "WIESEL_FACTION_HUD_OK"),
+    "fraktion_kaserne_test": ("--bw-check", "BARRACKS_OK"),
     "fraktion_sandbox_test": ("--bw-check", "SANDBOX true"),
+    "fraktion_kaserne_mp_test": ("--bw-check", "TEST"),
+    "fraktion_sandbox_mp_test": ("--bw-check", "TEST"),
     "fraktion_pzh_test": ("--bw-check", "PZH FACTION PASS"),
 }
 GAME = {**LEGACY, **FACTION}
@@ -70,6 +76,12 @@ results = {}
 
 
 def coverage():
+    infantry = ROOT / "bw_fraktion" / "components" / "infanterie"
+    registry = (infantry / "gruppen.gd").read_text(encoding="utf8")
+    for path in infantry.glob("*.gd"):
+        source = path.read_text(encoding="utf8")
+        if re.search(r"^const ROSTER\s*=", source, re.M) and f'"{path.name}"' not in registry:
+            report(path.name, "FAIL", "unregistered infantry squad")
     found = set()
     for path in (ROOT / "units").rglob("*.gd"):
         source = path.read_text(encoding="utf8")
@@ -119,10 +131,25 @@ def execute(name, command, folder, marker, timeout, profile):
     evaluate(name, marker, log.read_text(encoding="utf8", errors="replace"), run.returncode)
 
 
+def run_pair(name, stage, command):
+    # Keep both processes on the same staged code until both have exited.
+    # Each role gets its own profile, engine log and pass criterion.
+    with ThreadPoolExecutor(max_workers=2) as pair:
+        jobs = []
+        for role in ("host", "client"):
+            if role == "client":
+                time.sleep(10)
+            key = name + "." + role
+            jobs.append(pair.submit(execute, key, [*command, "--bw-" + role], stage,
+                                    "TEST " + role.upper() + " PASS", 840, stage / key))
+        for job in jobs:
+            job.result()
+
+
 def evaluate(name, marker, text, exit_code):
     # Defilade's headless menu sometimes frees a dummy texture before SE starts.
     boot, sep, body = text.partition("[boot] tester menu up")
-    if sep and name in GAME:
+    if sep and name.partition(".")[0] in GAME:
         boot = boot.replace('ERROR: Parameter "t" is null.\n'
                             '   at: texture_2d_initialize (./servers/rendering/dummy/storage/texture_storage.h:85)\n', '')
         boot = boot.replace('ERROR: Parameter "texture" is null.\n'
@@ -222,8 +249,12 @@ def main():
                             continue
                         script = "wiesel_sandbox_test" if name == "sandbox_save" else name
                         shutil.copyfile(TOOLS / (script + ".gd"), probe / "main.gd")
-                        execute(name, [stage / "Defilade.exe", "--audio-driver", "Dummy",
-                                "--max-fps", "40", "--", flag], stage, marker, 480, stage / name)
+                        command = [stage / "Defilade.exe", "--audio-driver", "Dummy",
+                                   "--max-fps", "40", "--", flag]
+                        if name.endswith("_mp_test"):
+                            run_pair(name, stage, command)
+                        else:
+                            execute(name, command, stage, marker, 480, stage / name)
                     if suite is LEGACY:
                         (probe.parent / "bundeswehr").rename(stage / "bundeswehr")
             except OSError as exc:

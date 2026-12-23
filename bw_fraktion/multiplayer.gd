@@ -24,7 +24,7 @@ func sandbox_counts():
 
 func _read_counts(raw):
     var safe={}
-    if raw.is_empty() or raw.length()>128:return safe
+    if raw.is_empty() or raw.length()>2048:return safe
     var data=JSON.parse_string(raw)
     if not data is Dictionary:return safe
     for side in ["0","1"]:
@@ -32,6 +32,18 @@ func _read_counts(raw):
         if not row is Array or row.size()!=3:continue
         if row.all(func(n):return (n is float or n is int) and n>=0 and n<=4096 and int(n)==n):
             safe[side]=[int(row[0]),int(row[1]),int(row[2])]
+    var groups=data.get("groups")
+    if groups is Dictionary:
+        var clean={}
+        for side in ["0","1"]:
+            var row=groups.get(side)
+            if not row is Dictionary:continue
+            clean[side]={}
+            for id in row:
+                var n=row[id]
+                if (n is float or n is int) and n>0 and n<=4096 and int(n)==n:
+                    clean[side][id]=int(n)
+        safe["groups"]=clean
     return safe
 
 var offered := 0

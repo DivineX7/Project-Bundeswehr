@@ -22,9 +22,84 @@ func check_troops(sandbox, row, active, expected=10):
     print("SANDBOX infantry cards=",pictures.size()," Flecktarn=",active)
     return pictures.size()==expected
 
+func check_picker(sb,side,selected):
+    var picker=sb.picker
+    var tab=picker._tabs[side]
+    var entry=sb.tabs[tab]
+    if entry.west.text!="BLUE" or entry.west.visible!=selected or entry.line.visible!=selected:return false
+    if entry.bw.text!="BUNDESWEHR" or sb.chosen.has(side)!=selected:return false
+    if picker.battle.factions[side]!=Faction.Kind.BLUE:return false
+    if entry.west.get_rect().intersects(entry.bw.get_rect()):return false
+    var cards=picker._cards[side].duplicate()
+    if selected:
+        if not sb.wiesel.pairs.has(side) or not sb.infantry.pages.has(side):return false
+        cards.append_array(sb.wiesel.pairs[side].tiles.values())
+        var extra=sb.infantry.pages[side].tiles
+        if extra.keys()!=sb.infantry.groups.keys():return false
+        cards.append_array(extra.values())
+    elif sb.wiesel.pairs.has(side) or sb.infantry.pages.has(side):return false
+    var areas=[]
+    var bounds=tab.get_global_rect()
+    for tile in cards:
+        var area=tile.get_global_rect()
+        if not tile.is_visible_in_tree() or not area.has_area() or area.position.x<bounds.position.x-1 or area.end.x>bounds.end.x+1:
+            print("SANDBOX outside panel ",side," ",tile.card.name," ",area," ",bounds)
+            return false
+        for previous in areas:
+            if area.intersects(previous):return false
+        areas.append(area)
+    print("SANDBOX layout ",side," BW=",selected," tiles=",areas.size())
+    return true
+
+func check_orders(sb,side):
+    var page=sb.infantry.pages[side]
+    var picker=sb.picker
+    var n=0
+    var click=InputEventMouseButton.new()
+    click.pressed=true
+    for group in sb.infantry.groups.values():
+        var tile=page.tiles[group.ID]
+        if not tile._pic.tex or tile.card.men!=group.SIZE:return false
+        click.button_index=MOUSE_BUTTON_LEFT
+        tile._gui_input(click)
+        tile._gui_input(click)
+        click.button_index=MOUSE_BUTTON_RIGHT
+        tile._gui_input(click)
+        n+=group.SIZE
+        if picker.battle.men(side)!=n or page.battle.count(side,tile.card)!=1:return false
+        if page.battle.count(side,page.anchor.card)!=0:return false
+    print("SANDBOX selected ",side," ",page.battle.orders," personnel ",n)
+    return true
+
+func check_presets(sb,tray):
+    var presets=sb.infantry.presets
+    if presets.keys()!=sb.infantry.groups.keys():return false
+    for id in presets:
+        var tile=presets[id]
+        if not tile.is_visible_in_tree() or not tile._pic.tex:return false
+        if not tray.get_global_rect().encloses(tile.get_global_rect()):return false
+        for other in tray._cards+presets.values():
+            if other!=tile and other.visible and other.get_rect().intersects(tile.get_rect()):return false
+        if tray.sandbox.hand.left_of(tray.sandbox.side,tile.card)<1:return false
+        var click=InputEventMouseButton.new()
+        click.pressed=true
+        click.button_index=MOUSE_BUTTON_LEFT
+        tile._gui_input(click)
+        if tray.sandbox.tool.get("preset",{}).get("bw_id")!=id or not tile.armed():return false
+    return true
+
+func check_squads(game,groups):
+    for side in 2:
+        for group in groups.values():
+            var matches=game.squads.filter(func(s):return s.team==side and s.get_meta(&"bw_squad","")==group.ID)
+            if matches.size()!=1 or matches[0].members.map(func(b):return b.body.cls.kind)!=group.roster:
+                print("SANDBOX missing or wrong ",side," ",group.ID)
+                return false
+    return true
+
 func check():
     var tree = get_tree()
-    tree.create_timer(215).timeout.connect(tree.quit.bind(2))
+    tree.create_timer(320,true,false,true).timeout.connect(tree.quit.bind(2))
     var root = api.get_se().get_node("Mod_bw_fraktion")
     var units = root.sandbox.wiesel
     var game = api.get_game()
@@ -34,16 +109,20 @@ func check():
     for side in 2:
         picker.set_faction(side,Faction.Kind.BLUE)
         picker._on_clear(side)
-        root.sandbox._choose(side)
+        root.sandbox.tabs[picker._tabs[side]].bw.pressed.emit()
     await tree.create_timer(0.6).timeout
-    root.sandbox._west(0)
-    if not check_troops(root.sandbox,picker._cards[0],false) or not check_troops(root.sandbox,picker._cards[1],true):
+    if not check_orders(root.sandbox,0):
         tree.quit(1)
         return
-    root.sandbox._choose(0)
+    root.sandbox.tabs[picker._tabs[0]].west.pressed.emit()
+    await tree.create_timer(.4).timeout
+    if picker.battle.men(0) or not check_picker(root.sandbox,0,false) or not check_picker(root.sandbox,1,true) or not check_troops(root.sandbox,picker._cards[0],false) or not check_troops(root.sandbox,picker._cards[1],true):
+        tree.quit(1)
+        return
+    root.sandbox.tabs[picker._tabs[0]].bw.pressed.emit()
     await tree.create_timer(0.6).timeout
     for side in 2:
-        if not check_troops(root.sandbox,picker._cards[side],true):
+        if not check_picker(root.sandbox,side,true) or not check_troops(root.sandbox,picker._cards[side],true) or not check_orders(root.sandbox,side):
             tree.quit(1)
             return
         var pair = units.pairs[side]
@@ -73,8 +152,15 @@ func check():
         await tree.create_timer(0.4).timeout
     await tree.create_timer(1).timeout
     var tray = game.sandbox._tray
+    for side in 2:
+        var army=game.cfg.sandbox_armies[side]
+        var original=root.sandbox.infantry.originals.get(side)
+        if not original or army.to_dict()!=original.to_dict():
+            print("SANDBOX advertised army changed ",side)
+            tree.quit(1)
+            return
     # Deployment also offers whole squads alongside individual troops.
-    if not is_instance_valid(tray) or not check_troops(root.sandbox,tray._cards,true,22):
+    if not is_instance_valid(tray) or not check_troops(root.sandbox,tray._cards,true,22) or not check_presets(root.sandbox,tray):
         tree.quit(1)
         return
     game.sandbox.auto_place()
@@ -94,5 +180,12 @@ func check():
             tow_counts[v.team] += 1
     print("PLAN ",root.sandbox.counts)
     var ok = wiesel == [2,1] and marder == [1,2] and tow_counts == [1,1]
+    ok=ok and check_squads(game,root.active.barracks_cards)
+    if game.sandbox.general:
+        for side in game.sandbox.general.sides.values():
+            for id in root.active.barracks_cards:
+                if not side.squads.any(func(s):return s.get_meta(&"bw_squad","")==id):
+                    print("SANDBOX missing AI assignment ",side.team," ",id)
+                    ok=false
     print("SANDBOX ",ok," Wiesel ",wiesel," Marder ",marder," TOW ",tow_counts)
     tree.quit(0 if ok else 1)
