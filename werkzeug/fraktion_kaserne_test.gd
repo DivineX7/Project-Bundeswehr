@@ -142,6 +142,12 @@ func check():
             var rect=painter.cells[key]
             expect(Rect2(Vector2.ZERO,view.size).encloses(rect),group.ID+" clipped marker")
             expect(painter.figs[key].get_image().get_used_rect().has_area(),group.ID+" empty marker")
+            if group.ID=="bw_jaegergruppe":
+                var badge=painter.figs[key].get_image()
+                var center=badge.get_pixel(badge.get_width()/2,badge.get_height()/2)
+                var bounds=badge.get_used_rect()
+                expect(bounds.size.x<badge.get_width()*0.7 and absf(bounds.get_center().x-badge.get_width()*0.5)<=1.5,"single centered Jäger leaf")
+                expect(center.a>0.8 and center.r>0.9 and center.g>0.9 and center.b>0.9,"white Jäger leaf")
             for other in cells:expect(not rect.intersects(other),"overlapping symbols")
             cells.append(rect)
         print("BARRACKS atlas ",scale," ",cells)
