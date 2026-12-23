@@ -26,6 +26,7 @@ var battle
 var network
 var lobby_edit := false
 var wiesel
+var infantry
 var counts={}
 
 func setup(service):
@@ -34,6 +35,10 @@ func setup(service):
     if picker_script:
         wiesel=picker_script.new()
         wiesel.setup(api)
+    var squads=api.load_script("components/infanterie/sandbox_gruppen.gd")
+    if squads:
+        infantry=squads.new()
+        infantry.setup(api)
     var library=api.load_script("fleet_cards.gd")
     if library:
         fleet=library.new()
@@ -79,9 +84,8 @@ func _attach(t):
     line.mouse_filter=Control.MOUSE_FILTER_IGNORE
     line.color=ACCENT
     bw.add_child(line)
-    # While BLUE represents the Bundeswehr, keep WEST selectable without
-    # showing two active faction indicators on the same side.
-    var west=_button("WEST","WEST",true)
+    # Match the native BLUE tab even while its selected highlight is covered.
+    var west=_button("BLUE","BLUE",true)
     west.name="WestOriginal"
     west.alignment=HORIZONTAL_ALIGNMENT_LEFT
     t.add_child(west)
@@ -123,6 +127,9 @@ func _choose(side):
 
 func _west(side):
     chosen.erase(side)
+    if infantry and infantry.pages.has(side):
+        infantry.pages[side].release(true)
+        infantry.pages.erase(side)
     _picker_view()
 
 func _start(_spectate):
@@ -134,6 +141,7 @@ func _start(_spectate):
             if network:mask|=1<<side
             elif not api.is_online_mp():pending.append(side)
     counts=wiesel.counts() if wiesel and wiesel.picker==picker else {}
+    if infantry:counts["groups"]=infantry.counts(picker)
     if network:network.save_sandbox(lobby_edit,mask,counts)
 
 func menu_tick(g,allowed,mp):
@@ -186,6 +194,31 @@ func _picker_view():
         if side<picker._cards.size():_cards(picker._cards[side],keep)
     _restore_cards(keep)
     if wiesel:wiesel.refresh(picker,chosen)
+    if infantry:infantry.refresh(picker,chosen,cloth,edited)
+    for side in chosen:
+        var row=picker._cards[side]
+        if row.size()<2:continue
+        var gap=maxf(0,row[1].position.x-row[0].position.x-row[0].size.x)
+        var width=picker._tabs[side].size.x
+        if infantry and infantry.pages.has(side):
+            _fit_rows(row,false,infantry.pages[side].tiles.values(),width,gap)
+        if wiesel and wiesel.pairs.has(side):
+            _fit_rows(row,true,wiesel.pairs[side].tiles.values(),width,gap)
+
+# The setup page reserves two rows for each category. Use the actual width
+# of this side's tab, including for mirrored armies and window resizes.
+func _fit_rows(row,vehicles,extra,width,gap):
+    var tiles=row.filter(func(c):return c.card.vehicle==vehicles)
+    if tiles.is_empty() or width<=0:return
+    var origin=tiles[0].position
+    var height=tiles[0].size.y
+    tiles.append_array(extra)
+    var cols=ceili(tiles.size()/2.0)
+    var step=(width+gap)/cols
+    for i in tiles.size():
+        var x=roundf(i%cols*step)
+        tiles[i].position=origin+Vector2(x,floori(float(i)/cols)*(height+gap))
+        tiles[i].size=Vector2(roundf((i%cols+1)*step)-x-gap,height)
 
 # AutoBattle has a real, networked GRAD column. Ask the game to build
 # that card only for this side. Restore the exact table before returning.
@@ -287,6 +320,7 @@ func _restore_cards(keep):
         c.queue_redraw()
 
 func _leave_picker():
+    if infantry:infantry.close()
     if wiesel:wiesel.close()
     if is_instance_valid(picker) and picker.start_pressed.is_connected(_start):
         picker.start_pressed.disconnect(_start)
@@ -319,10 +353,14 @@ func deployment(g):
     var tray=sb.get("_tray")
     _headings(sb,tray,sb.get("_bar"))
     var keep={}
+    var panel
     if is_instance_valid(tray) and tray.get("_side")==sb.side and tray.get("_faction")==BLUE and tray.get("_cards") is Array:
         var own=sides.has(sb.side)
         _tray_rocket(tray,own)
-        if own:_cards(tray._cards,keep)
+        if own:
+            _cards(tray._cards,keep)
+            panel=tray
+    if infantry:infantry.deploy(panel,cloth,edited)
     _jet(sb.get("_jet_card"),sides.has(sb.side))
     _restore_cards(keep)
 
@@ -397,6 +435,7 @@ func _remove_heading(panel):
         ink.queue_free()
 
 func end_match():
+    if infantry:infantry.clear_tray()
     _jet(null,false)
     for panel in headings.keys():_remove_heading(panel)
     pending.clear()

@@ -4,10 +4,16 @@ This repository contains two DefiladeSE mods. Choose one and enable it in the **
 
 | Mod | When to use it | Installation |
 | --- | --- | --- |
-| [Bundeswehr faction 0.6.5](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
+| [Bundeswehr faction 0.6.7-hud.1](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
 | [Bundeswehr 1.0.0](#install-bundeswehr-100) | Enable all 14 legacy components together. This package is designed for single-player. Each component retains its own multiplayer restrictions. | Extract `Bundeswehr-1.0.0.zip` beside `Defilade.exe`. |
 
 **For multiplayer**, everyone needs the same version of the faction mod. Follow the [faction setup guide](bw_fraktion/README.md#multiplayer) to configure a direct connection or Steam lobby.
+
+### Adding Bundeswehr infantry
+
+Append each new six- or nine-person squad definition to `bw_fraktion/components/infanterie/gruppen.gd`. Keep the order stable across peers. Define the roster, ID, title, description, price, portrait and map symbol. Each shared training slot requires distinct prices, including the native card. Bump the faction version when the network order changes.
+
+Run `python werkzeug/tests.py --only fraktion_kaserne_test fraktion_sandbox_test fraktion_kaserne_mp_test fraktion_sandbox_mp_test` from the repository. The multiplayer tests each launch a local host and client in the isolated copy. Check both roles in the results. For a visual check, inspect prices, progress indicators and world symbols at your usual UI scale.
 
 ## Install Bundeswehr 1.0.0
 

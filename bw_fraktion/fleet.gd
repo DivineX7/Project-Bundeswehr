@@ -22,7 +22,54 @@ var tree
 # Sandbox._deploy_side performs the native spawn synchronously.
 class Deployment extends Sandbox:
     var bw_sides := []
+    var bw_host=false
+
+    func start() -> void:
+        # Starting an entirely empty field reloads the client's map while
+        # the host rebuilds cover in place. Deploy the chosen armies at
+        # their native positions first, as when placing them by hand.
+        if bw_host and units.size()==2 and units[0].is_empty() and units[1].is_empty():
+            var spawns=game.cfg.sandbox_spawns
+            if spawns.size()==2 and spawns[0].is_finite() and spawns[1].is_finite():
+                for t in 2:_deploy_side(t)
+        super.start()
+
+    func on_round_spawned() -> void:
+        for t in bw_sides:hand.identify(t,0)
+        super.on_round_spawned()
+
+    func start_general() -> void:
+        # FieldGeneral organises the AI's free soldiers into new sections.
+        # Exclude complete presets from that pool while the general starts.
+        var held={}
+        var teams={}
+        for sq in game.squads:
+            if not sq.has_meta(&"bw_squad") or sq.members.is_empty():continue
+            teams.get_or_add(sq.team,[]).append(sq)
+            for brain in sq.members:held[brain.body]=true
+        if held.is_empty():
+            super.start_general()
+            return
+        var roster=game.soldiers.duplicate()
+        game.soldiers.assign(roster.filter(func(s):return not held.has(s)))
+        super.start_general()
+        game.soldiers.assign(roster)
+        if not general:return
+        for key in general.sides:
+            var side=general.sides[key] if general.sides is Dictionary else key
+            if not side:continue
+            var squads=side.get("squads")
+            if not squads is Array:continue
+            for sq in teams.get(side.team,[]):
+                if sq not in squads:squads.append(sq)
+
     func _deploy_side(t:int) -> void:
+        var first=game.squads.size()
+        _spawn_side(t)
+        if t in bw_sides and hand is Hand:
+            hand.identify(t,first)
+
+    func _spawn_side(t:int) -> void:
         if t not in bw_sides or Vehicle.Kind.GRAD in Faction.ROSTER[Faction.Kind.BLUE]:
             super._deploy_side(t)
             return
@@ -36,6 +83,57 @@ class Deployment extends Sandbox:
 # Individual tray drops and replays use a separate placement path.
 class Hand extends SandboxHand:
     var bw_sides := []
+    var groups={}
+
+    # Inspect only the just-created squads. Never infer identity from a
+    # depleted squad later in the fight.
+    func identify(t,first):
+        if t>=sb.game.cfg.sandbox_armies.size():return
+        var army=sb.game.cfg.sandbox_armies[t]
+        var planned=army.get("formations")
+        if not planned:return
+        var pending=planned.duplicate()
+        for i in range(sb.game.squads.size()-1,first-1,-1):
+            var sq=sb.game.squads[i]
+            if sq.team!=t:continue
+            if sq.has_meta(&"bw_squad"):
+                pending.erase(groups.get(sq.get_meta(&"bw_squad")))
+                continue
+            var kinds=sq.get_meta(&"made_kinds",[])
+            if kinds.is_empty():kinds=sq.members.map(func(b):return b.body.cls.kind)
+            for group in pending:
+                if kinds==group.roster:
+                    sq.set_meta(&"made_kinds",group.roster.duplicate())
+                    group.delivered(sq)
+                    pending.erase(group)
+                    break
+
+    func left_of(t:int,card:Dictionary) -> int:
+        var group=groups.get(card.get("bw_id"))
+        if not group or t not in bw_sides:return super.left_of(t,card)
+        var count=left[t].total_men()
+        for kind in group.roster:
+            count=mini(count,int(left[t].men[kind]/group.roster.count(kind)))
+        return count
+
+    func preset(t:int,def:int,at:Vector3) -> Array:
+        var group=groups.get(sb.tool.get("preset",{}).get("bw_id"))
+        if not group or t not in bw_sides:return super.preset(t,def,at)
+        var by_kind={}
+        for c in AutoBattle.cards(Faction.Kind.BLUE,true):
+            if not c.vehicle:by_kind[c.kind]=c
+        var picks=[]
+        for kind in group.roster:
+            if not by_kind.has(kind):return []
+            picks.append([by_kind[kind],1])
+        var made=super.squad(t,picks,at)
+        if not made.is_empty():
+            var sq=SandboxHand._squad_of(made)
+            if sq:
+                sq.set_meta(&"made_kinds",group.roster.duplicate())
+                group.delivered(sq)
+        return made
+
     func _hull(t:int,row:int,at:Vector3,face:Vector3,taken:Array) -> Vehicle:
         if t not in bw_sides or row!=Army.hull_index(Vehicle.Kind.GRAD) or Vehicle.Kind.GRAD in Faction.ROSTER[Faction.Kind.BLUE]:
             return super._hull(t,row,at,face,taken)
@@ -56,9 +154,11 @@ func install_sandbox(sb):
     deployment=sb
     session.data.swap(sb,Sandbox,Deployment)
     sb.bw_sides=session.sides.duplicate()
+    sb.bw_host=session.wiesel.link!=null and not session.wiesel.client()
     hand=sb.hand
     session.data.swap(hand,SandboxHand,Hand)
     hand.bw_sides=session.sides.duplicate()
+    hand.groups=session.barracks_cards
     return true
 
 func start(owner):

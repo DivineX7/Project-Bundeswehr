@@ -46,7 +46,7 @@ func check(game,bw):
     expect(card.label=="PANZERGRENADIERE" and card.cost==300 and card.men==6,"quote")
     expect(card.get_index()==guard.card.get_index()+1 and not card.why.is_empty(),"position and barracks lock")
     expect(card.texture and card.texture==pg.portrait and card._image.texture==pg.portrait and card.texture!=guard.portrait,"portrait")
-    expect(pg.mark and card.get_node("SquadMark").texture==pg.mark and pg.mark!=guard.mark,"badge")
+    expect(pg.mark and pg.mark!=guard.mark and not card.has_node("SquadMark"),"symbol only on map")
     pg.portrait.get_image().save_png(OS.get_environment("APPDATA").path_join("Panzergrenadiere.png"))
     pg.mark.get_image().save_png(OS.get_environment("APPDATA").path_join("Panzergrenadiere-Icon.png"))
     var at=cmd._nearest_own_base()+Vector3(26,0,10)

@@ -43,14 +43,40 @@ var supply
 var adapter
 var wiesel
 var barracks_cards := {}
+var shared_tools := {}
+var sidebar
+
+# The RTS buttons ask the sidebar directly. The command layer has a
+# separate query for the wheel and shortcuts. Filter both in the same way.
+class Sidebar extends RtsSidebar:
+    var bw
+    func _queue_state(tool:int) -> Dictionary:
+        if not bw or not bw.filters(_team,tool):return super._queue_state(tool)
+        var changed=bw.hide_orders(_team,tool)
+        var result=super._queue_state(tool)
+        bw.restore_orders(changed)
+        return result
+
+func bind_sidebar(bar):
+    if is_instance_valid(sidebar) and sidebar==bar:return
+    if is_instance_valid(sidebar) and sidebar.get_script()==Sidebar and sidebar.bw==self:
+        adapter.swap(sidebar,RtsSidebar,RtsSidebar)
+    sidebar=null
+    if is_instance_valid(bar) and bar.get_script()==RtsSidebar:
+        adapter.swap(bar,RtsSidebar,Sidebar)
+        bar.bw=self
+        sidebar=bar
+
+func filters(team,tool):
+    return team in sides and shared_tools.has(tool)
 
 # Only mask the queried slot. A mixed queue can contain both custom
 # engineer and rifle orders, and cancellation can shift every index.
 const HIDDEN = 219
 func hide_orders(team,tool):
     var changed={}
-    var slot=SquadCards.unit_of(SquadCards.index_of_tool(tool))
-    var groups=barracks_cards.values()
+    var groups=shared_tools[tool]
+    var slot=groups[0].slot
     for site in supply.facilities:
         if not is_instance_valid(site) or site.team!=team or site.kind!=Facility.Kind.BARRACKS:continue
         for i in site.queue.size():
@@ -70,7 +96,7 @@ func restore_orders(changed):
 class Prices extends SupplyNet:
     var bw
     func cancel_unit(team:int,t:int) -> Vector2:
-        if not bw or t not in [T.SQ_SAPPERS,T.SQ_RIFLES] or team not in bw.sides:return super.cancel_unit(team,t)
+        if not bw or not bw.filters(team,t):return super.cancel_unit(team,t)
         var changed=bw.hide_orders(team,t)
         var result=super.cancel_unit(team,t)
         bw.restore_orders(changed)
@@ -102,10 +128,9 @@ class Prices extends SupplyNet:
                 book.men_i=roles
                 super._produce(who,kind,SquadCards.unit_of(i))
                 book.men_i=original
-                if group.artwork and group.artwork.has_method("delivered"):
-                    for j in range(first,squads.size()):
-                        var squad=squads[j]
-                        if is_instance_valid(squad) and squad.team==who.team:group.artwork.delivered(squad)
+                for j in range(first,squads.size()):
+                    var squad=squads[j]
+                    if is_instance_valid(squad) and squad.team==who.team:group.delivered(squad)
                 group.rules.invalidate(who.team)
                 return
         if bw and kind==Facility.Kind.FACTORY and is_instance_valid(who) and who.team in bw.sides:
@@ -123,7 +148,7 @@ class Prices extends SupplyNet:
 class Shop extends CommandLayer:
     var bw
     func queue_state(t:int) -> Dictionary:
-        if not bw or t not in [T.SQ_SAPPERS,T.SQ_RIFLES] or team not in bw.sides:return super.queue_state(t)
+        if not bw or not bw.filters(team,t):return super.queue_state(t)
         var changed=bw.hide_orders(team,t)
         var result=super.queue_state(t)
         bw.restore_orders(changed)
@@ -179,6 +204,8 @@ class Procurement extends RtsCommander:
 
 func install(game,teams,helper):
     sides=teams.duplicate()
+    for group in barracks_cards.values():
+        shared_tools.get_or_add(group.native_tool,[]).append(group)
     adapter=helper
     supply=game.supply
     commands=game.command
@@ -189,12 +216,15 @@ func install(game,teams,helper):
     supply.bw=self
     adapter.swap(commands,CommandLayer,Shop)
     commands.bw=self
+    bind_sidebar(commands.get("_rts_sidebar"))
     if is_instance_valid(commander):
         adapter.swap(commander,RtsCommander,Procurement)
         commander.bw=self
     return true
 
 func restore():
+    bind_sidebar(null)
+    shared_tools.clear()
     for hook in [[commander,Procurement,RtsCommander],[commands,Shop,CommandLayer],[supply,Prices,SupplyNet]]:
         var obj=hook[0]
         if is_instance_valid(obj) and obj.get_script()==hook[1] and obj.bw==self:

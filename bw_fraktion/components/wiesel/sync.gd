@@ -8,7 +8,7 @@ const TAG=0x42575733
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
 # The order channel also accepts additional barracks cards. Vehicle
 # snapshots continue to use only the two original variant indices.
-const PURCHASES=["bw_wiesel_mk20","bw_wiesel_tow","bw_sicherung","bw_panzergrenadiere","bw_jaegergruppe"]
+var PURCHASES=VARIANTS.duplicate()
 var units
 var ng
 var net
@@ -94,10 +94,11 @@ func classify(v):
     return true
 
 func tick():
-    if not net.is_host():return
     var now=Time.get_ticks_msec()
     if now<next_send:return
     next_send=now+200
+    if net.is_client() and barracks:barracks.apply_groups(self)
+    if not net.is_host():return
     var live=[]
     for peer in net.clients:
         if net.clients[peer].stage==net.Stage.LIVE:live.append(peer)
@@ -119,7 +120,9 @@ func tick():
     var next={}
     for peer in live:
         next[peer]=true
-        if barracks:barracks.send_queues(self,peer,full)
+        if barracks:
+            if not units.session.sandbox_mode:barracks.send_queues(self,peer,full)
+            barracks.send_groups(self,peer,full)
         if changed.is_empty() and not full:continue
         var b=net.packet(STATE)
         b.put_u32(TAG)
@@ -134,6 +137,9 @@ func tick():
 func _state(peer,b):
     if peer!=1 or not net.is_client() or b.get_available_bytes()<6:return
     var tag=b.get_u32()
+    if barracks and tag==barracks.GROUPS:
+        barracks.receive_groups(self,b)
+        return
     if barracks and tag==barracks.TAG:
         barracks.receive(b)
         return

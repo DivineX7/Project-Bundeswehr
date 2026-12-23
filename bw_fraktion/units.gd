@@ -24,6 +24,8 @@ var next_scan := 0.0
 var wiesel
 var guard
 var barracks_cards := {}
+var barracks_hud
+var sandbox_groups
 var grenadiers
 var jaeger
 var fleet
@@ -119,34 +121,38 @@ func start(a,g,side,selected: Array = []):
     portraits.marder_icon=hud.icon
     if api.is_online_mp() and not MpSplit.child:
         _team_names(false)
-    # Sandbox has no RTS economy. Keep both the native costs and the roster intact.
+    var registry=infantry.load_script("gruppen.gd")
+    var presentation=infantry.load_script("kasernen_hud.gd")
+    if not registry or not presentation:return false
+    barracks_cards=registry.cards(api)
+    if barracks_cards.is_empty():return false
+    for group in barracks_cards.values():
+        group.setup(self)
+        if not group.mark or (not sandbox_mode and SquadCards.men_of_unit(group.slot)!=group.SIZE):return false
+    guard=barracks_cards["bw_sicherung"]
+    grenadiers=barracks_cards["bw_panzergrenadiere"].artwork
+    jaeger=barracks_cards["bw_jaegergruppe"]
+    barracks_hud=presentation.new()
+    barracks_hud.groups=barracks_cards
+    if wiesel.link:
+        var queue_sync=infantry.load_script("kasernen_sync.gd")
+        if not queue_sync:return false
+        wiesel.link.PURCHASES.append_array(barracks_cards.keys())
+        wiesel.link.barracks=queue_sync.new()
     if sandbox_mode:
         if not fleet.install_sandbox(g.sandbox):
             api.log_error("Sandbox-Aufstellung nicht verfügbar.")
             return false
+        if not wiesel.client():
+            var root=get_parent()
+            var plan=root.mp.sandbox_counts() if wiesel.link else root.sandbox.counts
+            sandbox_groups=root.sandbox.infantry
+            if sandbox_groups:sandbox_groups.install(self,plan.get("groups",{}))
         api.log_info("Bundeswehr in der Sandbox auf Seite(n) %s." % str(sides))
         return true
     catalog=orders.new()
     catalog.wiesel=wiesel
-    var guard_script=api.load_script("components/infanterie/sicherung.gd")
-    var grenadier_script=infantry.load_script("panzergrenadiere.gd")
-    var jaeger_script=infantry.load_script("jaegergruppe.gd")
-    if not guard_script or not grenadier_script or not jaeger_script:return false
-    grenadiers=grenadier_script.new()
-    guard=guard_script.new()
-    guard.setup(self)
-    barracks_cards[guard.ID]=guard
-    var group=guard_script.new()
-    group.setup(self,grenadiers,guard)
-    barracks_cards[group.ID]=group
-    jaeger=guard_script.new()
-    jaeger.setup(self,jaeger_script.new(),group)
-    barracks_cards[jaeger.ID]=jaeger
     catalog.barracks_cards=barracks_cards
-    if wiesel.link:
-        var queue_sync=infantry.load_script("kasernen_sync.gd")
-        if not queue_sync:return false
-        wiesel.link.barracks=queue_sync.new()
     if not catalog.install(g,sides,data):
         api.log_error("Inkompatible Kauf- oder KI-Logik. Bundeswehr in dieser Partie deaktiviert.")
         return false
@@ -241,6 +247,9 @@ func tick(delta):
     wiesel.tick(delta)
     for group in barracks_cards.values():group.tick(delta)
     var cmd=game.command
+    if barracks_hud and is_instance_valid(cmd):
+        if catalog:catalog.bind_sidebar(cmd.get("_rts_sidebar"))
+        barracks_hud.tick(cmd if owns(cmd.team) and not cmd.spectating else null)
     portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
         if not sandbox_mode:_infantry_cards(null)
@@ -298,6 +307,8 @@ func _redraw_card(c):
 
 func stop():
     _team_names(true)
+    if sandbox_groups:sandbox_groups.restore(self)
+    if barracks_hud:barracks_hud.close()
     for group in barracks_cards.values():group.close()
     barracks_cards.clear()
     if is_instance_valid(game) and game.child_entered_tree.is_connected(_entered):
