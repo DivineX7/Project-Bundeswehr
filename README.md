@@ -88,6 +88,8 @@ The hook requires all 44 cases, including 19 Godot checks and 25 Defilade tests.
 
 Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Inspect only the failing cases. Logs stay local. Each retry runs the full suite again.
 
+If both multiplayer probes exit successfully with their expected markers but Godot reports only its known dummy texture initialization error, the runner repeats that pair once with fresh profiles. It keeps both original logs in `first-attempt/` and requires both peers to pass the new run. Other errors and repeated failures block the push.
+
 ### Test environment and results
 
 The runner looks for Defilade with DefiladeSE in the parent directory. Use `--game` to specify another installation. The runner copies the game and the mod from this checkout into a temporary directory, runs the tests sequentially with separate Windows profile folders for saves, then removes the copy. The drive needs about 10 GiB of free space in addition to the copy. Use `--scratch D:/` to choose another drive.

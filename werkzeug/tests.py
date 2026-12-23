@@ -137,7 +137,7 @@ def execute(name, command, folder, marker, timeout, profile):
     evaluate(name, marker, log.read_text(encoding="utf8", errors="replace"), run.returncode)
 
 
-def run_pair(name, stage, command):
+def run_pair_once(name, stage, command, profile_root):
     # Keep both processes on the same staged code until both have exited.
     # Each role gets its own profile, engine log and pass criterion.
     ready = stage / "bw-host-ready"
@@ -155,21 +155,45 @@ def run_pair(name, stage, command):
                     break
             marker = f"{GAME[name][1]} {role.upper()} PASS"
             jobs.append(pair.submit(execute, key, [*command, "--bw-" + role], stage,
-                                    marker, 840, stage / key))
+                                    marker, 840, profile_root / key))
         for job in jobs:
             job.result()
+
+
+def run_pair(name, stage, command):
+    run_pair_once(name, stage, command, stage)
+    keys = [name + ".host", name + ".client"]
+    failed = [key for key in keys if results[key]["status"] != "PASS"]
+    if not failed or not all(results[key].get("dummy_texture_only") for key in failed):
+        return
+    # Both probes reached PASS. A transient headless renderer error still
+    # requires a clean run of both peers. Keep the failed attempt for diagnosis.
+    first = LOGS / "first-attempt"
+    first.mkdir(exist_ok=True)
+    print("RETRY", name, "headless texture initialization", flush=True)
+    for key in keys:
+        for suffix in (".log", ".console.log"):
+            (LOGS / (key + suffix)).rename(first / (key + suffix))
+        del results[key]
+    run_pair_once(name, stage, command, stage / "retry")
+    for key in keys:
+        results[key]["attempts"] = 2
+
+
+DUMMY_INIT = ('ERROR: Parameter "t" is null.\n'
+              '   at: texture_2d_initialize (./servers/rendering/dummy/storage/texture_storage.h:85)\n')
+ERROR = re.compile(r"(?m)^(?:SCRIPT ERROR:|ERROR:|.*\[ERROR\]|\[saves\] the load refused).*")
 
 
 def evaluate(name, marker, text, exit_code):
     # Defilade's headless menu sometimes frees a dummy texture before SE starts.
     boot, sep, body = text.partition("[boot] tester menu up")
     if sep and name.partition(".")[0] in GAME:
-        boot = boot.replace('ERROR: Parameter "t" is null.\n'
-                            '   at: texture_2d_initialize (./servers/rendering/dummy/storage/texture_storage.h:85)\n', '')
+        boot = boot.replace(DUMMY_INIT, '')
         boot = boot.replace('ERROR: Parameter "texture" is null.\n'
                             '   at: texture_free (./servers/rendering/dummy/storage/texture_storage.h:78)\n', '')
         text = boot + sep + body
-    error = re.search(r"(?m)^(?:SCRIPT ERROR:|ERROR:|.*\[ERROR\]|\[saves\] the load refused).*", text)
+    error = ERROR.search(text)
     reason = error[0] if error else (f"exit {exit_code}" if exit_code else "")
     if name == "sandbox_save" and "[saves] the load refused" in text:
         reason = next(line for line in text.splitlines() if "[saves] the load refused" in line)
@@ -185,6 +209,9 @@ def evaluate(name, marker, text, exit_code):
             reason = "runtime registry differs from test mapping"
     report(name, "FAIL" if reason else "PASS", reason)
     results[name]["exit_code"] = exit_code
+    if (error and exit_code == 0 and marker in text and " FAIL" not in text
+            and DUMMY_INIT in body and not ERROR.search(text.replace(DUMMY_INIT, ""))):
+        results[name]["dummy_texture_only"] = True
     version = re.search(r"(?m)^\[version\] (.+)$", text)
     if version:
         results[name]["game"] = version[1]
