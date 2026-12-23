@@ -82,18 +82,9 @@ func portrait(art,bar):
     canvas.generate_mipmaps()
     return ImageTexture.create_from_image(canvas)
 
-# White alpha mask for the HUD's team tint. Oak leaf beside the stock infantry sign.
+# Keep the original white oak leaf centered in the native infantry cell.
 func mark():
-    var stock=UnitFigures.texture(Faction.Kind.BLUE,&"rifles")
-    if not stock:return null
-    var img=stock.get_image()
-    if not img or (img.is_compressed() and img.decompress()!=OK):return null
-    img.clear_mipmaps()
-    img.convert(Image.FORMAT_RGBA8)
-    img=img.get_region(img.get_used_rect())
     var badge=Image.create(260,192,false,Image.FORMAT_RGBA8)
-    img.resize(160,118,Image.INTERPOLATE_LANCZOS)
-    badge.blend_rect(img,Rect2i(Vector2i.ZERO,img.get_size()),Vector2i(1,37))
     var leaf=PackedVector2Array([Vector2(170,165),Vector2(185,126),Vector2(166,101),
         Vector2(166,86),Vector2(182,89),Vector2(174,65),Vector2(180,51),
         Vector2(196,61),Vector2(196,38),Vector2(207,30),Vector2(217,42),
@@ -104,7 +95,7 @@ func mark():
     for y in range(16,173):
         for x in range(166,258):
             if Geometry2D.is_point_in_polygon(Vector2(x,y),leaf):
-                badge.set_pixel(x,y,Color.WHITE)
+                badge.set_pixel(x-82,y+2,Color.WHITE)
     badge.resize(130,96,Image.INTERPOLATE_LANCZOS)
     badge.fix_alpha_edges()
     badge.generate_mipmaps()
