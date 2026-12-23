@@ -1,7 +1,7 @@
 extends RefCounted
 
 # The native roster has fixed hull indices. Keep one combined slot for
-# limits, totals and formation placement. Only the individual tiles split the count.
+# limits, totals and formation placement. Split both sets of cards by variant.
 class Counts extends AutoBattle:
     var roster
     var extras := {}
@@ -17,6 +17,7 @@ class Counts extends AutoBattle:
         return extras.get(card.bw_id,0) if card.has("bw_id") else total-taken
 
 class Pair extends AutoBattlerPage:
+    var restored=false
     var picker
     var anchor
     var tiles := {}
@@ -50,8 +51,67 @@ var pairs := {}
 var specs=[]
 var icons={}
 var previous={}
+var tray
+var origin
+var carriers={}
+var adapter
 
-func setup(api):
+class CarrierCard extends SandboxTray._Card:
+    func armed() -> bool:
+        var selected=tray.sandbox.tool.get("card",{})
+        return super.armed() and selected.get("bw_id","")==card.get("bw_id","")
+
+func clear_tray():
+    for tile in carriers.values():
+        if is_instance_valid(tile):
+            tile.hide()
+            tile.queue_free()
+    carriers.clear()
+    if is_instance_valid(tray) and is_instance_valid(origin) and origin in tray._cards:
+        if origin is CarrierCard:adapter.swap(origin,SandboxTray._Card,SandboxTray._Card)
+        tray._layout()
+    tray=null
+    origin=null
+
+func deploy(panel):
+    if panel!=tray or not is_instance_valid(origin) or not origin in panel._cards:clear_tray()
+    if not panel or specs.size()!=2:return
+    var vehicles=panel._cards.filter(func(c):return c.card.get("vehicle",false))
+    if vehicles.is_empty():return
+    if not tray:
+        for tile in vehicles:
+            if tile.card.tool==specs[0].tool:origin=tile
+        if not origin:return
+        tray=panel
+        adapter.swap(origin,SandboxTray._Card,CarrierCard)
+        for spec in specs:
+            var tile=CarrierCard.new()
+            tile.tray=panel
+            tile.card=origin.card.duplicate()
+            tile.card.bw_id=spec.id
+            tile.card.name=spec.card
+            tile.tex=icons[spec.id]
+            tile.tooltip_text=spec.title+"\n"+spec.note
+            panel.add_child(tile)
+            carriers[spec.id]=tile
+    for tile in carriers.values():
+        tile.visible=origin.visible
+        tile.queue_redraw()
+    if not origin.visible:return
+    # Keep all rows inside the native vehicle area, including compact mode.
+    var first=vehicles[0]
+    var base=first.position
+    var columns=vehicles.filter(func(c):return c.position.y==base.y).size()
+    if columns<1:return
+    var step=vehicles[1].position.x-base.x if columns>1 else first.size.x
+    vehicles.append_array(carriers.values())
+    var height=floorf((panel._goal_y-base.y-6)/ceili(float(vehicles.size())/columns))
+    for i in vehicles.size():
+        vehicles[i].position=base+Vector2(step*(i%columns),floori(float(i)/columns)*height)
+        vehicles[i].size=Vector2(first.size.x,height-4)
+
+func setup(api,helper):
+    adapter=helper
     for name in ["mk20","tow"]:
         var entry=api.load_script("components/wiesel/"+name+".gd")
         if not entry:return
@@ -64,6 +124,15 @@ func close():
     if not pairs.is_empty() and is_instance_valid(picker) and picker.battle:picker._layout()
     pairs.clear()
     picker=null
+
+func remove_side(side):
+    var pair=pairs.get(side)
+    if not pair:return
+    if picker.battle.factions[side]==Faction.Kind.BLUE and is_instance_valid(pair.anchor):
+        for tile in pair.tiles.values():
+            pair.step_card(tile,-pair.battle.count(side,tile.card))
+    pair.release()
+    pairs.erase(side)
 
 func refresh(page,chosen):
     if specs.size()!=2:return
@@ -95,6 +164,7 @@ func refresh(page,chosen):
             pair.battle.roster = picker.battle
             if restore:
                 pair.battle.extras = previous.get(side,{}).duplicate()
+                pair.restored = previous.has(side)
             pair.anchor = anchor
             anchor.queue_redraw()
             anchor.page = pair
