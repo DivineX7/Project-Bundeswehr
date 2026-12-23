@@ -5,6 +5,8 @@ extends RefCounted
 const ORDER=117
 const STATE=118
 const TAG=0x42575733
+const MK20_AMMO=0x4D4B3230
+const AMMO_BYTES=8
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
 # The order channel also accepts additional barracks cards. Vehicle
 # snapshots continue to use only the two original variant indices.
@@ -17,6 +19,8 @@ var last_order={}
 var next_send=0
 var refresh=0
 var known={}
+var last_ammo={}
+var remote_ammo={}
 var seats={}
 var barracks
 
@@ -93,6 +97,41 @@ func classify(v):
     units.registry.configure(VARIANTS[kind-1],v)
     return true
 
+# The Bradley snapshot reports whole magazines. The MK20 starts with a
+# partial one (370 reserve rounds). Keep exact counts separate from gameplay.
+func mk20_readout(v):
+    return remote_ammo.get(ng.id_of(v))
+
+func _send_ammo(peer,rows,full):
+    if rows.is_empty() and not full:return
+    var b=net.packet(STATE)
+    b.put_u32(MK20_AMMO)
+    b.put_u8(int(full))
+    b.put_u16(rows.size())
+    for id in rows:
+        var ammo=rows[id]
+        b.put_u32(id)
+        b.put_u8(ammo.belt)
+        b.put_u16(ammo.reserve)
+        b.put_u8(int(ammo.changing))
+    net.send(b,peer,false)
+
+func _receive_ammo(b):
+    if b.get_available_bytes()<3:return
+    var full=b.get_u8()
+    var count=b.get_u16()
+    if full>1 or b.get_available_bytes()!=AMMO_BYTES*count:return
+    var rows={}
+    for i in count:
+        var id=b.get_u32()
+        var belt=b.get_u8()
+        var reserve=b.get_u16()
+        var changing=b.get_u8()
+        if id==0 or rows.has(id) or belt>30 or reserve>370 or changing>1:return
+        rows[id]={"belt":belt,"reserve":reserve,"changing":bool(changing)}
+    if full:remote_ammo=rows
+    else:remote_ammo.merge(rows,true)
+
 func tick():
     var now=Time.get_ticks_msec()
     if now<next_send:return
@@ -104,14 +143,25 @@ func tick():
         if net.clients[peer].stage==net.Stage.LIVE:live.append(peer)
     if live.is_empty():
         seats.clear()
+        last_ammo.clear()
         if barracks:barracks.sent.clear()
         return
+    var full=now>=refresh or live!=seats.keys()
     var rows={}
+    var ammo={}
+    var updates={}
     for v in units.session.game.vehicles:
         if not is_instance_valid(v) or v.dead or not units.session.owns(v.team) or v.kind!=Vehicle.Kind.BRADLEY:continue
         var id=ng.id_of(v)
-        if id>0:rows[id]=VARIANTS.find(v.get_meta(&"bw_unit_id",""))+1
-    var full=now>=refresh or live!=seats.keys()
+        if id<=0:continue
+        var variant=v.get_meta(&"bw_unit_id","")
+        rows[id]=VARIANTS.find(variant)+1
+        if variant==VARIANTS[0] and v.hull_ammo:
+            var state={"belt":v._mg_belt,"reserve":v.hull_ammo.stow,"changing":v._mg_reload>0}
+            ammo[id]=state
+            if full or last_ammo.get(id)!=state:
+                updates.get_or_add(v.team,{})[id]=state
+    last_ammo=ammo
     var changed={}
     for id in rows:
         if full or known.get(id)!=rows[id]:changed[id]=rows[id]
@@ -120,6 +170,7 @@ func tick():
     var next={}
     for peer in live:
         next[peer]=true
+        _send_ammo(peer,updates.get(ng.team_of_peer(peer),{}),full)
         if barracks:
             if not units.session.sandbox_mode:barracks.send_queues(self,peer,full)
             barracks.send_groups(self,peer,full)
@@ -137,6 +188,9 @@ func tick():
 func _state(peer,b):
     if peer!=1 or not net.is_client() or b.get_available_bytes()<6:return
     var tag=b.get_u32()
+    if tag==MK20_AMMO:
+        _receive_ammo(b)
+        return
     if barracks and tag==barracks.GROUPS:
         barracks.receive_groups(self,b)
         return

@@ -20,10 +20,19 @@ class Hull extends Node:
     var kind = 9
     var tows = 4
     var tows_max = 4
-    var stow = 390
+    var stow = 370
+    var stow_max = 370
     var _mg_belt = 30
     var _mg_reload = 0.0
     func belt_size(_kind): return 30
+
+class Remote:
+    var net:
+        get: return self
+    var update
+    func tick(): pass
+    func is_client(): return true
+    func mk20_readout(_v): return update
 
 func _initialize():
     check.call_deferred()
@@ -63,13 +72,28 @@ func check():
                 assert(row.n == remaining and row.max == 4 and row.look == 0 and row.fill == 0.0)
                 assert(not row.has("frac"))
             else:
-                assert(row.word == "20 mm  %d + 390" % hull._mg_belt and row.arm == 1)
+                assert(row.word == "20 mm  %d + 370" % hull._mg_belt and row.arm == 1)
                 assert(is_equal_approx(row.frac, hull._mg_belt / 30.0))
                 assert(row.changing == (hull._mg_belt == 0))
             assert(panel.vm.xp == frame - frame % 2)
             var updates = panel.updates
             wiesel.tick(1.0 / 60)
             assert(panel.updates == updates)
+        if not tow:
+            # A native snapshot can round reserve up to a whole magazine.
+            hull._mg_belt = 30
+            hull.stow = 390
+            wiesel.link = Remote.new()
+            wiesel.tick(0.01)
+            assert(panel.vm.arms[0].word == "20 mm  30 + 370")
+            for state in [[21,370,false],[0,370,true],[30,340,false],[10,0,false],[0,0,false],[30,370,false]]:
+                wiesel.link.update = {"belt":state[0],"reserve":state[1],"changing":state[2]}
+                wiesel.tick(0.01)
+                var row = panel.vm.arms[0]
+                assert(row.word == "20 mm  %d + %d" % [state[0],state[1]])
+                assert(is_equal_approx(row.frac,state[0]/30.0) and row.changing == state[2])
+                assert(hull._mg_belt == 30 and hull.stow == 390)
+            wiesel.link = null
         panel.vm = {"name":"Other", "arms":[]}
         panel._hulls = [hull, panel]
         wiesel.tick(0.2)

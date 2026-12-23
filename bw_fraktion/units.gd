@@ -35,6 +35,62 @@ var profiles
 var game
 var cfg
 var original_names := {}
+var selection_marks
+var vehicle_dossier
+
+# Native refreshes can also run after the faction tick, e.g. on an order.
+class VehicleDossier extends Dossier:
+    var wiesel
+
+    func _refresh_hull() -> void:
+        super._refresh_hull()
+        if is_instance_valid(wiesel):
+            wiesel._refresh_dossier(command)
+
+func _bind_dossier(panel):
+    if is_instance_valid(vehicle_dossier) and vehicle_dossier == panel:return
+    if is_instance_valid(vehicle_dossier) and vehicle_dossier.get_script() == VehicleDossier:
+        data.swap(vehicle_dossier, Dossier, Dossier)
+    vehicle_dossier = null
+    if is_instance_valid(panel) and panel.get_script() == Dossier:
+        data.swap(panel, Dossier, VehicleDossier)
+        panel.wiesel = wiesel
+        vehicle_dossier = panel
+
+# F9 reloads the mod without replaying the lobby offer. Existing Wiesel
+# hulls keep their IDs. Reconnect only the readout, never the economy or net.
+func recover_wiesel_cards(a,g):
+    api=a
+    game=g
+    cfg=g.cfg
+    data=api.load_script("marder.gd").new()
+    wiesel=service("wiesel").load_script("main.gd").new()
+    add_child(wiesel)
+    if not wiesel.setup(self,true):return
+    _bind_dossier(g.command.get("_dossier"))
+    wiesel._refresh_dossier(g.command)
+
+# Wiesel and Marder share the native Bradley kind. Narrow only the game's
+# double-click candidates, preserving visibility, ownership and Shift selection.
+class VehicleMarks extends UnitMarks:
+    func same_kind(entry: Dictionary) -> Array:
+        var matches = super.same_kind(entry)
+        var hull = entry.get("hull")
+        if not is_instance_valid(hull) or hull.kind != Vehicle.Kind.BRADLEY:
+            return matches
+        var id = hull.get_meta(&"bw_unit_id", "")
+        return matches.filter(func(row):
+            var other = row.get("hull")
+            return is_instance_valid(other) and other.get_meta(&"bw_unit_id", "") == id)
+
+func _bind_marks(marks):
+    if is_instance_valid(selection_marks) and selection_marks == marks:return
+    if is_instance_valid(selection_marks) and selection_marks.get_script() == VehicleMarks:
+        data.swap(selection_marks, UnitMarks, UnitMarks)
+    selection_marks = null
+    if is_instance_valid(marks) and marks.get_script() == UnitMarks:
+        data.swap(marks, UnitMarks, VehicleMarks)
+        selection_marks = marks
 
 # TeamRoster.side_name reads the match display names. Keep the faction
 # identifiers, player colours and names of other teams untouched.
@@ -247,6 +303,8 @@ func tick(delta):
     wiesel.tick(delta)
     for group in barracks_cards.values():group.tick(delta)
     var cmd=game.command
+    _bind_marks(cmd.get("_unit_marks") if is_instance_valid(cmd) else null)
+    _bind_dossier(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if barracks_hud and is_instance_valid(cmd):
         if catalog:catalog.bind_sidebar(cmd.get("_rts_sidebar"))
         barracks_hud.tick(cmd if owns(cmd.team) and not cmd.spectating else null)
@@ -306,6 +364,8 @@ func _redraw_card(c):
     c.queue_redraw()
 
 func stop():
+    _bind_dossier(null)
+    _bind_marks(null)
     _team_names(true)
     if sandbox_groups:sandbox_groups.restore(self)
     if barracks_hud:barracks_hud.close()
