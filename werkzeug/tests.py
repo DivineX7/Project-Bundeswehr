@@ -140,12 +140,19 @@ def execute(name, command, folder, marker, timeout, profile):
 def run_pair(name, stage, command):
     # Keep both processes on the same staged code until both have exited.
     # Each role gets its own profile, engine log and pass criterion.
+    ready = stage / "bw-host-ready"
+    ready.unlink(missing_ok=True)
+    shutil.copyfile(TOOLS / "mp_pair.gd", stage / "mods/bw_probe/mp_pair.gd")
     with ThreadPoolExecutor(max_workers=2) as pair:
         jobs = []
         for role in ("host", "client"):
-            if role == "client":
-                time.sleep(10)
             key = name + "." + role
+            if role == "client":
+                while not ready.exists() and not jobs[0].done():
+                    time.sleep(0.25)
+                if not ready.exists():
+                    report(key, "FAIL", "host exited before accepting a connection")
+                    break
             marker = f"{GAME[name][1]} {role.upper()} PASS"
             jobs.append(pair.submit(execute, key, [*command, "--bw-" + role], stage,
                                     marker, 840, stage / key))

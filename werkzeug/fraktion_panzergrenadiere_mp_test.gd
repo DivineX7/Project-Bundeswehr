@@ -25,22 +25,10 @@ func _mod_init(api):
     game=api.get_game()
     bw=api.get_se().get_node("Mod_bw_fraktion")
     net=game.net_game.get_node("NetSession")
-    get_tree().create_timer(260,true,false,true).timeout.connect(_finish.bind(false))
-    _connect.call_deferred()
-
-func _connect():
-    if host:
-        net.host(PORT,false)
-        print("PG HOST READY ",net.is_host())
-        var f=FileAccess.open(OS.get_executable_path().get_base_dir().path_join("pg-host-ready"),FileAccess.WRITE)
-        f.store_line("ready")
-        f.close()
-    else:
-        while not FileAccess.file_exists(OS.get_executable_path().get_base_dir().path_join("pg-host-ready")):
-            await get_tree().create_timer(0.5,true,false,true).timeout
-        await get_tree().create_timer(3,true,false,true).timeout
-        print("PG CLIENT JOIN")
-        net.join("127.0.0.1",PORT)
+    get_tree().create_timer(550,true,false,true).timeout.connect(_finish.bind(false))
+    var connection=api.load_script("mp_pair.gd").new()
+    add_child(connection)
+    connection.start(net,host,PORT)
 
 func _finish(ok):
     if finished:return

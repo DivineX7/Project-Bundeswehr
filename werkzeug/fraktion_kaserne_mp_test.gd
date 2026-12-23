@@ -11,7 +11,6 @@ var selected=false
 var client_step=0
 var step_at=0
 var elapsed=0.0
-var extended=false
 const PORT=25567
 var index=0
 var waiting=false
@@ -29,14 +28,9 @@ func _mod_init(api):
     bw=api.get_se().get_node("Mod_bw_fraktion")
     net=game.net_game.get_node("NetSession")
     get_tree().create_timer(550,true,false,true).timeout.connect(_finish.bind(false))
-    _connect.call_deferred()
-
-func _connect():
-    if host:
-        net.host(PORT,false)
-    else:
-        await get_tree().create_timer(12,true,false,true).timeout
-        net.join("127.0.0.1",PORT)
+    var connection=api.load_script("mp_pair.gd").new()
+    add_child(connection)
+    connection.start(net,host,PORT)
 
 func _finish(ok):
     if finished:return
@@ -46,18 +40,6 @@ func _finish(ok):
 
 func _process(dt):
     if not net or finished:return
-    # Headless loading on a busy machine can block the main thread longer
-    # than ENet's default timeout. Only stretch it on this local test pair.
-    if not extended:
-        for prop in net.get_script().get_script_property_list():
-            var transport=net.get(prop.name)
-            if transport is ENetMultiplayerPeer:transport=transport.host
-            if transport is ENetConnection:
-                for peer in transport.get_peers():
-                    if peer.get_state()==ENetPacketPeer.STATE_CONNECTED:
-                        peer.set_timeout(64,120000,240000)
-                        print("BARRACKS TEST connected")
-                        extended=true
     elapsed+=dt
     if elapsed<.12:return
     elapsed=0
