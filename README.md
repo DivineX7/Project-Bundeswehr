@@ -71,10 +71,10 @@ Run the following commands from the repository root with Python 3 and the Godot 
 python werkzeug/tests.py
 python werkzeug/tests.py --quick
 python werkzeug/tests.py --only wiesel_sandbox_test sandbox_save
-python werkzeug/tests.py --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade" --only wiesel_hud_test fraktion_wiesel_hud_test
+python werkzeug/tests.py --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade" --only wiesel_hud_test fraktion_wiesel_hud_test fraktion_wiesel_mp_test
 ```
 
-The first command runs the automated single-process suite. `--quick` checks the vehicle registry and runs the Godot tests, marking the in-game tests as `SKIP`. Use `--only` to rerun selected checks.
+The first command runs the automated suite, including local multiplayer tests. `--quick` checks the vehicle registry and runs the Godot tests, marking the in-game tests as `SKIP`. Use `--only` to rerun selected checks.
 
 ### Test environment and results
 
@@ -84,8 +84,8 @@ Each run writes individual logs and `summary.json` to `Spieltest/results/<timest
 
 ### Wiesel coverage
 
-- `wiesel_hud_test` simulates repeated Bradley updates and ammunition changes for both faction variants. `fraktion_wiesel_hud_test` forces 36 in-game selection card updates per variant. After each frame it checks the name, a single matching weapon row and a constant card height.
-- The runner loads the faction mod and the legacy package separately. `fraktion_wiesel_mp_test` requires separate host and client processes, so the single-process suite reports it as `SKIP`.
+- `wiesel_hud_test` simulates repeated Bradley updates and ammunition changes. `fraktion_wiesel_hud_test` checks the selected vehicle's name, portrait, weapon and card height across 36 late game updates per variant. It also checks double-click groups, supply crates, TOW firing and the card after a mod reload.
+- `fraktion_wiesel_mp_test` starts a local host and client. The client buys both variants and checks their detail cards. The test covers a live MK20 shot, simulated reload and resupply states, the last partial belt, an empty store and a change from four TOW missiles to two.
 - `sandbox_save` saves a battle with three MK20s, two TOWs and three Marders. Loading the save into a new game world must restore the same split for both teams. The known loading issue counts as a suite failure.
 
 When adding a vehicle definition under `units/`, register its ID in `VEHICLES` in `werkzeug/tests.py` with checks for vehicle behavior, RTS purchases, Sandbox and loading. The native test compares registered IDs with this list. Add new scripts with `test` in their filename to `LOCAL` or `GAME`. Model replacements outside the registry retain their own tests.

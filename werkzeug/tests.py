@@ -58,6 +58,7 @@ FACTION = {
     "fraktion_mars_test": ("--bw-check", "MARS checks complete, failures 0"),
     "fraktion_wiesel_queue_test": ("--bw-check", "WIESEL QUEUE PASS"),
     "fraktion_wiesel_hud_test": ("--bw-check", "WIESEL_FACTION_HUD_OK"),
+    "fraktion_wiesel_mp_test": ("--bw-check", "TEST"),
     "fraktion_kaserne_test": ("--bw-check", "BARRACKS_OK"),
     "fraktion_sandbox_test": ("--bw-check", "SANDBOX true"),
     "fraktion_kaserne_mp_test": ("--bw-check", "TEST"),
@@ -217,7 +218,7 @@ def main():
     print("Logs:", LOGS, flush=True)
     coverage()
     for path in TOOLS.glob("*test*.gd"):
-        if path.stem in ("fraktion_wiesel_mp_test", "fraktion_panzergrenadiere_mp_test", "fraktion_jaeger_mp_test"):
+        if path.stem in ("fraktion_panzergrenadiere_mp_test", "fraktion_jaeger_mp_test"):
             report(path.stem, "SKIP", "requires separate host and client processes")
         elif path.stem not in LOCAL and path.stem not in GAME and path.stem != "test_gunfire":
             report(path.stem, "FAIL", "unregistered test")

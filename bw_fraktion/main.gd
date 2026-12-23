@@ -16,6 +16,7 @@ var enemy_bw := false
 var last_enemy := -1
 var pending := -1
 var active
+var reloaded_cards
 var current_cfg
 var session_script
 var sandbox
@@ -44,6 +45,12 @@ func _mod_init(a):
         mp=mp_script.new()
         mp.setup(api)
     _update_menu(api.get_game())
+    var g=api.get_game()
+    if api.is_in_match() and is_instance_valid(g) and is_instance_valid(g.command) and not _conflict():
+        if g.vehicles.any(func(v):return is_instance_valid(v) and v.has_meta(&"bw_unit_id")):
+            reloaded_cards=session_script.new()
+            add_child(reloaded_cards)
+            reloaded_cards.recover_wiesel_cards(api,g)
     api.log_info("Fraktionstest bereit. Einzelspieler und MP · RTS / Sandbox.")
 
 func _register_info():
@@ -226,7 +233,14 @@ func _remove_menu():
     was_visible=false
     skirmish=false
 
+func _release_cards():
+    if is_instance_valid(reloaded_cards):
+        reloaded_cards._bind_dossier(null)
+        reloaded_cards.queue_free()
+    reloaded_cards=null
+
 func _stop():
+    _release_cards()
     if sandbox:sandbox.end_match()
     if is_instance_valid(active):active.stop()
     active=null
@@ -269,6 +283,8 @@ func _process(delta):
         mp.bind_game(g)
         mp.allowed=not _conflict()
     var online=api.is_online_mp()
+    if reloaded_cards and (active or not api.is_in_match() or reloaded_cards.cfg!=g.cfg or g.match_over or _conflict()):
+        _release_cards()
     if not api.is_in_match():
         if active:_stop()
         _update_menu(g)

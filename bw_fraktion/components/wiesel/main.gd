@@ -12,7 +12,7 @@ var cooldown := 0.0
 var link
 var plan := {}
 
-func setup(owner):
+func setup(owner, display_only=false):
     session=owner
     api=owner.service("wiesel")
     var catalog=api.load_script("registry.gd")
@@ -20,7 +20,6 @@ func setup(owner):
     var model=api.load_script("chassis.gd")
     if not catalog or not adapter or not model:return false
     registry=catalog.new()
-    rules=adapter.new()
     for variant in ["mk20","tow"]:
         var entry=api.load_script(variant+".gd")
         if not entry:return false
@@ -28,9 +27,11 @@ func setup(owner):
         chassis.setup(api,owner.data,variant=="tow")
         var spec=entry.new().definition(chassis)
         models[spec.id]=chassis
-        if not registry.register_vehicle(spec) or not chassis.prepare():return false
+        if not registry.register_vehicle(spec) or (not display_only and not chassis.prepare()):return false
         icons[spec.id]=api.load_texture(spec.icon)
         if not icons[spec.id]:return false
+    if display_only:return true
+    rules=adapter.new()
     if owner.api.is_online_mp():
         var sync=api.load_script("sync.gd")
         if not sync:return false
@@ -190,8 +191,12 @@ func _weapon_row(v, missile: bool):
         # Native store rows keep one slot per missile, including empty slots.
         return {"word":"TOW", "arm":2, "n":ammo.tows, "max":ammo.tows_max, "look":0, "fill":0.0}
     var capacity = ammo.belt_size(v.kind)
-    return {"word":"20 mm  %d + %d" % [v._mg_belt,ammo.stow], "arm":1,
-        "frac":clampf(float(v._mg_belt)/maxi(1,capacity),0,1), "changing":v._mg_reload>0}
+    var remote = link.mk20_readout(v) if client() else null
+    var belt = remote.belt if remote else v._mg_belt
+    var reserve = remote.reserve if remote else mini(ammo.stow,ammo.stow_max)
+    var changing = remote.changing if remote else v._mg_reload>0
+    return {"word":"20 mm  %d + %d" % [belt,reserve], "arm":1,
+        "frac":clampf(float(belt)/maxi(1,capacity),0,1), "changing":changing}
 
 # Stock Bradley cards include the cannon, coax and troop bay for both variants.
 # Keep the selected vehicle's live values but only show its actual weapon.
@@ -204,13 +209,16 @@ func _refresh_dossier(cmd):
         return
     var id = v.get_meta(&"bw_unit_id")
     var card = panel.get("_hull_card")
-    if not models.has(id) or v.dead or not v.hull_ammo or not is_instance_valid(card) or not card.is_visible_in_tree():
+    if not models.has(id) or v.dead or not is_instance_valid(card):
         return
     if not card.has_method("show_hull") or not card.get("vm") is Dictionary or card.vm.is_empty():
         return
+    if card.vm.has("id") and card.vm.id != v.get_instance_id():
+        return
     var spec = registry.definitions[id]
-    var arms = [_weapon_row(v, models[id].missile)]
-    if card.vm.get("name") == spec.title and card.vm.get("photo") == icons.get(id) and card.vm.get("arms") == arms:
+    # A replica can be identified before its ammunition snapshot is available.
+    var arms = [_weapon_row(v, models[id].missile)] if v.hull_ammo else []
+    if card.vm.get("name") == spec.title and card.vm.get("photo") == icons.get(id) and card.vm.get("arms") == arms and card.vm.get("notes") == spec.note:
         return
     var view = card.vm.duplicate()
     view.name = spec.title

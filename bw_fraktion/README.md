@@ -99,6 +99,8 @@ Both variants appear next to the Marder in the vehicle bar. Each requires a supp
 | Wiesel 1 MK20 | 350 | 20 mm cannon |
 | Wiesel 1 TOW | 500 | Four guided missiles |
 
+The MK20 starts with 30 rounds in the belt and 370 in reserve. In multiplayer, the host sends exact belt and reserve counts and the reload status to the owning team. The card shows the belt first, followed by the reserve.
+
 See the [Wiesel credits](components/wiesel/CREDITS.txt) for model sources and attribution.
 
 Both variants share the factory's regular vehicle queue. Each left-click adds one order. Right-click a card to cancel one order for that variant. The factory deducts resources and personnel when you place the order. Cancellation refunds resources and restores personnel up to the current limit. Production pauses if the factory loses supply.

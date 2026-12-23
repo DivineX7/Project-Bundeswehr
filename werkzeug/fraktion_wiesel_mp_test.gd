@@ -14,9 +14,14 @@ var art_ok=true
 var client_step=0
 var step_at=0
 var elapsed=0.0
+var connected=false
 const PORT=24995
 const MK="bw_wiesel_mk20"
 const TOW="bw_wiesel_tow"
+const MK_STATES=[
+    [30,370,false], [29,370,false], [0,370,true], [30,340,false],
+    [10,0,false], [0,0,false], [30,370,false]
+]
 
 func _mod_init(api):
     var args=OS.get_cmdline_user_args()
@@ -29,14 +34,14 @@ func _mod_init(api):
     game=api.get_game()
     bw=api.get_se().get_node("Mod_bw_fraktion")
     net=game.net_game.get_node("NetSession")
-    get_tree().create_timer(230,true,false,true).timeout.connect(_finish.bind(false))
+    get_tree().create_timer(550,true,false,true).timeout.connect(_finish.bind(false))
     _connect.call_deferred()
 
 func _connect():
     if host:
         net.host(PORT,false)
     else:
-        await get_tree().create_timer(6,true,false,true).timeout
+        await get_tree().create_timer(12,true,false,true).timeout
         net.join("127.0.0.1",PORT)
 
 func _finish(ok):
@@ -45,8 +50,73 @@ func _finish(ok):
     print("TEST ", "HOST" if host else "CLIENT", " ", "PASS" if ok else "FAIL", " step ",client_step)
     get_tree().quit(0 if ok else 1)
 
+func check_card(v, title, expected=null):
+    var cmd=game.command
+    var panel=cmd._dossier
+    cmd.select_units([],[v],false)
+    # Headless has no visible HUD. Let the game gather the actual selection
+    # and rebuild the card after the faction's last tick.
+    panel._gather()
+    if panel._hulls != [v]:return false
+    panel._refresh_hull()
+    var vm=panel._hull_card.vm
+    var arms=vm.get("arms",[])
+    if vm.get("name")!=title or arms.size()!=1 or vm.get("id")!=v.get_instance_id():return false
+    var row=arms[0]
+    if title=="Wiesel 1 TOW":
+        print("CLIENT HUD ",title," ",row)
+        return row.word=="TOW" and row.n==v.hull_ammo.tows and row.max==4 and v._mg_belt==0
+    var word="20 mm  %d + %d" % [expected[0],expected[1]]
+    if row.word!=word or row.arm!=1 or row.changing!=expected[2]:return false
+    if not is_equal_approx(row.frac,expected[0]/30.0):return false
+    print("CLIENT HUD ",title," ",row," native=",v._mg_belt,"+",v.hull_ammo.stow)
+    return true
+
+func host_ammo(mk,tow):
+    # Keep automatic targeting and depot service out of the controlled steps.
+    mk.process_mode=Node.PROCESS_MODE_DISABLED
+    mk.hull_ammo.auto=false
+    for i in MK_STATES.size():
+        var state=MK_STATES[i]
+        if i==1:
+            tow.hull_ammo.tows=2
+            mk._ifv_fire(mk.global_position+Vector3.FORWARD*50.0)
+        elif i>1:
+            mk._mg_belt=state[0]
+            mk.hull_ammo.stow=state[1]
+            mk._mg_reload=2.0 if state[2] else 0.0
+        var actual=[mk._mg_belt,mk.hull_ammo.stow,mk._mg_reload>0]
+        print("HOST MK20 ",i," ",actual)
+        if actual!=state:return false
+        await get_tree().create_timer(4.0 if i==0 else 2.0,true,false,true).timeout
+    return true
+
+func client_ammo(mk,tow):
+    if not check_card(tow,"Wiesel 1 TOW"):return false
+    for i in MK_STATES.size():
+        var matched=false
+        for attempt in 80:
+            if check_card(mk,"Wiesel 1 MK20",MK_STATES[i]):
+                matched=true
+                break
+            await get_tree().create_timer(0.1,true,false,true).timeout
+        if not matched:
+            print("Wrong MK20 state ",i," expected ",MK_STATES[i]," got ",game.command._dossier._hull_card.vm.get("arms"))
+            return false
+    return tow.hull_ammo.tows==2 and check_card(tow,"Wiesel 1 TOW")
+
 func _process(dt):
     if not net or finished:return
+    # As in the barracks test, allow the two local processes to load the map.
+    if not connected:
+        for prop in net.get_script().get_script_property_list():
+            var transport=net.get(prop.name)
+            if transport is ENetMultiplayerPeer:transport=transport.host
+            if transport is ENetConnection:
+                for peer in transport.get_peers():
+                    if peer.get_state()==ENetPacketPeer.STATE_CONNECTED:
+                        peer.set_timeout(64,120000,240000)
+                        connected=true
     elapsed+=dt
     if elapsed<0.25 and not (selected and client_step==0):return
     elapsed=0
@@ -116,7 +186,13 @@ func _process(dt):
         client_step=10
         print("RESULT ",game.net_game.id_of(mk[0])," ",game.net_game.id_of(tow[0])," ",mk[0].hp," ",tow[0].hp," ",tow[0].hull_ammo.tows)
         var ok=art_ok and mk[0].label()=="Wiesel 1 MK20" and tow[0].label()=="Wiesel 1 TOW" and not mk[0].bay and not tow[0].bay and mk[0].hp==65 and tow[0].hp==65 and tow[0].hull_ammo.tows==4
-        get_tree().create_timer(10.0 if host else 3.0,true,false,true).timeout.connect(_finish.bind(ok))
+        ok=ok and not mk[0].crates and not tow[0].crates
+        if host:
+            var passed=await host_ammo(mk[0],tow[0])
+            get_tree().create_timer(7.0,true,false,true).timeout.connect(_finish.bind(ok and passed))
+        else:
+            var passed=await client_ammo(mk[0],tow[0])
+            _finish(ok and passed)
         return
     if host or now<step_at:return
     var bar=game.command._rts_sidebar

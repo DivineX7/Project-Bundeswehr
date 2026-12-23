@@ -45,9 +45,17 @@ func fit(v) -> bool:
         if v.bay is Node:
             v.bay.queue_free()
         v.bay = null
+    # Bradley supply crates are independent of the Wiesel's own weapon store.
+    if is_instance_valid(v.crates):
+        v.crates.queue_free()
+        v.crates = null
     if v.hull_ammo != null:
         if missile:
             balance.resize_store(v,v.hull_ammo,0,4)
+            balance.swap(v.hull_ammo, v.hull_ammo.get_script(), MissileStore)
+            v._mg_belt = 0
+            v._mg_reload = 0.0
+            v._mg_left = 0
         else:
             balance.resize_store(v,v.hull_ammo,maxi(0,400-v.hull_ammo.belt_size(v.kind)),0)
     return true
@@ -75,6 +83,21 @@ class Wiesel extends Vehicle:
     func _coax_tick(_delta: float, _err: float) -> void:
         pass
 
+# Bradley counts an empty cannon belt as 60% missing even with all four
+# missiles on board. Keep the native 10% resupply charge per spent missile.
+class MissileStore extends "res://scripts/vehicles/hull_ammo.gd":
+    func main_frac() -> float:
+        return float(tows) / maxi(1, tows_max)
+
+    func missing() -> float:
+        return 0.1 * (tows_max - tows)
+
+    func feed() -> int:
+        return 0
+
+    func refill(_size: int) -> int:
+        return 0
+
 class TOW extends Wiesel:
     func label() -> String:
         return "Wiesel 1 TOW"
@@ -87,6 +110,9 @@ class TOW extends Wiesel:
 
     func _mg_man_in_envelope(_who: Soldier) -> bool:
         return false
+
+    func _mg_fire(_on_hull: Vehicle = null) -> void:
+        _mg_left = 0
 
     func _ifv_hull_ok(v, sight: Vector3, reach: float, minimum: float) -> bool:
         return super._ifv_hull_ok(v,sight,reach,maxf(minimum,Vehicle.TOW_MIN_RANGE))

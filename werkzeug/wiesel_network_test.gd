@@ -9,6 +9,7 @@ class Session extends Node:
     var clients={42:{"stage":4}}
     var server=false
     var dest
+    var sent=0
     func is_host():return server
     func is_client():return not server
     func packet(kind):
@@ -17,12 +18,14 @@ class Session extends Node:
         return b
     func send(b,peer,snapshot):
         assert(not snapshot and peer==(42 if server else 1))
+        sent+=1
         b.seek(0)
         var kind=b.get_u8()
         dest.handlers[kind].call(1 if server else 42,b)
 
 class Transport extends Node:
-    func team_of_peer(peer):return 1 if peer==42 else -1
+    var team=1
+    func team_of_peer(peer):return team if peer==42 else -1
     func force_of_peer(peer):return 2 if peer==42 else -1
     func id_of(v):return v.net_id
 
@@ -70,6 +73,9 @@ class Hull extends Node:
     var team=1
     var kind=9
     var dead=false
+    var hull_ammo={"stow":370}
+    var _mg_belt=30
+    var _mg_reload=0.0
 
 func _initialize():
     run.call_deferred()
@@ -136,6 +142,51 @@ func run():
     assert(not b.classify(normal))
     assert(b.classify(mk) and client.choice=="bw_wiesel_mk20")
     assert(b.classify(v) and client.choice=="bw_wiesel_tow")
+    assert(b.remote_ammo=={902:{"belt":30,"reserve":370,"changing":false}})
+    var other=Hull.new()
+    other.net_id=903
+    other.set_meta(&"bw_unit_id","bw_wiesel_mk20")
+    host.add_child(other)
+    host.vehicles.append(other)
+    a.next_send=0
+    a.tick()
+    var sent=host.channel.sent
+    a.next_send=0
+    a.tick()
+    assert(host.channel.sent==sent)
+    for data in [[29,370,false],[0,370,true],[30,340,false],[10,0,false],[0,0,false],[30,370,false]]:
+        mk._mg_belt=data[0]
+        mk.hull_ammo.stow=data[1]
+        mk._mg_reload=1.0 if data[2] else 0.0
+        a.next_send=0
+        a.tick()
+        assert(b.mk20_readout(mk)=={"belt":data[0],"reserve":data[1],"changing":data[2]})
+        assert(b.mk20_readout(other)=={"belt":30,"reserve":370,"changing":false})
+        assert(not b.mk20_readout(v) and not b.mk20_readout(normal))
+    # Reject incomplete updates, out-of-range values and non-host senders.
+    for fields in [[1,2,30,370,0],[1,1,31,370,0],[1,1,30,390,0],[1,1,30,340,2],[42,1,30,340,0]]:
+        var packet=StreamPeerBuffer.new()
+        packet.put_u32(a.MK20_AMMO)
+        packet.put_u8(1)
+        packet.put_u16(fields[1])
+        packet.put_u32(mk.net_id)
+        packet.put_u8(fields[2])
+        packet.put_u16(fields[3])
+        packet.put_u8(fields[4])
+        packet.seek(0)
+        b._state(fields[0],packet)
+        assert(b.remote_ammo.size()==2 and b.mk20_readout(mk).reserve==370)
+    other.dead=true
+    a.refresh=0
+    a.next_send=0
+    a.tick()
+    assert(b.remote_ammo.size()==1 and not b.mk20_readout(other))
+    host.net_game.team=0
+    a.refresh=0
+    a.next_send=0
+    a.tick()
+    assert(b.remote_ammo.is_empty())
+    host.net_game.team=1
     a.last_order.clear()
     b.request(remote,a.VARIANTS[0],false)
     assert(host.requests.is_empty())
