@@ -160,24 +160,81 @@ def run_pair_once(name, stage, command, profile_root):
             job.result()
 
 
-def run_pair(name, stage, command):
-    run_pair_once(name, stage, command, stage)
-    keys = [name + ".host", name + ".client"]
-    failed = [key for key in keys if results[key]["status"] != "PASS"]
-    if not failed or not all(results[key].get("dummy_texture_only") for key in failed):
-        return
-    # Both probes reached PASS. A transient headless renderer error still
-    # requires a clean run of both peers. Keep the failed attempt for diagnosis.
-    first = LOGS / "first-attempt"
-    first.mkdir(exist_ok=True)
-    print("RETRY", name, "headless texture initialization", flush=True)
-    for key in keys:
-        for suffix in (".log", ".console.log"):
-            (LOGS / (key + suffix)).rename(first / (key + suffix))
-        del results[key]
-    run_pair_once(name, stage, command, stage / "retry")
-    for key in keys:
-        results[key]["attempts"] = 2
+def role_keys(name):
+    if name.endswith("_mp_test"):
+        return [name + ".host", name + ".client"]
+    return [name]
+
+
+def passed(row):
+    return row.get("status") == "PASS" and row.get("exit_code") == 0
+
+
+class PushChecks:
+    """Only the Git hook supplies a checkpoint for a specific outgoing commit."""
+
+    def __init__(self, path):
+        self.path = path
+        self.rows = {}
+        if path and path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data["commit"] != path.stem or not isinstance(data["rows"], dict):
+                raise ValueError(f"Invalid push checkpoint: {path}")
+            known = {key for name in (*LOCAL, *GAME) for key in role_keys(name)}
+            if not data["rows"].keys() <= known:
+                raise ValueError(f"Unknown tests in push checkpoint: {path}")
+            self.rows = data["rows"]
+            results.update(self.rows)
+
+    def save(self):
+        tmp = self.path.with_suffix(".tmp")
+        data = {"commit": self.path.stem, "rows": self.rows}
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def pending(self, name):
+        rows = [self.rows.get(key, {}) for key in role_keys(name)]
+        if all(map(passed, rows)):
+            return False
+        if any(row.get("attempts", 0) >= 2 for row in rows):
+            print("BLOCKED", name, "retry already used for this commit", flush=True)
+            return False
+        return True
+
+    def run(self, name, stage, command, folder, marker, timeout):
+        keys = role_keys(name)
+        previous = max(self.rows.get(key, {}).get("attempts", 0) for key in keys)
+        limit = 2 if self.path else 1
+        for attempt in range(previous + 1, limit + 1):
+            profile = stage
+            if attempt == 2:
+                print("RETRY", name, flush=True)
+                profile = stage / "retry"
+                for key in keys:
+                    for suffix in (".log", ".console.log"):
+                        log = LOGS / (key + suffix)
+                        if log.exists():
+                            first = LOGS / "first-attempt"
+                            first.mkdir(exist_ok=True)
+                            log.rename(first / log.name)
+            for key in keys:
+                results.pop(key, None)
+                self.rows[key] = dict(status="FAIL", reason="interrupted", attempts=attempt)
+            if self.path:
+                # Reserve the attempt before starting, even if Git is interrupted.
+                self.save()
+            if len(keys) == 2:
+                run_pair_once(name, stage, command, profile)
+            else:
+                execute(name, command, folder, marker, timeout, profile / name)
+            for key in keys:
+                row = results.setdefault(key, dict(status="FAIL", reason="missing result"))
+                row.update(attempts=attempt, log_dir=str(LOGS))
+                self.rows[key] = row
+            if self.path:
+                self.save()
+            if all(passed(results[key]) for key in keys):
+                break
 
 
 DUMMY_INIT = ('ERROR: Parameter "t" is null.\n'
@@ -209,9 +266,6 @@ def evaluate(name, marker, text, exit_code):
             reason = "runtime registry differs from test mapping"
     report(name, "FAIL" if reason else "PASS", reason)
     results[name]["exit_code"] = exit_code
-    if (error and exit_code == 0 and marker in text and " FAIL" not in text
-            and DUMMY_INIT in body and not ERROR.search(text.replace(DUMMY_INIT, ""))):
-        results[name]["dummy_texture_only"] = True
     version = re.search(r"(?m)^\[version\] (.+)$", text)
     if version:
         results[name]["game"] = version[1]
@@ -247,19 +301,19 @@ def install_legacy(mods):
 def full_status():
     # A multiplayer pair counts as one case and must pass on both sides.
     cases = [*LOCAL, *GAME]
-    passed = 0
+    total_passed = 0
     for name in cases:
-        keys = [name + ".host", name + ".client"] if name.endswith("_mp_test") else [name]
+        keys = role_keys(name)
         for key in keys:
             if key not in results:
                 report(key, "FAIL", "missing result")
-        if all(results[key]["status"] == "PASS" for key in keys):
-            passed += 1
+        if all(passed(results[key]) for key in keys):
+            total_passed += 1
     if len(cases) < 44:
         report("suite", "FAIL", "expected at least 44 tests")
     # Include discovery and registry errors, without counting them as tests.
-    failed = any(row["status"] != "PASS" for row in results.values())
-    print(f"{passed}/{len(cases)} tests passed" + (f" | FAILED | {LOGS}" if failed else ""))
+    failed = total_passed != len(cases) or any(row["status"] != "PASS" for row in results.values())
+    print(f"{total_passed}/{len(cases)} tests passed" + (f" | FAILED | {LOGS}" if failed else ""))
     return int(failed)
 
 
@@ -272,8 +326,11 @@ def main():
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--pre-push", type=Path, metavar="RESULTS",
                         help="require the complete suite and print only failures and totals")
+    parser.add_argument("--checkpoint", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--only", nargs="+", choices=[*LOCAL, *GAME])
     args = parser.parse_args()
+    if bool(args.checkpoint) != bool(args.pre_push):
+        parser.error("--checkpoint and --pre-push must be used together")
     if args.pre_push:
         if args.only or args.quick:
             parser.error("--pre-push requires all tests")
@@ -290,29 +347,35 @@ def main():
             report(path.stem, "FAIL", "unregistered test")
     if not args.scratch.is_dir():
         parser.error("--scratch must point to an existing directory")
+    checks = PushChecks(args.checkpoint)
+    pending = {name for name in (args.only or [*LOCAL, *GAME]) if checks.pending(name)}
+    if checks.rows:
+        reused = sum(all(passed(checks.rows.get(key, {})) for key in role_keys(name))
+                     for name in (*LOCAL, *GAME))
+        print(f"Reusing {reused} passed tests for this commit", flush=True)
     with tempfile.TemporaryDirectory(prefix="bw-test-", dir=args.scratch.resolve()) as tmp:
         stage = Path(tmp)
         for name, (marker, arg) in LOCAL.items():
-            if args.only and name not in args.only:
+            if name not in pending:
                 continue
-            execute(name, [args.godot, "--path", TOOLS, "--script", name+".gd", "--", ROOT / arg],
-                    TOOLS, marker, 75, stage / name)
-        if args.quick or (args.only and not set(GAME).intersection(args.only)):
+            command = [args.godot, "--path", TOOLS, "--script", name+".gd", "--", ROOT / arg]
+            checks.run(name, stage, command, TOOLS, marker, 75)
+        if args.quick or not GAME.keys() & pending:
             for name in GAME:
-                if not args.only or name in args.only:
+                if name in pending:
                     report(name, "SKIP", "--quick")
         else:
             try:
                 probe = prepare(args.game.resolve(), stage)
                 for suite in (LEGACY, FACTION):
-                    if args.only and not suite.keys() & set(args.only):
+                    if not suite.keys() & pending:
                         continue
                     if suite is LEGACY:
                         install_legacy(probe.parent)
                     else:
                         shutil.copytree(ROOT / "bw_fraktion", probe.parent / "bw_fraktion")
                     for name, (flag, marker) in suite.items():
-                        if args.only and name not in args.only:
+                        if name not in pending:
                             continue
                         script = "wiesel_sandbox_test" if name == "sandbox_save" else name
                         shutil.copyfile(TOOLS / (script + ".gd"), probe / "main.gd")
@@ -320,15 +383,12 @@ def main():
                         # before initialization while the match is loading.
                         command = [stage / "Defilade.exe", "--render-thread", "safe", "--audio-driver", "Dummy",
                                    "--max-fps", "40", "--", flag]
-                        if name.endswith("_mp_test"):
-                            run_pair(name, stage, command)
-                        else:
-                            execute(name, command, stage, marker, 480, stage / name)
+                        checks.run(name, stage, command, stage, marker, 480)
                     if suite is LEGACY:
                         (probe.parent / "bundeswehr").rename(stage / "bundeswehr")
             except OSError as exc:
                 report("Defilade", "FAIL", str(exc))
-                for name in (GAME.keys() & set(args.only or GAME)) - results.keys():
+                for name in (GAME.keys() & pending) - results.keys():
                     report(name, "SKIP", "setup failed")
     status = full_status() if not args.only and not args.quick else None
     (LOGS / "summary.json").write_text(json.dumps(results, indent=2), encoding="utf8")

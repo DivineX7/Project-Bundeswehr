@@ -86,9 +86,11 @@ The installer adds a local Git hook shared by this clone's linked worktrees. It 
 
 The hook requires all 44 cases, including 19 Godot checks and 25 Defilade tests. Six multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped cases, failures and setup errors block the push. Only start a push for code you trust, as the tests run locally. Keep Defilade closed and run one push at a time because multiplayer tests use fixed ports.
 
-Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Inspect only the failing cases. Logs stay local. Each retry runs the full suite again.
+Each new commit starts with the complete suite. The hook saves progress under the full commit ID in Git's shared `bw-pre-push` directory. Only failed tests get one automatic retry with fresh profiles. A multiplayer retry always runs both peers. A second failure blocks that commit, including subsequent push attempts. An interrupted attempt counts towards the limit. The next push resumes outstanding work and reuses passed cases. Manual test runs never populate this cache.
 
-If both multiplayer probes exit successfully with their expected markers but Godot reports only its known dummy texture initialization error, the runner repeats that pair once with fresh profiles. It keeps both original logs in `first-attempt/` and requires both peers to pass the new run. Other errors and repeated failures block the push.
+Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Each summary points to the local logs for the case. A retry in the same run keeps the original logs in `first-attempt/`. Inspect only the failing cases.
+
+Run `py -3 werkzeug/test_push_checks.py` to check retry limits, resuming after an interruption and multiplayer retries without starting the game. These simulations are separate from the 44 checks.
 
 ### Test environment and results
 

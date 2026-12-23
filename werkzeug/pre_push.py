@@ -50,7 +50,7 @@ def commits(lines):
     return list(tips) or [git("rev-parse", "--verify", "HEAD")]
 
 
-def check(commit, game, godot):
+def check(commit, game, godot, cache):
     print(f"Testing {commit[:12]} locally before push ...", flush=True)
     results = Path.cwd() / "Spieltest" / "results"
     results.mkdir(parents=True, exist_ok=True)
@@ -65,6 +65,7 @@ def check(commit, game, godot):
         archive.unlink()
         process = subprocess.run(
             [sys.executable, "-I", "werkzeug/tests.py", "--pre-push", run,
+             "--checkpoint", cache / (commit + ".json"),
              "--scratch", root, "--game", game, "--godot", godot],
             cwd=root, stdin=subprocess.DEVNULL,
         )
@@ -101,10 +102,21 @@ def main():
     if args.install:
         install(args.game, args.godot)
         return 0
-    for commit in commits(sys.stdin):
-        if check(commit, args.game, args.godot):
-            print("Push blocked. Fix the failed checks and retry.", file=sys.stderr)
-            return 1
+    cache = Path(git("rev-parse", "--git-common-dir")).resolve() / "bw-pre-push"
+    cache.mkdir(exist_ok=True)
+    with (cache / "run.lock").open("a+b") as lock:
+        # Linked worktrees share the checkpoint and the same loopback ports.
+        if sys.platform == "win32":
+            import msvcrt
+            lock.seek(0)
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                raise SystemExit("Another Defilade pre-push check is running.")
+        for commit in commits(sys.stdin):
+            if check(commit, args.game, args.godot, cache):
+                print("Push blocked. Review the failed checks.", file=sys.stderr)
+                return 1
     return 0
 
 
