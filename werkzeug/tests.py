@@ -282,7 +282,9 @@ def main():
                             continue
                         script = "wiesel_sandbox_test" if name == "sandbox_save" else name
                         shutil.copyfile(TOOLS / (script + ".gd"), probe / "main.gd")
-                        command = [stage / "Defilade.exe", "--audio-driver", "Dummy",
+                        # The separate render thread can free a dummy texture
+                        # before initialization while the match is loading.
+                        command = [stage / "Defilade.exe", "--render-thread", "safe", "--audio-driver", "Dummy",
                                    "--max-fps", "40", "--", flag]
                         if name.endswith("_mp_test"):
                             run_pair(name, stage, command)

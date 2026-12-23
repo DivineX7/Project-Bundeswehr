@@ -7,6 +7,7 @@ var net
 var host
 var finished=false
 var started=false
+var extended=false
 var built=false
 var selected=false
 var hud_frames=0
@@ -86,7 +87,7 @@ func _mod_init(api):
     game=api.get_game()
     bw=api.get_se().get_node("Mod_bw_fraktion")
     net=game.net_game.get_node("NetSession")
-    get_tree().create_timer(330,true,false,true).timeout.connect(_finish.bind(false))
+    get_tree().create_timer(550,true,false,true).timeout.connect(_finish.bind(false))
     _connect.call_deferred()
 
 func _connect():
@@ -130,6 +131,17 @@ var shell_ok = false
 
 func _process(dt):
     if not net or finished:return
+    # Map construction can stall either local peer past ENet's default
+    # disconnect timeout. Keep the actual reload and aiming checks unchanged.
+    if not extended:
+        for prop in net.get_script().get_script_property_list():
+            var transport=net.get(prop.name)
+            if transport is ENetMultiplayerPeer:transport=transport.host
+            if transport is ENetConnection:
+                for peer in transport.get_peers():
+                    if peer.get_state()==ENetPacketPeer.STATE_CONNECTED:
+                        peer.set_timeout(64,120000,240000)
+                        extended=true
     if host and not started and net.is_host() and net.clients.size()==1:
         started=true
         bw.mp.direct=3
