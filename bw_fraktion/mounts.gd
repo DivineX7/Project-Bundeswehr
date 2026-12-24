@@ -57,53 +57,6 @@ func detail(p,r):
     r.wheels.multimesh.mesh = model.get_node("WheelR1").mesh
     r.lod = lod
 
-func tiger(p,v):
-    var f = v.get("heli")
-    if not v.is_inside_tree() or not is_instance_valid(f) or not is_instance_valid(f.get("_rotor")) or not is_instance_valid(f.get("_muzzle")):
-        return
-    var stock = f._rotor.get_parent()
-    var art = p.template.duplicate()
-    var r = {"v":v,"f":f,"art":art,"layers":{},
-        "gun":art.get_node("Chin/MG"),"main":art.get_node("MainRotor"),
-        "tail":art.get_node("TailRotor"),"name":f.airframe_name}
-    var meshes = stock.find_children("*","VisualInstance3D",true,false)
-    if v.get("_mark_plates") is Array:
-        meshes.append_array(v._mark_plates)
-    for mesh in meshes:
-        if is_instance_valid(mesh) and mesh.layers:
-            r.layers[mesh] = mesh.layers
-            mesh.layers = 0
-    stock.add_child(art)
-    if f.get("mast_y") is float and f.mast_y>0:
-        art.scale *= f.mast_y/r.main.position.y
-    p._launchers(r,stock)
-    p.rigs[v.get_instance_id()] = r
-    f.airframe_name=p.TITLE
-    for field in ["cannon_sfx","cannon_sound"]:
-        if f.get(field) is int:
-            r[field]=f.get(field)
-            f.set(field,p.game.hmg_sound())
-
-func turn_tiger(r):
-    var f=r.f
-    if is_instance_valid(f._rotor):r.main.rotation.y=f._rotor.rotation.y
-    if is_instance_valid(f._tail):r.tail.rotation.x=f._tail.rotation.x
-    if is_instance_valid(f._muzzle):
-        r.gun.global_basis=f._muzzle.global_basis.orthonormalized().scaled(Vector3.ONE*r.art.global_basis.x.length())
-
-func remove_tiger(p,id):
-    var r=p.rigs[id]
-    p.rigs.erase(id)
-    for node in r.launchers:
-        if is_instance_valid(node):node.position=r.launchers[node]
-    if is_instance_valid(r.art):r.art.free()
-    for mesh in r.layers:
-        if is_instance_valid(mesh) and mesh.layers==0:mesh.layers=r.layers[mesh]
-    if is_instance_valid(r.f):
-        r.f.airframe_name=r.name
-        for field in ["cannon_sfx","cannon_sound"]:
-            if r.has(field):r.f.set(field,r[field])
-
 func artillery(p,v):
     var launcher=v.get("launcher")
     var rig=launcher.get("rig") if is_instance_valid(launcher) else null

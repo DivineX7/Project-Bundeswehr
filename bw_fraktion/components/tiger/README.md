@@ -1,34 +1,18 @@
-# Bundeswehr – Tiger UHT 0.1.1
-
-
-
+# Bundeswehr – Tiger UHT
 
 Das Modell stammt aus der bereitgestellten Datei
 `tiger_uht_pars_atgm__bundeswehr_warno_mod.glb` von rran81.
 [Original und Lizenzangabe](https://sketchfab.com/3d-models/tiger-uht-pars-atgm-bundeswehr-warno-mod-863d7d7f703b459e8d0d857b65d03081)
 laut GLB-Metadaten (Sketchfab Standard). Die Datei bleibt unverändert.
-Das Skript richtet den Rumpf aus, animiert die Rotoren und ergänzt zwei
-19er-Behälter sowie ein fiktives schwenkbares 12,7-mm-MG.
 
-Die beiden Apache-Raketensysteme behalten ihre Flug- und Zielmechanik.
-Kapazitäten sind 8 PARS 3 LR und 38 ungelenkte Raketen. Das MG benutzt
-die MaxxPro-Waffenklasse mit 42 Schaden, 500 Schuss/min und 800 Schuss.
-Ohne erkennbaren nativen MG-Zähler zählt die Mod selbst und füllt beim
-Raketennachschub oder bei abgeschlossener Rückkehr am Boden nach.
-Der Schuss fordert den Spielsound `HULL_HMG` an. Ein separat ausgelöster
-Kanonenton des Grundspiels kann zusätzlich hörbar sein.
-Die Auswahlkarte übernimmt das Tiger-Bild aus `Tiger.png` und wird nach
-den Aktualisierungen des Spiels in jedem Frame geprüft.
+Der Tiger der Bundeswehr nutzt ausschließlich Hellfire-Lenkflugkörper und
+ungelenkte Raketen. Zielerfassung, Munitionsvorräte und Nachschub übernimmt
+Defilade. Das Modell trägt zwei Behälter mit je 19 Startrohren.
 
-Erster Balance-Stand gegenüber dem Apache
+Gegenüber dem WEST-Apache hat der Tiger 90 % der maximalen Trefferpunkte,
+15 % mehr Drehrate im Schwebeflug und Reiseflug sowie 10 % mehr horizontale
+Beschleunigung. Die Höchstgeschwindigkeit bleibt gleich.
 
-- Gleiche Höchstgeschwindigkeit, +15 % Schwebedrehrate, +10 % Beschleunigung.
-- 90 % der ursprünglichen HP als Obergrenze. Die originale HP-Anzeige kann
-  deshalb auch bei voller Reparatur 90 % anzeigen.
-- 85 % des aktuellen WEST-Kaufpreises für den AH-64, auf ganze Punkte gerundet. Die gemeinsame Preisberechnung in `mars/supply.gd` lässt den östlichen Hind unverändert.
-
-Der Offline-Test in `werkzeug/tigertest.gd` verwendet das echte GLB und
-simulierte Defilade-Objekte. Im Spiel noch zu prüfen sind insbesondere
-Karten und Kaufpreis, Nachversorgung, Schussrichtung, Ton und Direktsteuerung
-mit Call to Defilade. Das DefiladeSE-Protokoll meldet beim Anbringen
-die erkannten Felder und die ursprünglichen Werte.
+`werkzeug/tiger_icon.gd` rendert Kaufbild und Silhouette aus dem Modell.
+`werkzeug/tigertest.gd` prüft die Fraktionsvariante mit dem echten GLB
+und simulierten Defilade-Objekten getrennt vom alten Einzelmodul.

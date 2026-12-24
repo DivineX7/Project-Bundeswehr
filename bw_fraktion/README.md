@@ -136,6 +136,8 @@ MARS uses the existing GRAD rocket artillery slot and costs 1,000 resources in R
 
 Defilade normally maps a BLUE rocket launcher request to a howitzer. When building Bundeswehr cards or spawning the launcher, the mod temporarily adds the rocket launcher to the BLUE roster and restores the original list within the same call.
 
+The Bundeswehr Tiger UHT carries only Hellfire missiles and unguided rockets. It keeps the Apache's ammunition capacities, resupply rules and top speed. It has 90% of the Apache's maximum HP, 15% faster turns in hover and cruise, and 10% more horizontal acceleration.
+
 ## Infantry and weapon settings
 
 All 18 infantry classes wear Flecktarn, including those in mixed squads. The handheld MG3 cycles through seven single-shot samples at 1,200 rounds per minute within bursts (variant B). The standard gunner deals 11.2 damage per shot every 0.05 seconds, preserving 224 damage per second while firing. Air damage and individual gunner bonuses scale proportionally. Burst counts, ammunition and reload times stay the same, so the gun finishes each burst sooner. Mounted guns and vehicle weapons keep their original settings.

@@ -134,6 +134,10 @@ class Game:
 
 func run():
     mod_dir = OS.get_cmdline_user_args()[0]
+    var faction = load("res://tiger_fraktion.gd")
+    if not faction.can_instantiate() or not faction.new().check(root,mod_dir.get_base_dir().path_join("bw_fraktion")):
+        quit(1)
+        return
     if not check_bridge():
         quit(1)
         return
