@@ -105,7 +105,8 @@ def check(commit, game, godot, cache, release):
         if "exit_code" in row:
             name, _, role = key.partition(".")
             roles.setdefault(name, set()).add(role)
-    if len(roles) < (44 if release else 19) or any(
+    release_minimum = 45 if modern else 44
+    if len(roles) < (release_minimum if release else 19) or any(
         seen != ({"host", "client"} if name.endswith("_mp_test") else {""})
         for name, seen in roles.items()
     ):

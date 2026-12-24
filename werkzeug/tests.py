@@ -55,6 +55,7 @@ FACTION = {
     "fraktion_sicherung_test": ("--bw-check", "GUARD_OK"),
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
     "fraktion_leopard_test": ("--bw-check", "LEOPARD_MG3_OK"),
+    "fraktion_direct_fire_mp_test": ("--bw-check", "FIRE"),
     "fraktion_marder_test": ("--bw-check", "MARDER checks complete, failures 0"),
     "fraktion_patria_test": ("--bw-check", "PAT checks complete, failures 0"),
     "fraktion_mars_test": ("--bw-check", "MARS checks complete, failures 0"),
@@ -311,7 +312,7 @@ def suite_status(release):
                 report(key, "FAIL", "missing result")
         if all(passed(results[key]) for key in keys):
             total_passed += 1
-    minimum = 44 if release else 19
+    minimum = 45 if release else 19
     if len(cases) < minimum:
         report("suite", "FAIL", f"expected at least {minimum} tests")
     # Include discovery and registry errors, without counting them as tests.

@@ -4,7 +4,7 @@ This repository contains two DefiladeSE mods. Choose one and enable it in the **
 
 | Mod | When to use it | Installation |
 | --- | --- | --- |
-| [Bundeswehr faction 0.6.8](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
+| [Bundeswehr faction 0.6.9](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
 | [Bundeswehr 1.0.0](#install-bundeswehr-100) | Enable all 14 legacy components together. This package is designed for single-player. Each component retains its own multiplayer restrictions. | Extract `Bundeswehr-1.0.0.zip` beside `Defilade.exe`. |
 
 **For multiplayer**, everyone needs the same version of the faction mod. Follow the [faction setup guide](bw_fraktion/README.md#multiplayer) to configure a direct connection or Steam lobby.
@@ -72,7 +72,7 @@ python werkzeug/tests.py --only wiesel_hud_test wiesel_network_test
 
 Development and pull requests use the quick suite by default. It checks the registry and runs 19 Godot tests without starting Defilade. Use `--only` to select individual tests.
 
-When preparing a release, run all 44 tests with the first command below. The second command illustrates how to repeat individual game tests during release verification.
+When preparing a release, run all 45 tests with the first command below. The second command illustrates how to repeat individual game tests during release verification.
 
 ```powershell
 python werkzeug/tests.py --release --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade"
@@ -89,13 +89,13 @@ py -3 werkzeug/pre_push.py --install --godot "D:\Tools\godot_console.exe" --game
 
 The installer adds a local Git hook shared by this clone's linked worktrees. It refuses to replace unrelated hooks. Git exports each distinct outgoing commit tip to a temporary directory, so uncommitted changes stay out of the run. A deletion-only push checks `HEAD`. The branch being pushed needs the current test runner.
 
-Ordinary pushes run the quick suite. Pushing a version tag such as `v0.6.9` or `0.6.9` also requires the 25 Defilade tests for that commit. If a branch and a version tag share a commit, the hook checks it once in release mode. Six multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped required cases, failures and setup errors block the push. Only push code you trust, as the tests run locally. Keep Defilade closed during release tests and run one push at a time because multiplayer tests use fixed ports.
+Ordinary pushes run the 19 quick checks. Pushing a version tag such as `v0.6.9` or `0.6.9` also requires the 26 Defilade tests for that commit. If a branch and a version tag share a commit, the hook checks it once in release mode. Seven multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped required cases, failures and setup errors block the push. Only push code you trust, as the tests run locally. Keep Defilade closed during release tests and run one push at a time because multiplayer tests use fixed ports.
 
 The hook saves progress under the full commit ID in Git's shared `bw-pre-push` directory. Release checks reuse the passed quick tests for the same commit and run the remaining cases. Only failed tests get one automatic retry with fresh profiles. A multiplayer retry always runs both peers. A second failure blocks pushes that require the failed case. An interrupted attempt counts towards the limit. The next push resumes outstanding work and reuses passed cases. Manual test runs never populate this cache.
 
 Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Each summary points to the local logs for the case. A retry in the same run keeps the original logs in `first-attempt/`. Inspect only the failing cases.
 
-Run `py -3 werkzeug/test_push_checks.py` to check retry limits, resuming after an interruption and multiplayer retries without starting the game. These simulations are separate from the 44 checks.
+Run `py -3 werkzeug/test_push_checks.py` to check retry limits, resuming after an interruption and multiplayer retries without starting the game. These simulations are separate from the 45 checks.
 
 ### Test environment and results
 
