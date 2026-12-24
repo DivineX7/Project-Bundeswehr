@@ -61,6 +61,20 @@ func _initialize():
     shop.team = 0
     mod._process(0.2)
     assert(gun.label == "GUN STRIKE")
+    mod._scan([])
+    # The faction bundle shares the aircraft art, but never converts the
+    # stock gun strike into another purchasable Tornado card.
+    var faction = load("res://../bw_fraktion/components/tornado/main.gd").new()
+    faction.icon = mod.icon
+    faction.api = shop
+    faction.game = shop
+    faction._process(0.2)
+    assert(faction.cards.size() == 3 and not faction.cards.has(gun))
+    for tile in [napalm,air,mines]: assert(tile.texture == mod.icon and tile._image.texture == mod.icon)
+    assert(gun.label == "A-10 STRIKE" and gun.texture == stock)
+    faction._scan([])
+    faction.free()
+    mod._process(0.2)
     gun.free()
     mod._scan([])
     assert(mod.cards.is_empty() and napalm.texture != mod.icon)

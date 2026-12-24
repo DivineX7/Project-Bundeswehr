@@ -20,7 +20,6 @@ const CARDS := {
     T.BLACKHAWK:["NH90 TTH","nh90","NH90.png",V.BLACKHAWK],
     T.GRAD:["MARS","mars","MARS.png",V.GRAD],
     T.AIRSTRIKE:["Air Strike","tornado","Tornado-Icon.png",-1],
-    T.SU35:["Tornado IDS","tornado","Tornado-Icon.png",-1],
     T.MINE_DROP:["Mine Drop","tornado","Tornado-Icon.png",-1],
     T.NAPALM:["Napalm","tornado","Tornado-Icon.png",-1]
 }
@@ -87,7 +86,7 @@ func shop(bar):
         if not originals.has(c):
             originals[c]={"tool":t,"label":c.label,"tex":c.texture,"pic":pic.texture if pic is TextureRect else null,
                 "tooltip":c.tooltip_text,"art":tex,"tip":""}
-        var tip=description(t) if CARDS[t][3]>=0 else ("Tornado IDS · Gun Strike" if t==T.SU35 else "Tornado IDS · "+CARDS[t][0])
+        var tip=description(t) if CARDS[t][3]>=0 else "Tornado IDS · "+CARDS[t][0]
         if c.get("why"):tip+="\n"+c.why
         if c.label==title(t) and c.texture==tex and (not pic is TextureRect or pic.texture==tex) and c.tooltip_text==tip:continue
         originals[c].tip=tip
