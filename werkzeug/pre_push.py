@@ -3,6 +3,7 @@ import argparse
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -44,14 +45,18 @@ def commits(lines):
     # branch/tag pairs, and check HEAD if there is only a deletion.
     tips = {}
     for line in lines:
-        _, oid, _, _ = line.split()
+        _, oid, remote_ref, _ = line.split()
         if oid.strip("0"):
-            tips[git("rev-parse", "--verify", oid + "^{commit}")] = None
-    return list(tips) or [git("rev-parse", "--verify", "HEAD")]
+            commit = git("rev-parse", "--verify", oid + "^{commit}")
+            version = re.fullmatch(r"refs/tags/v?\d+(?:\.\d+)+(?:[-+][\w.+-]+)?", remote_ref)
+            # A branch and a version tag can point to the same commit.
+            tips[commit] = tips.get(commit, False) or bool(version)
+    return tips or {git("rev-parse", "--verify", "HEAD"): False}
 
 
-def check(commit, game, godot, cache):
-    print(f"Testing {commit[:12]} locally before push ...", flush=True)
+def check(commit, game, godot, cache, release):
+    suite = "release" if release else "quick"
+    print(f"Testing {commit[:12]} locally before push ({suite}) ...", flush=True)
     results = Path.cwd() / "Spieltest" / "results"
     results.mkdir(parents=True, exist_ok=True)
     run = results / (datetime.now().strftime("%Y%m%d-%H%M%S-%f-") + commit[:12])
@@ -63,12 +68,26 @@ def check(commit, game, godot, cache):
         with zipfile.ZipFile(archive) as source:
             source.extractall(root)
         archive.unlink()
-        process = subprocess.run(
-            [sys.executable, "-I", "werkzeug/tests.py", "--pre-push", run,
-             "--checkpoint", cache / (commit + ".json"),
-             "--scratch", root, "--game", game, "--godot", godot],
-            cwd=root, stdin=subprocess.DEVNULL,
-        )
+        command = [sys.executable, "-I", "werkzeug/tests.py",
+                   "--scratch", root, "--game", game, "--godot", godot]
+        # Linked worktrees can still push commits predating the two modes.
+        # Their runner supports --quick only outside --pre-push.
+        modern = '"--release"' in (root / "werkzeug/tests.py").read_text(encoding="utf-8")
+        if modern or release:
+            if modern:
+                command.append("--" + suite)
+            command.extend(["--pre-push", run, "--checkpoint", cache / (commit + ".json")])
+            process = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL)
+        else:
+            process = subprocess.run([*command, "--quick"], cwd=root, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE)
+            summaries = list((root / "Spieltest/results").glob("*/summary.json"))
+            if len(summaries) != 1:
+                print("Missing quick test summary", file=sys.stderr)
+                return 1
+            shutil.copytree(summaries[0].parent, run)
+            if process.returncode:
+                print(process.stdout.decode(errors="replace"), file=sys.stderr)
     if process.returncode:
         return process.returncode
     # Never accept a silent exit or a partial report from another revision.
@@ -79,17 +98,22 @@ def check(commit, game, godot, cache):
         return 1
     roles = {}
     for key, row in report.items():
+        if not modern and not release and row.get("status") == "SKIP" and row.get("reason") == "--quick":
+            continue
         if row.get("status") != "PASS" or row.get("exit_code", 0) != 0:
             return 1
         if "exit_code" in row:
             name, _, role = key.partition(".")
             roles.setdefault(name, set()).add(role)
-    if len(roles) < 44 or any(
+    release_minimum = 45 if modern else 44
+    if len(roles) < (release_minimum if release else 19) or any(
         seen != ({"host", "client"} if name.endswith("_mp_test") else {""})
         for name, seen in roles.items()
     ):
         print(f"Incomplete test summary in {run}", file=sys.stderr)
         return 1
+    if not modern and not release:
+        print(f"{len(roles)}/{len(roles)} tests passed")
     return 0
 
 
@@ -113,8 +137,8 @@ def main():
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError:
                 raise SystemExit("Another Defilade pre-push check is running.")
-        for commit in commits(sys.stdin):
-            if check(commit, args.game, args.godot, cache):
+        for commit, release in commits(sys.stdin).items():
+            if check(commit, args.game, args.godot, cache, release):
                 print("Push blocked. Review the failed checks.", file=sys.stderr)
                 return 1
     return 0

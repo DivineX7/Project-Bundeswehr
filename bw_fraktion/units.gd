@@ -68,12 +68,63 @@ func recover_wiesel_cards(a,g):
     wiesel=service("wiesel").load_script("main.gd").new()
     add_child(wiesel)
     if not wiesel.setup(self,true):return
+    _bind_marks(g.command.get("_unit_marks"))
     _bind_dossier(g.command.get("_dossier"))
     wiesel._refresh_dossier(g.command)
 
-# Wiesel and Marder share the native Bradley kind. Narrow only the game's
-# double-click candidates, preserving visibility, ownership and Shift selection.
+# The two Wiesel variants and Marder share one Bradley kind. Give only the
+# Wiesel entries their own figures in the roster and on the battlefield.
 class VehicleMarks extends UnitMarks:
+    var silhouettes := {}
+
+    func bind_figures(textures):
+        silhouettes = textures
+        for id in silhouettes:
+            var key = "%d|%s|%d" % [Faction.Kind.BLUE,id,Vehicle.Kind.BRADLEY]
+            UnitFigures._tex[key] = silhouettes[id]
+        _baked_for = 0.0
+        _refresh()
+
+    func release_figures():
+        for id in silhouettes:
+            var key = "%d|%s|%d" % [Faction.Kind.BLUE,id,Vehicle.Kind.BRADLEY]
+            if UnitFigures._tex.get(key) == silhouettes[id]:
+                UnitFigures._tex.erase(key)
+        silhouettes = {}
+        _baked_for = 0.0
+        _refresh()
+
+    func _refresh(world: bool = true) -> void:
+        super._refresh(world)
+        for rows in [ours, theirs]:
+            for entry in rows:
+                var hull = entry.get("hull")
+                if not is_instance_valid(hull) or hull.kind != Vehicle.Kind.BRADLEY:continue
+                var id = hull.get_meta(&"bw_unit_id", "")
+                if silhouettes.has(id):
+                    entry.fig = StringName(id)
+
+    # The native atlas enumerates stock figures only. Append both silhouettes
+    # alongside the Bradley using the same pixel height at each UI scale.
+    func _bake(px: float) -> void:
+        super._bake(px)
+        if not is_instance_valid(_vp) or not _vp.get_child_count():return
+        var painter = _vp.get_child(0)
+        var stock = fig_key(Faction.Kind.BLUE,&"bradley",Vehicle.Kind.BRADLEY)
+        if not painter.cells.has(stock):return
+        var height = roundi(painter.cells[stock].size.y)
+        for id in silhouettes:
+            var key = fig_key(Faction.Kind.BLUE,StringName(id),Vehicle.Kind.BRADLEY)
+            if painter.cells.has(key):continue
+            var image = silhouettes[id].get_image()
+            image.clear_mipmaps()
+            var width = maxi(1,roundi(height*float(image.get_width())/image.get_height()))
+            image.resize(width,height,Image.INTERPOLATE_LANCZOS)
+            painter.lay(key,Vector2(width,height))
+            painter.figs[key] = ImageTexture.create_from_image(image)
+            _vp.size.y = maxi(_vp.size.y,ceili(painter.cells[key].end.y)+2)
+        painter.queue_redraw()
+
     func same_kind(entry: Dictionary) -> Array:
         var matches = super.same_kind(entry)
         var hull = entry.get("hull")
@@ -87,11 +138,13 @@ class VehicleMarks extends UnitMarks:
 func _bind_marks(marks):
     if is_instance_valid(selection_marks) and selection_marks == marks:return
     if is_instance_valid(selection_marks) and selection_marks.get_script() == VehicleMarks:
+        selection_marks.release_figures()
         data.swap(selection_marks, UnitMarks, UnitMarks)
     selection_marks = null
     if is_instance_valid(marks) and marks.get_script() == UnitMarks:
         data.swap(marks, UnitMarks, VehicleMarks)
         selection_marks = marks
+        marks.bind_figures(wiesel.marks)
 
 # TeamRoster.side_name reads the match display names. Keep the faction
 # identifiers, player colours and names of other teams untouched.

@@ -1,9 +1,11 @@
-"""Fast checks of push retries, independent of Godot and the game."""
+"""Fast checks of push modes and retries, independent of Godot and the game."""
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import pre_push
 import tests as runner
 
 
@@ -25,6 +27,45 @@ class PushChecksTest(unittest.TestCase):
     def run_case(self, checks, name):
         if checks.pending(name):
             checks.run(name, self.stage, [], self.stage, "", 1)
+
+    def test_release_depends_on_remote_version_tag_and_wins_for_same_commit(self):
+        branch = "HEAD a refs/heads/main 0"
+        tag = "refs/tags/local b refs/tags/v0.6.9-rc.1 0"
+        with patch.object(pre_push, "git", return_value="commit"):
+            for ref in [branch, "HEAD a refs/tags/preview 0", "HEAD 000 refs/tags/v1.0 0"]:
+                self.assertEqual(pre_push.commits([ref]), {"commit": False})
+            for refs in [[branch, tag], [tag, branch], ["HEAD a refs/tags/1.2.3 0"]]:
+                self.assertEqual(pre_push.commits(refs), {"commit": True})
+
+    def test_default_runs_only_local_checks(self):
+        def fake(name, *args):
+            runner.results[name] = dict(status="PASS", exit_code=0)
+
+        with patch("sys.argv", ["tests.py", "--scratch", str(self.stage)]), \
+                patch.object(runner, "execute", side_effect=fake) as execute, \
+                patch.object(runner, "prepare") as prepare, \
+                patch.object(runner, "LOGS", self.stage / "results"), patch("builtins.print"):
+            self.assertEqual(runner.main(), 0)
+        prepare.assert_not_called()
+        self.assertEqual({call.args[0] for call in execute.call_args_list}, set(runner.LOCAL))
+
+    def test_release_resumes_quick_results_and_requires_both_roles(self):
+        rows = {name: dict(status="PASS", exit_code=0) for name in runner.LOCAL}
+        rows[self.pair + ".client"] = dict(status="FAIL", attempts=1)
+        self.path.write_text(json.dumps(dict(commit=self.path.stem, rows=rows)), encoding="utf-8")
+        with patch("builtins.print"):
+            runner.PushChecks(self.path, runner.LOCAL)
+            self.assertEqual(runner.suite_status(False), 0)
+            self.assertNotIn(self.pair + ".client", runner.results)
+            release = runner.PushChecks(self.path)
+            self.assertFalse(release.pending(self.local))
+            self.assertTrue(release.pending(self.pair))
+            for name in runner.GAME:
+                for key in runner.role_keys(name):
+                    runner.results[key] = dict(status="PASS", exit_code=0)
+            self.assertEqual(runner.suite_status(True), 0)
+            del runner.results[self.pair + ".client"]
+            self.assertEqual(runner.suite_status(True), 1)
 
     def test_only_failure_retries_and_same_commit_stays_blocked(self):
         def fail(name, *args):

@@ -102,6 +102,12 @@ class TOW extends Wiesel:
     func label() -> String:
         return "Wiesel 1 TOW"
 
+    func tow_reload_seconds() -> int:
+        # HullReadout uses the host's timer or its replicated value on clients.
+        if not hull_ammo or hull_ammo.tows <= 0:
+            return 0
+        return ceili(maxf(0.0, HullReadout.guns(self).tow))
+
     func weapon_range() -> float:
         return Vehicle.tow_reach()
 

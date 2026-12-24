@@ -7,6 +7,7 @@ var registry
 var rules
 var models := {}
 var icons := {}
+var marks := {}
 var buttons := {}
 var cooldown := 0.0
 var link
@@ -29,7 +30,8 @@ func setup(owner, display_only=false):
         models[spec.id]=chassis
         if not registry.register_vehicle(spec) or (not display_only and not chassis.prepare()):return false
         icons[spec.id]=api.load_texture(spec.icon)
-        if not icons[spec.id]:return false
+        marks[spec.id]=api.load_texture(spec.icon.get_basename()+"-Mark.png")
+        if not icons[spec.id] or not marks[spec.id]:return false
     if display_only:return true
     rules=adapter.new()
     if owner.api.is_online_mp():
@@ -188,11 +190,36 @@ func _refresh_cards(game):
         if queue.count:hint+=" Right-click to cancel one."
         card.tooltip_text = spec.title+"\n"+item.note+"\n"+hint
 
+# OrderWhy.hull_wait checks shells even for a missile-only Bradley. Correct
+# only that warning, leaving other order feedback and combat state intact.
+func refresh_tow_marks(marks: Dictionary):
+    for id in marks.keys():
+        var mark = marks[id]
+        if not mark is Array or mark.size() < 3 or not mark[0] is WeakRef:
+            continue
+        if mark[1] != "OUT OF AMMO" and not mark[1].begins_with("RELOADING "):
+            continue
+        var v = mark[0].get_ref()
+        if not is_instance_valid(v) or v.get_meta(&"bw_unit_id","") != "bw_wiesel_tow" or not v.hull_ammo:
+            continue
+        var seconds = v.tow_reload_seconds()
+        if v.hull_ammo.tows <= 0:
+            mark[1] = "OUT OF AMMO"
+        elif seconds > 0:
+            mark[1] = "RELOADING %d s" % seconds
+            # UnitWord restarts its grace period each time it restores the
+            # stock warning. The countdown needs to be visible immediately.
+            mark[2] = 0.0
+        else:
+            marks.erase(id)
+
 func _weapon_row(v, missile: bool):
     var ammo = v.hull_ammo
     if missile:
         # Native store rows keep one slot per missile, including empty slots.
-        return {"word":"TOW", "arm":2, "n":ammo.tows, "max":ammo.tows_max, "look":0, "fill":0.0}
+        var seconds = v.tow_reload_seconds()
+        var word = "TOW  %d s" % seconds if seconds > 0 else "TOW"
+        return {"word":word, "arm":2, "n":ammo.tows, "max":ammo.tows_max, "look":0, "fill":0.0}
     var capacity = ammo.belt_size(v.kind)
     var remote = link.mk20_readout(v) if client() else null
     var belt = remote.belt if remote else v._mg_belt
