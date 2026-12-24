@@ -173,7 +173,7 @@ def passed(row):
 class PushChecks:
     """Only the Git hook supplies a checkpoint for a specific outgoing commit."""
 
-    def __init__(self, path):
+    def __init__(self, path, cases=None):
         self.path = path
         self.rows = {}
         if path and path.exists():
@@ -184,7 +184,9 @@ class PushChecks:
             if not data["rows"].keys() <= known:
                 raise ValueError(f"Unknown tests in push checkpoint: {path}")
             self.rows = data["rows"]
-            results.update(self.rows)
+            # Keep release progress on disk, but only report the requested suite.
+            results.update({key: row for key, row in self.rows.items()
+                            if cases is None or key.partition(".")[0] in cases})
 
     def save(self):
         tmp = self.path.with_suffix(".tmp")
@@ -298,9 +300,9 @@ def install_legacy(mods):
         shutil.copytree(part.parent, dest / part.parent.name)
 
 
-def full_status():
+def suite_status(release):
     # A multiplayer pair counts as one case and must pass on both sides.
-    cases = [*LOCAL, *GAME]
+    cases = [*LOCAL, *GAME] if release else list(LOCAL)
     total_passed = 0
     for name in cases:
         keys = role_keys(name)
@@ -309,8 +311,9 @@ def full_status():
                 report(key, "FAIL", "missing result")
         if all(passed(results[key]) for key in keys):
             total_passed += 1
-    if len(cases) < 44:
-        report("suite", "FAIL", "expected at least 44 tests")
+    minimum = 44 if release else 19
+    if len(cases) < minimum:
+        report("suite", "FAIL", f"expected at least {minimum} tests")
     # Include discovery and registry errors, without counting them as tests.
     failed = total_passed != len(cases) or any(row["status"] != "PASS" for row in results.values())
     print(f"{total_passed}/{len(cases)} tests passed" + (f" | FAILED | {LOGS}" if failed else ""))
@@ -323,21 +326,23 @@ def main():
     parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     parser.add_argument("--game", type=Path, default=ROOT.parent)
     parser.add_argument("--scratch", type=Path, default=RESULTS)
-    parser.add_argument("--quick", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--quick", action="store_true", help="run only local Godot tests (default)")
+    mode.add_argument("--release", action="store_true", help="include Defilade and multiplayer tests")
     parser.add_argument("--pre-push", type=Path, metavar="RESULTS",
-                        help="require the complete suite and print only failures and totals")
+                        help="require every test in the selected suite and print failures and totals")
     parser.add_argument("--checkpoint", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--only", nargs="+", choices=[*LOCAL, *GAME])
     args = parser.parse_args()
     if bool(args.checkpoint) != bool(args.pre_push):
         parser.error("--checkpoint and --pre-push must be used together")
     if args.pre_push:
-        if args.only or args.quick:
-            parser.error("--pre-push requires all tests")
+        if args.only:
+            parser.error("--pre-push requires all tests in the selected suite")
         quiet = True
         LOGS = args.pre_push.resolve()
-    if args.quick and args.only and set(GAME).intersection(args.only):
-        parser.error("--quick excludes game tests")
+    if not args.release and args.only and GAME.keys() & set(args.only):
+        parser.error("Defilade tests require --release")
     LOGS.mkdir(parents=True)
     if not quiet:
         print("Logs:", LOGS, flush=True)
@@ -347,11 +352,12 @@ def main():
             report(path.stem, "FAIL", "unregistered test")
     if not args.scratch.is_dir():
         parser.error("--scratch must point to an existing directory")
-    checks = PushChecks(args.checkpoint)
-    pending = {name for name in (args.only or [*LOCAL, *GAME]) if checks.pending(name)}
+    cases = args.only or ([*LOCAL, *GAME] if args.release else list(LOCAL))
+    checks = PushChecks(args.checkpoint, cases)
+    pending = {name for name in cases if checks.pending(name)}
     if checks.rows:
         reused = sum(all(passed(checks.rows.get(key, {})) for key in role_keys(name))
-                     for name in (*LOCAL, *GAME))
+                     for name in cases)
         print(f"Reusing {reused} passed tests for this commit", flush=True)
     with tempfile.TemporaryDirectory(prefix="bw-test-", dir=args.scratch.resolve()) as tmp:
         stage = Path(tmp)
@@ -360,11 +366,7 @@ def main():
                 continue
             command = [args.godot, "--path", TOOLS, "--script", name+".gd", "--", ROOT / arg]
             checks.run(name, stage, command, TOOLS, marker, 75)
-        if args.quick or not GAME.keys() & pending:
-            for name in GAME:
-                if name in pending:
-                    report(name, "SKIP", "--quick")
-        else:
+        if GAME.keys() & pending:
             try:
                 probe = prepare(args.game.resolve(), stage)
                 for suite in (LEGACY, FACTION):
@@ -390,7 +392,7 @@ def main():
                 report("Defilade", "FAIL", str(exc))
                 for name in (GAME.keys() & pending) - results.keys():
                     report(name, "SKIP", "setup failed")
-    status = full_status() if not args.only and not args.quick else None
+    status = suite_status(args.release) if not args.only else None
     (LOGS / "summary.json").write_text(json.dumps(results, indent=2), encoding="utf8")
     if status is not None:
         return status

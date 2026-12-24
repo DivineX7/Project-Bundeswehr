@@ -13,7 +13,7 @@ This repository contains two DefiladeSE mods. Choose one and enable it in the **
 
 Append each new six- or nine-person squad definition to `bw_fraktion/components/infanterie/gruppen.gd`. Keep the order stable across peers. Define the roster, ID, title, description, price, portrait and map symbol. Each shared training slot requires distinct prices, including the native card. Bump the faction version when the network order changes.
 
-Run `python werkzeug/tests.py --only fraktion_kaserne_test fraktion_sandbox_test fraktion_kaserne_mp_test fraktion_sandbox_mp_test` from the repository. The multiplayer tests each launch a local host and client in the isolated copy. Check both roles in the results. For a visual check, inspect prices, progress indicators and world symbols at your usual UI scale.
+For release verification, run `python werkzeug/tests.py --release --only fraktion_kaserne_test fraktion_sandbox_test fraktion_kaserne_mp_test fraktion_sandbox_mp_test` from the repository. The multiplayer tests each launch a local host and client in the isolated copy. Check both roles in the results. For a visual check, inspect prices, progress indicators and world symbols at your usual UI scale.
 
 ## Install Bundeswehr 1.0.0
 
@@ -66,13 +66,18 @@ The packaging script requires Python 3 and verifies the finished archive. It exc
 Run the following commands from the repository root with Python 3 and the Godot 4.7 console executable. Make `godot` available on your `PATH`, pass its path with `--godot`, or set the `GODOT` environment variable.
 
 ```powershell
-python werkzeug/tests.py
 python werkzeug/tests.py --quick
-python werkzeug/tests.py --only wiesel_sandbox_test sandbox_save
-python werkzeug/tests.py --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade" --only wiesel_hud_test fraktion_wiesel_hud_test fraktion_wiesel_mp_test
+python werkzeug/tests.py --only wiesel_hud_test wiesel_network_test
 ```
 
-The first command runs the automated suite, including local multiplayer tests. `--quick` checks the vehicle registry and runs the Godot tests, marking the in-game tests as `SKIP`. Use `--only` to rerun selected checks.
+Development and pull requests use the quick suite by default. It checks the registry and runs 19 Godot tests without starting Defilade. Use `--only` to select individual tests.
+
+When preparing a release, run all 44 tests with the first command below. The second command illustrates how to repeat individual game tests during release verification.
+
+```powershell
+python werkzeug/tests.py --release --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade"
+python werkzeug/tests.py --release --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade" --only fraktion_wiesel_hud_test fraktion_wiesel_mp_test
+```
 
 ### Automatic local checks before a push
 
@@ -84,9 +89,9 @@ py -3 werkzeug/pre_push.py --install --godot "D:\Tools\godot_console.exe" --game
 
 The installer adds a local Git hook shared by this clone's linked worktrees. It refuses to replace unrelated hooks. Git exports each distinct outgoing commit tip to a temporary directory, so uncommitted changes stay out of the run. A deletion-only push checks `HEAD`. The branch being pushed needs the current test runner.
 
-The hook requires all 44 cases, including 19 Godot checks and 25 Defilade tests. Six multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped cases, failures and setup errors block the push. Only start a push for code you trust, as the tests run locally. Keep Defilade closed and run one push at a time because multiplayer tests use fixed ports.
+Ordinary pushes run the quick suite. Pushing a version tag such as `v0.6.9` or `0.6.9` also requires the 25 Defilade tests for that commit. If a branch and a version tag share a commit, the hook checks it once in release mode. Six multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped required cases, failures and setup errors block the push. Only push code you trust, as the tests run locally. Keep Defilade closed during release tests and run one push at a time because multiplayer tests use fixed ports.
 
-Each new commit starts with the complete suite. The hook saves progress under the full commit ID in Git's shared `bw-pre-push` directory. Only failed tests get one automatic retry with fresh profiles. A multiplayer retry always runs both peers. A second failure blocks that commit, including subsequent push attempts. An interrupted attempt counts towards the limit. The next push resumes outstanding work and reuses passed cases. Manual test runs never populate this cache.
+The hook saves progress under the full commit ID in Git's shared `bw-pre-push` directory. Release checks reuse the passed quick tests for the same commit and run the remaining cases. Only failed tests get one automatic retry with fresh profiles. A multiplayer retry always runs both peers. A second failure blocks pushes that require the failed case. An interrupted attempt counts towards the limit. The next push resumes outstanding work and reuses passed cases. Manual test runs never populate this cache.
 
 Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Each summary points to the local logs for the case. A retry in the same run keeps the original logs in `first-attempt/`. Inspect only the failing cases.
 
