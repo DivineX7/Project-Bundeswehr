@@ -203,7 +203,7 @@ func _process(dt):
         var angle=rad_to_deg(bore.slide(Vector3.UP).angle_to((target-r.rear.global_position).slide(Vector3.UP)))
         var shots=g.fired if host else r.remote.fired
         var left=p.reload_left(r)
-        if shots==0 and g.rounds==60 and g.full_rounds()==60 and g.reach_max()==975.0 and g.round_gap()==6.0:
+        if shots==0 and g.rounds==60 and g.full_rounds()==60 and g.reach_max()==300.0 and g.round_gap()==6.0:
             full_load=true
         if r.pitch_pivot.rotation.x>0.05 and r.pitch_pivot.rotation.x<0.6:rising=true
         if r.barrel.position.z>0.1:recoil=true

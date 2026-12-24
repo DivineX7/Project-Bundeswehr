@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MAX_RANGE := 975.0
+const MAX_RANGE := 300.0
 var variants := {}
 
 # CTD's ResearchFuze uses MAX_REACH in reach_max, _flat_range and

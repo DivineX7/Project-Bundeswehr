@@ -2,7 +2,7 @@
 
 Der RTS-Grundpreis der PzH 2000 in der Fraktionsmod beträgt 1.200 Versorgungspunkte. Teamrabatte gelten wie bei der M119.
 
-In der Fraktionsmod trägt die PzH 60 Schuss im Kaliber 155 mm und lädt in 6 Sekunden nach. Die maximale Reichweite manueller Artillerieaufträge beträgt 975 Spieleinheiten. Mindestreichweite, Sichtweite und Reichweite des automatischen Direktfeuers bleiben unverändert. Im Vergleich zur M119 steigen der Schaden um 50 %, die Explosionsradien um 25 % und die Größe des Explosionseffekts um 50 %.
+In der Fraktionsmod trägt die PzH 60 Schuss im Kaliber 155 mm und lädt in 6 Sekunden nach. Die maximale Reichweite manueller Artillerieaufträge beträgt 300 Spieleinheiten. Mindestreichweite, Sichtweite und Reichweite des automatischen Direktfeuers bleiben unverändert. Im Vergleich zur M119 steigen der Schaden um 50 %, die Explosionsradien um 25 % und die Größe des Explosionseffekts um 50 %.
 
 Im Einzelspieler ist automatisches Direktfeuer bei Stillstand voreingestellt. Ein eigener Fahrbefehl, ein laufender Artillerieauftrag und die direkte Spielersteuerung haben Vorrang. Danach sucht die PzH selbstständig wieder Ziele. Sie fährt keinem Gegner hinterher.
 

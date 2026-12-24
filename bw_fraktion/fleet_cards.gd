@@ -58,7 +58,7 @@ func title(t):
     return CARDS[t][0].to_upper()
 
 func description(t):
-    if t==T.ARTILLERY:return "PzH 2000 · 155 mm · 60 shells · 6 s reload · 975 range"
+    if t==T.ARTILLERY:return "PzH 2000 · 155 mm · 60 shells · 6 s reload · 300 range"
     return MARS_INFO if t==T.GRAD else CARDS[t][0]
 
 func _redraw(c):

@@ -87,7 +87,7 @@ func run(api):
     var other=red.launcher
     expect(g.full_rounds()==12 and g.rounds==12 and g.round_gap()==2.0,"capacity and cadence")
     expect(other.get_script()==GradLauncher and other.full_rounds()==30 and other.round_gap()==0.5,"stock GRAD")
-    var limit=340.0
+    var limit=400.0
     print("MARS range ",g.reach_min(),"..",g.reach_max()," GRAD ",other.reach_min(),"..",other.reach_max())
     expect(g.reach_min()==other.reach_min() and g.reach_max()==limit,"extended range")
     expect(client.launcher.reach_max()==limit and g._rack_max_range()==limit,"client and rack range")

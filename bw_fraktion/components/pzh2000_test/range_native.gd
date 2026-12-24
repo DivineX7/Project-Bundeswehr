@@ -27,7 +27,7 @@ func _fire_heavy() -> bool:
     return true
 
 func reach_max() -> float:
-    return 975.0
+    return 300.0
 
 # Native order checks also compare the measured distance to a static limit.
 # Only adapt that check, leaving the actual target and shot coordinates alone.

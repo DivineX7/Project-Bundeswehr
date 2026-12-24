@@ -4,7 +4,7 @@ const POD := 6
 const CAPACITY := 2 * POD
 const INTERVAL := 2.0
 const POD_GAP := 25.0
-const MAX_REACH := 340.0
+const MAX_REACH := 400.0
 const AIM_ERROR_FACTOR := 0.75
 const SPREAD_FACTOR := 0.5
 
