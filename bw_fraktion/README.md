@@ -77,7 +77,7 @@ The PzH 2000 costs **1,200 supply points** in RTS before team discounts. The BLU
 | --- | --- |
 | Ammunition | 60 rounds of 155 mm ammunition |
 | Reload time | 6 seconds |
-| Manual fire missions | Up to 300 game units, with the same minimum range as before |
+| Manual fire missions | Up to 350 game units, with the same minimum range as before |
 | Damage per hit | 50% more than the M119 |
 | Blast radius | 25% larger than the M119's |
 | Explosion effect | 50% larger than the M119's |

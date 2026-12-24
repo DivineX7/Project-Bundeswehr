@@ -206,7 +206,7 @@ func run():
     assert(buy.label=="PzH 2000")
     assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
     var r=mod.rigs.values()[0]
-    var limit=300.0 if faction else 650.0
+    var limit=350.0 if faction else 650.0
     assert(v.launcher.reach_max()==limit and r.direct_limit==420.0)
     if faction:
         assert(v.launcher.rounds==60 and v.launcher.full_rounds()==60 and v.launcher.round_gap()==6.0)
