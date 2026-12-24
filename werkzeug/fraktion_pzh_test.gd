@@ -81,8 +81,8 @@ func check():
             var p=fleet.parts[Vehicle.Kind.ARTILLERY]
             var r=p.rigs.get(id,{})
             print("PZH FIT ",r.keys()," ",gun.reach_max()," ",gun.rounds,"/",gun.full_rounds()," reload ",gun.round_gap())
-            var profile=gun.reach_max()==975.0 and gun.full_rounds()==60 and gun.rounds==60 and gun.round_gap()==6.0
-            var edge=v.global_position+Vector3.RIGHT*975.0
+            var profile=gun.reach_max()==350.0 and gun.full_rounds()==60 and gun.rounds==60 and gun.round_gap()==6.0
+            var edge=v.global_position+Vector3.RIGHT*350.0
             var range_ok=gun._flat_range(edge)<=gun.heavy_max_range() and gun._flat_range(edge+Vector3.RIGHT)>gun.heavy_max_range()
             if not r.has("internal") or r.internal!=gun.crew or not profile or not range_ok or not check_blast(v,fleet):
                 print("PZH FAIL")

@@ -77,7 +77,7 @@ The PzH 2000 costs **1,200 supply points** in RTS before team discounts. The BLU
 | --- | --- |
 | Ammunition | 60 rounds of 155 mm ammunition |
 | Reload time | 6 seconds |
-| Manual fire missions | Up to 975 game units, with the same minimum range as before |
+| Manual fire missions | Up to 350 game units, with the same minimum range as before |
 | Damage per hit | 50% more than the M119 |
 | Blast radius | 25% larger than the M119's |
 | Explosion effect | 50% larger than the M119's |
@@ -92,7 +92,7 @@ MARS carries two pods of six rockets. A full salvo takes 45 seconds from the fir
 
 An empty launcher automatically seeks resupply. During a full resupply, the ammunition display shows six rockets after 15 seconds and twelve after 30 seconds. The ammunition truck supplies both pods in one transaction. Instant resupply remains available in Sandbox.
 
-Compared with GRAD rockets, MARS rockets deal twice the damage, have a 25% larger blast radius and produce a 50% larger explosion effect. MARS has 75% of the GRAD aiming error and 50% of its dispersion. Its maximum range is 340 game units. Minimum range is unchanged. In multiplayer, ammunition counts travel in the standard vehicle update.
+Compared with GRAD rockets, MARS rockets deal twice the damage, have a 25% larger blast radius and produce a 50% larger explosion effect. MARS has 75% of the GRAD aiming error and 50% of its dispersion. Its maximum range is 400 game units. Minimum range is unchanged. In multiplayer, ammunition counts travel in the standard vehicle update.
 
 ### Patria 6x6
 
