@@ -293,8 +293,8 @@ func _scan():
     for s in game.soldiers:
         if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
     if grenadiers:
-        # Both squads share the same launcher mesh cache. Release stale
-        # replacements only after both have marked their active models.
+        # All Panzerfaust users share the same mesh cache. Release stale
+        # replacements only after marking every active launcher.
         var launchers={}
         jaeger.artwork.fit_squads(self,launchers)
         grenadiers.sync_launchers(self,launchers)

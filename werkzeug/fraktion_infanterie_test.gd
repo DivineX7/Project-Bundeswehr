@@ -99,6 +99,33 @@ func check_cards(session):
         await get_tree().create_timer(0.5).timeout
         expect(u.pictures.is_empty(),"infantry art leaked into vehicle tab")
 
+func check_start_mg(session):
+    var u = session.uniform
+    var teams = []
+    for squad in game.squads:
+        if squad.members.size()!=3:continue
+        var kinds = squad.members.map(func(b):return b.body.cls.kind)
+        if SoldierClass.Kind.LMG not in kinds or SoldierClass.Kind.MANPADS not in kinds:continue
+        var index = kinds.find(SoldierClass.Kind.ROCKET)
+        if index<0:continue
+        teams.append(squad.team)
+        var soldier = squad.members[index].body
+        var tube = soldier.find_child("Launcher",true,false)
+        expect(soldier.rockets==4,"starting AT ammunition")
+        if squad.team==0:
+            expect(tube and tube.mesh==u.pzf_meshes.get(&"Launcher"),"starting Panzerfaust 3")
+            expect(u.reserve_slots.values().filter(func(r):return soldier.is_ancestor_of(r[0])).size()==3,"starting reserves")
+            expect(not session.grenadiers.matches_squad(squad,false),"starting team is not Panzergrenadiere")
+            # Simulate the loss of the MG gunner for one scan only.
+            var mg = kinds.find(SoldierClass.Kind.LMG)
+            var gunner = squad.members.pop_at(mg)
+            session._scan()
+            squad.members.insert(mg,gunner)
+            expect(tube and tube.mesh==u.pzf_meshes.get(&"Launcher"),"keep Panzerfaust after casualty")
+        else:
+            expect(tube and tube.mesh.resource_path.begins_with("res://Assets/models/rpg7.glb::"),"opposing RPG")
+    expect(teams.count(0)==1 and teams.count(1)==1,"both starting MG teams")
+
 func check():
     var cfg = MatchConfig.new()
     cfg.mode = MatchConfig.Mode.RTS
@@ -114,6 +141,7 @@ func check():
     await get_tree().create_timer(2).timeout
     var session = bw.active
     var u = session.uniform
+    check_start_mg(session)
     var standard = SoldierClass.make(SoldierClass.Kind.LMG)
     var portable = session.profiles.make_kit(standard,true)
     var mounted = session.profiles.make_kit(standard,false)
@@ -131,6 +159,7 @@ func check():
         var squad = game.spawn_squad_card(0,pos,SquadCards.tool_of(i),pos)
         expect(is_instance_valid(squad), "missing squad "+str(i))
     await get_tree().create_timer(2).timeout
+    expect(u.pzf_slots.size()==2 and u.reserve_slots.size()==3,"stock squad cards must keep their weapons")
     var count = 0
     var roles = {}
     var gunners = []
@@ -194,6 +223,7 @@ func check():
         var body = u.rigs[id].clothes[0]
         session.sides.clear()
         session._scan()
+        expect(u.pzf_slots.is_empty() and u.reserve_slots.is_empty(),"restore starting launcher and reserves")
         expect(mg.gun.mesh==mg.mesh and body[0].get_surface_override_material(0)==body[1],"restore model")
         expect(s.cls!=kit and not session.kits_by_id.has(id),"restore original gunner")
         expect(game.audio.gunfire==stock and u.gunners.is_empty() and u.rifles.is_empty() and u.rigs.is_empty(),"restore audio or faction")

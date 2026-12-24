@@ -12,6 +12,15 @@ const T = CommandLayer.Tool
 func matches(kinds):
     return kinds.size()==6 and kinds.count(K.RIFLEMAN)==3 and kinds.count(K.LMG)==1 and kinds.count(K.ROCKET)==2
 
+func _live_kinds(squad):
+    var kinds=[]
+    for brain in squad.members:
+        if not is_instance_valid(brain):return []
+        var soldier=brain.get_parent()
+        if not soldier is Soldier or not soldier.cls:return []
+        kinds.append(soldier.cls.kind)
+    return kinds
+
 func matches_squad(squad,client):
     if squad.has_meta(&"made_kinds"):return matches(squad.get_meta(&"made_kinds"))
     # Live replicas lack made_kinds. Remember a complete, unique loadout
@@ -19,23 +28,27 @@ func matches_squad(squad,client):
     if not client:return false
     if squad.has_meta(&"bw_panzergrenadiere"):return true
     if squad.members.size()!=ROSTER.size():return false
-    var kinds=[]
-    for brain in squad.members:
-        if not is_instance_valid(brain):return false
-        var soldier=brain.get_parent()
-        if not soldier is Soldier or not soldier.cls:return false
-        kinds.append(soldier.cls.kind)
-    if not matches(kinds):return false
+    if not matches(_live_kinds(squad)):return false
     squad.set_meta(&"bw_panzergrenadiere",true)
     return true
 
-# The faction drives the uniform module manually. Apply its existing PzF3
-# meshes only to the two launcher roles in this squad, including refits.
+# The RTS starting team has no barracks card or made_kinds. Remember its
+# complete roster so losing the MG or MANPADS does not restore the RPG.
+func _is_start_mg(squad):
+    if squad.has_meta(&"bw_start_mg"):return true
+    if squad.members.size()!=3:return false
+    var kinds=_live_kinds(squad)
+    if K.LMG not in kinds or K.ROCKET not in kinds or K.MANPADS not in kinds:return false
+    squad.set_meta(&"bw_start_mg",true)
+    return true
+
+# Only share the launcher model. The starting team keeps its own map symbol.
 func sync_launchers(session,active):
     var uniform=session.uniform
     for squad in session.game.squads:
-        if not is_instance_valid(squad):continue
-        if not matches_squad(squad,session.wiesel.client()):continue
+        if not is_instance_valid(squad) or not session.owns(squad.team):continue
+        if not matches_squad(squad,session.wiesel.client()):
+            if session.sandbox_mode or not _is_start_mg(squad):continue
         # Squad.members contains the Brain children, not the Soldier bodies.
         for brain in squad.members:
             if not is_instance_valid(brain):continue
