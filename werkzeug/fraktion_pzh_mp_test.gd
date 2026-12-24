@@ -86,15 +86,10 @@ func _mod_init(api):
     game=api.get_game()
     bw=api.get_se().get_node("Mod_bw_fraktion")
     net=game.net_game.get_node("NetSession")
-    get_tree().create_timer(330,true,false,true).timeout.connect(_finish.bind(false))
-    _connect.call_deferred()
-
-func _connect():
-    if host:
-        net.host(PORT,false)
-    else:
-        await get_tree().create_timer(8,true,false,true).timeout
-        net.join("127.0.0.1",PORT)
+    get_tree().create_timer(550,true,false,true).timeout.connect(_finish.bind(false))
+    var connection=api.load_script("mp_pair.gd").new()
+    add_child(connection)
+    connection.start(net,host,PORT)
 
 func _finish(ok):
     if finished:return

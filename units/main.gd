@@ -176,10 +176,22 @@ func _order(id: String):
     failed = ""
     cooldown = 0
 
+func _restore_wiesels(game):
+    # Native loading restores a plain Bradley with the saved variant ID.
+    # The chassis accepts only the stock script, so fitting happens once.
+    for v in game.vehicles:
+        if not is_instance_valid(v) or v.dead or not v.has_meta(&"bw_unit_id"):
+            continue
+        var id = v.get_meta(&"bw_unit_id")
+        if models.has(id) and v.kind == registry.definitions[id].kind:
+            models[id].fit(v, true)
+
 func _process(delta):
     if sandbox and cooldown <= delta:
         sandbox.refresh()
         if is_instance_valid(sandbox.game) and not api.is_online_mp():
+            if api.is_in_match():
+                _restore_wiesels(sandbox.game)
             _refresh_dossier(sandbox.game.get("command"))
     cooldown -= delta
     if cooldown > 0 and pending.is_empty():

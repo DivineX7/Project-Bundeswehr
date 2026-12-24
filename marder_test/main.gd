@@ -176,6 +176,7 @@ func _mod_init(api) -> void:
         var logic = api.load_script("balance.gd")
         if logic:
             _balance = logic.new()
+            _balance.register_save_type(logic.Marder)
         var ui = api.load_script("display.gd")
         if ui:
             _display = ui.new()
@@ -210,6 +211,8 @@ func _mod_unload() -> void:
     _drive_samples.clear()
     _shots.clear()
     _ramp_samples.clear()
+    if _balance:
+        _balance.unregister_save_type()
     _balance = null
     _display = null
     _api = null
