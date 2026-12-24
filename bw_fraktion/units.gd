@@ -42,11 +42,14 @@ var direct_fire
 # Native refreshes can also run after the faction tick, e.g. on an order.
 class VehicleDossier extends Dossier:
     var wiesel
+    var refresh_marder: Callable
 
     func _refresh_hull() -> void:
         super._refresh_hull()
         if is_instance_valid(wiesel):
             wiesel._refresh_dossier(command)
+        if refresh_marder.is_valid():
+            refresh_marder.call(command)
 
 func _bind_dossier(panel):
     if is_instance_valid(vehicle_dossier) and vehicle_dossier == panel:return
@@ -56,6 +59,7 @@ func _bind_dossier(panel):
     if is_instance_valid(panel) and panel.get_script() == Dossier:
         data.swap(panel, Dossier, VehicleDossier)
         panel.wiesel = wiesel
+        if hud:panel.refresh_marder = _refresh_marder_card
         vehicle_dossier = panel
 
 # F9 reloads the mod without replaying the lobby offer. Existing Wiesel
@@ -358,6 +362,15 @@ func _physics_process(delta):
         fleet.physics(delta)
         if direct_fire:direct_fire.physics(delta)
 
+func _refresh_marder_card(cmd):
+    if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
+        return
+    var selected=cmd.selected_vehicles
+    if selected.size()==1 and is_instance_valid(selected[0]) and vehicle._rigs.has(selected[0].get_instance_id()):
+        hud.refresh_selection(vehicle._rigs)
+    elif is_instance_valid(hud.dossier_card) or is_instance_valid(hud.overlay):
+        hud._clear_selection()
+
 func tick(delta):
     next_scan-=delta
     if next_scan<=0.0:
@@ -369,20 +382,17 @@ func tick(delta):
     for group in barracks_cards.values():group.tick(delta)
     var cmd=game.command
     if direct_fire:direct_fire.bind_command(cmd)
+    hud.refresh_milan_marks(vehicle._rigs,UnitWord.marks,cmd)
     _bind_marks(cmd.get("_unit_marks") if is_instance_valid(cmd) else null)
     _bind_dossier(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if barracks_hud and is_instance_valid(cmd):
         if catalog:catalog.bind_sidebar(cmd.get("_rts_sidebar"))
         barracks_hud.tick(cmd if owns(cmd.team) and not cmd.spectating else null)
     portraits._sync(cmd.get("_dossier") if is_instance_valid(cmd) else null)
+    _refresh_marder_card(cmd)
     if not is_instance_valid(cmd) or (not sandbox_mode and (not owns(cmd.team) or cmd.spectating)):
         if not sandbox_mode:_infantry_cards(null)
         return
-    var selected=cmd.selected_vehicles
-    if selected.size()==1 and is_instance_valid(selected[0]) and vehicle._rigs.has(selected[0].get_instance_id()):
-        hud.refresh_selection(vehicle._rigs)
-    elif is_instance_valid(hud.dossier_card) or is_instance_valid(hud.overlay):
-        hud._clear_selection()
     if sandbox_mode:return
     var bar=cmd.get("_rts_sidebar")
     if not is_instance_valid(bar):
@@ -448,7 +458,9 @@ func stop():
     for id in kits_by_id.keys():_release(id)
     if catalog:catalog.restore()
     if is_instance_valid(uniform):_infantry_cards(null)
-    if hud:hud.restore()
+    if hud:
+        hud.refresh_milan_marks({},UnitWord.marks,null)
+        hud.restore()
     if is_instance_valid(vehicle):vehicle._mod_unload()
     if is_instance_valid(uniform):uniform._mod_unload()
     queue_free()

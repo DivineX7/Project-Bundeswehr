@@ -15,6 +15,7 @@ var dossier_card
 var original := {}
 var last_stock := []
 var overlay: Label
+var milan_marks := {}
 
 var figures
 var mark: Texture2D
@@ -482,6 +483,43 @@ func restore():
 func _row(word: String, amount: int, capacity: int, changing: bool, arm):
     return {"word":word,"arm":arm,"frac":clampf(float(amount)/maxi(capacity,1),0,1),"changing":changing}
 
+func _milan_seconds(v) -> int:
+    if not v.hull_ammo or v.hull_ammo.tows <= 0:
+        return 0
+    # HullReadout also supplies the replicated timer on multiplayer clients.
+    return ceili(maxf(0.0,HullReadout.guns(v).tow))
+
+# The 20 mm cannon can still fire, so there may be no native wait message.
+# Reuse the native mark when present and leave unrelated order feedback alone.
+func refresh_milan_marks(rigs: Dictionary, marks: Dictionary, cmd):
+    var active := {}
+    for id in rigs:
+        var rig = rigs[id]
+        var v = rig.source
+        if not rig.get("tuned",false) or not is_instance_valid(v) or v.dead:
+            continue
+        if not is_instance_valid(cmd) or cmd.spectating or v.team != cmd.team or v.force != cmd.force:
+            continue
+        var seconds := _milan_seconds(v)
+        if seconds <= 0:
+            continue
+        var entry = marks.get(id)
+        if entry == null:
+            entry = milan_marks.get(id)
+            if entry == null:
+                entry = [weakref(v),"",0.0]
+        elif not entry is Array or entry.size()<3 or not entry[1].begins_with("RELOADING "):
+            continue
+        entry[1] = "RELOADING %d s" % seconds
+        entry[2] = 0.0
+        marks[id] = entry
+        active[id] = entry
+    # Never erase a newer order that replaced our countdown.
+    for id in milan_marks:
+        if not active.has(id) and is_same(marks.get(id),milan_marks[id]) and marks[id][1].begins_with("RELOADING "):
+            marks.erase(id)
+    milan_marks = active
+
 func refresh(rigs: Dictionary):
     if not is_instance_valid(game):
         restore()
@@ -562,7 +600,9 @@ func refresh_selection(rigs: Dictionary):
                 print("[Marder] Crates ",id,": ",crates.n,"/",crates.max)
         rows.append(_row("20 mm  %d + %d"%[v._mg_belt,a.stow],v._mg_belt,a.belt_size(v.kind),v._mg_reload>0,belt))
         rows.append(_row("MG3  %d + %d"%[v.bw_belt,v.bw_spare],v.bw_belt,200,v.bw_belt==0 and v.bw_rest>0,belt))
-        rows.append(_row("MILAN  %d/%d"%[a.tows,a.tows_max],a.tows,a.tows_max,v._tow_t>0,belt))
+        var seconds := _milan_seconds(v)
+        var milan := "MILAN  %d s" % seconds if seconds > 0 else "MILAN"
+        rows.append({"word":milan,"arm":2,"n":a.tows,"max":a.tows_max,"look":0,"fill":0.0})
         if not crates.is_empty():
             rows.append(crates)
     if card:
@@ -597,7 +637,7 @@ func refresh_selection(rigs: Dictionary):
             overlay.set_anchors_preset(Control.PRESET_CENTER_TOP)
             overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
             overlay.offset_top = 54
-        overlay.text = TITLE+"   |   "+rows[0].word+"   |   "+rows[1].word+"   |   "+rows[2].word
+        overlay.text = TITLE+"   |   "+rows[0].word+"   |   "+rows[1].word+"   |   "+rows[2].word+"  %d/%d"%[rows[2].n,rows[2].max]
         if rows.size()>3:
             overlay.text += "   |   "+str(rows[3].word)+"  %d/%d"%[rows[3].get("n",0),rows[3].get("max",0)]
         overlay.show()
