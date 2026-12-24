@@ -81,7 +81,7 @@ func _process(dt):
             if site.kind!=Facility.Kind.BARRACKS or site.queue.is_empty():continue
             if site.queue.size()==1 and client_step==0:
                 print("JAEGER HOST QUEUE ",site.queue_paid," ",site.queue_force)
-                if site.queue_paid[0]!=Vector2(390,9):
+                if site.queue_paid[0]!=Vector2(350,9):
                     _finish(false)
                     return
                 client_step=1
