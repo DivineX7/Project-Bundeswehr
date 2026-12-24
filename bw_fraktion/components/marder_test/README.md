@@ -14,7 +14,7 @@ Version 0.3.5 shows Bundeswehr as the western faction in the sandbox deployment 
 
 ## Bedienung
 
-Bei Einzelauswahl zeigt die Fahrzeugkarte für 20 mm und MG3 die geladene Munition plus Reserve. Bei MILAN steht der Restbestand vor dem Schrägstrich und die Kapazität dahinter. Wenn die Karte fehlt, erscheint eine kompakte Ersatzanzeige. Die Ketten und Rollen bewegen sich je Seite abhängig von Weg und Drehung. Die Heckklappe reagiert auf Ein- und Aussteigen und schließt bei Fahrt.
+Bei Einzelauswahl zeigt die Fahrzeugkarte für 20 mm und MG3 die geladene Munition plus Reserve. Drei Plätze zeigen den MILAN-Vorrat. Beim Nachladen steht die Restzeit in Sekunden neben MILAN und über dem eigenen Marder. Die 20-mm-Kanone kann währenddessen weiterfeuern. Wenn die Karte fehlt, erscheint eine kompakte Ersatzanzeige. Die Ketten und Rollen bewegen sich je Seite abhängig von Weg und Drehung. Die Heckklappe reagiert auf Ein- und Aussteigen und schließt bei Fahrt.
 
 ## Fahrgeräusche
 

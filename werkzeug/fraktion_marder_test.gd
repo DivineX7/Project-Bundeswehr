@@ -19,6 +19,36 @@ func vehicle(g,kind,side):
     v.setup(g,kind,side,Vector3.ZERO,Vector3.FORWARD)
     return v
 
+func check_milan(session,cmd,v):
+    # Headless play hides the dossier on the next frame.
+    var panel=cmd._dossier
+    cmd.select_units([],[v],false)
+    panel._gather()
+    panel.show()
+    panel._hull_card.show()
+    panel._refresh_hull()
+    expect(v.hull_ammo.tows==2 and is_equal_approx(v._tow_t,56.25),"MILAN launch timer")
+    for state in [[2,v._tow_t,57],[2,12.5,13],[1,0.01,1],[1,0.0,0],[0,56.25,0],[3,0.0,0]]:
+        v._tow_t=state[1]
+        v.hull_ammo.tows=state[0]
+        UnitWord.tick(cmd,0.3)
+        session.hud.refresh_milan_marks(session.vehicle._rigs,UnitWord.marks,cmd)
+        panel._refresh_hull()
+        var rows=panel._hull_card.vm.get("arms",[])
+        var row=rows[2] if rows.size()>=3 else {}
+        var seconds=state[2]
+        var label="MILAN  %d s" % seconds if seconds else "MILAN"
+        var mark=UnitWord.marks.get(v.get_instance_id())
+        expect(row.get("word")==label and row.get("arm")==2 and row.get("n")==state[0] and row.get("max")==3,
+            "expected %s with %d/3 missiles, got %s" % [label,state[0],row])
+        expect((mark[1] if mark else "")==("RELOADING %d s" % seconds if seconds else ""),"MILAN world label")
+        expect(v.hull_ammo.tows==state[0] and v._tow_t==state[1],"HUD preserves MILAN state")
+    panel._hull_card.hide()
+    v._tow_t=4.5
+    session.hud.refresh_selection(session.vehicle._rigs)
+    var overlay=session.hud.overlay
+    expect(is_instance_valid(overlay) and "MILAN  5 s  3/3" in overlay.text,"MILAN fallback countdown")
+
 func check(api):
     var g=api.get_game()
     var bw=api.get_se().get_node("Mod_bw_fraktion")
@@ -94,10 +124,11 @@ func check(api):
     v._ifv_fire(origin+Vector3.FORWARD*111)
     v._fire_tow(origin+Vector3.FORWARD*181)
     expect(v._mg_rounds==shots and v.tows_fired==missiles,"out of range")
-    v._ifv_fire(origin+Vector3.FORWARD*110)
     v._fire_tow(origin+Vector3.FORWARD*180)
+    v._ifv_fire(origin+Vector3.FORWARD*110)
     print("MARDER boundary shots ",v._mg_rounds-shots," missiles ",v.tows_fired-missiles," cooldowns ",v._mg_cd," ",v._tow_t)
-    expect(v._mg_rounds==shots+1 and v.tows_fired==missiles+1,"maximum range")
+    expect(v._mg_rounds==shots+1 and v.tows_fired==missiles+1,"20 mm at maximum range during MILAN reload")
+    check_milan(bw.active,cmd,v)
     blue.queue_free()
     print("MARDER checks complete, failures ",failures)
     get_tree().quit(0 if failures==0 else 1)

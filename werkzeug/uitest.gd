@@ -30,6 +30,8 @@ class Rocket extends CannonShell:
 class Vehicle extends Node3D:
     enum Kind {BRADLEY=9}
     const RICOCHET_BLEED = 0.1
+    var force := 0
+    var net_puppet := false
     var _tow_t := 0.0
     var tows_fired := 0
     var hull_ammo
@@ -77,6 +79,8 @@ class Tray extends Control:
     var _spans := [Vector2(22,175),Vector2(231,67)]
 class Game extends Control:
     var team := 0
+    var force := 0
+    var spectating := false
     var sandbox
     var side := 0
     var cfg = self
@@ -93,13 +97,87 @@ class Game extends Control:
     var _unit_marks = self
     var _baked_for := 1.0
 
+func check_milan(types: String):
+    # The faction uses its own Marder and HUD, separate from the legacy mod.
+    var folder := ProjectSettings.globalize_path("res://../bw_fraktion/")
+    var model := GDScript.new()
+    model.source_code = FileAccess.get_file_as_string(folder.path_join("marder.gd")).replace("extends RefCounted",types)
+    assert(model.reload()==OK)
+    var display := GDScript.new()
+    display.source_code = FileAccess.get_file_as_string(folder.path_join("components/marder_test/display.gd")) + """
+class HullReadout:
+    static func guns(v): return {"tow":v._tow_t}
+"""
+    assert(display.reload()==OK)
+    var hud = display.new()
+    var cmd := Game.new()
+    root.add_child(cmd)
+    hud.game = cmd
+    var card := Card.new()
+    cmd.add_child(card)
+    card.add_child(card._image)
+    cmd._hull_card = card
+    var v = model.Marder.new()
+    cmd.add_child(v)
+    v.add_child(v._mg)
+    v.add_child(v._mg_muzzle)
+    var a := Ammo.new()
+    v.hull_ammo = a
+    var id = v.get_instance_id()
+    var rigs = {id:{"source":v,"tuned":true}}
+    var marks := {}
+    cmd._hulls = [v]
+    cmd.selected_vehicles = [v]
+    model.new().tune_store(rigs[id])
+    assert(a.tows==3 and a.tows_max==3)
+    v._fire_tow(Vector3.FORWARD*95)
+    a.tows -= 1
+    assert(v._tow_t==56.25)
+    hud.refresh_milan_marks(rigs,marks,cmd)
+    assert(marks[id][0].get_ref()==v and marks[id][1]=="RELOADING 57 s")
+    v._ifv_fire(Vector3.FORWARD*95)
+    assert(v._mg_rounds==1 and v._mg_belt==29 and v._tow_t==56.25 and a.tows==2)
+    for state in [[2,56.25,57],[2,12.5,13],[1,0.01,1],[1,0.0,0],[0,56.25,0],[3,0.0,0]]:
+        a.tows = state[0]
+        v._tow_t = state[1]
+        hud.refresh_selection(rigs)
+        hud.refresh_milan_marks(rigs,marks,cmd)
+        var row = card.vm.arms[2]
+        var seconds = state[2]
+        assert(row.arm==2 and row.n==state[0] and row.max==3 and row.look==0 and row.fill==0.0)
+        assert(row.word==("MILAN  %d s" % seconds if seconds else "MILAN"))
+        assert(marks.has(id)==(seconds>0))
+        if seconds:assert(marks[id][1]=="RELOADING %d s" % seconds and marks[id][2]==0.0)
+        assert(v._tow_t==state[1] and a.tows==state[0] and not card.vm.arms[0].changing)
+    v._tow_t = 4.5
+    card.hide()
+    hud.refresh_selection(rigs)
+    assert("MILAN  5 s  3/3" in hud.overlay.text)
+    hud.refresh_milan_marks(rigs,marks,cmd)
+    marks[id] = [weakref(v),"NO LINE",1.0]
+    hud.refresh_milan_marks(rigs,marks,cmd)
+    assert(marks[id][1]=="NO LINE")
+    marks.clear()
+    v.team = 1
+    hud.refresh_milan_marks(rigs,marks,cmd)
+    assert(marks.is_empty())
+    v.team = 0
+    hud.refresh_milan_marks(rigs,marks,cmd)
+    assert(marks.has(id))
+    hud.refresh_milan_marks({},marks,null)
+    assert(marks.is_empty())
+    hud.restore()
+    cmd.free()
+
 func _initialize(): call_deferred("run")
 func run():
     var folder := OS.get_cmdline_user_args()[0]
     var src := FileAccess.get_file_as_string(folder.path_join("balance.gd"))
     var stub = load("res://koax_test.gd").STUB
     var script := GDScript.new()
-    script.source_code = src.replace("extends RefCounted","extends RefCounted\n"+TYPES+stub.substr(stub.find("class Target")).indent("    ")+"\n")
+    var types = "extends RefCounted\n"+TYPES+stub.substr(stub.find("class Target")).indent("    ")+"\n"
+    check_milan(types)
+    script.source_code = src.replace("extends RefCounted",types)
     assert(script.reload()==OK)
     var b = script.new()
     b.pricing(true)
