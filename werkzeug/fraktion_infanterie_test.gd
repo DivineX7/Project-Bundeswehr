@@ -98,6 +98,12 @@ func check_cards(session):
         bar._select_category(RtsSidebar.CAT_VEHICLES)
         await get_tree().create_timer(0.5).timeout
         expect(u.pictures.is_empty(),"infantry art leaked into vehicle tab")
+        var jet = CommandLayer.Tool.SU35
+        expect(not bar._cards.has(jet) and not game.command.tool_available(jet),"gun strike in vehicle shop")
+        expect(not game.command.ring_items().any(func(item):return item.get("tool")==jet),"gun strike in command ring")
+        expect(jet not in session.catalog.ai and not session.catalog.prices.has(jet),"gun strike in AI or prices")
+        game.command._begin_jet()
+        expect(not game.command.jet_aiming(),"gun strike shortcut")
 
 func check_start_mg(session):
     var u = session.uniform

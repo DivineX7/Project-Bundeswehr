@@ -24,6 +24,9 @@ class Deployment extends Sandbox:
     var bw_sides := []
     var bw_host=false
 
+    func _on_jet_card() -> void:
+        if side not in bw_sides:super._on_jet_card()
+
     func start() -> void:
         # Starting an entirely empty field reloads the client's map while
         # the host rebuilds cover in place. Deploy the chosen armies at

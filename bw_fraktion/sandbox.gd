@@ -395,18 +395,16 @@ func deployment(g):
     _restore_cards(keep)
 
 var jet_chip
-var jet_label
+var jet_visible := false
 func _jet(chip,own):
     if is_instance_valid(jet_chip) and (chip!=jet_chip or not own):
-        if jet_chip.get("word")=="TORNADO":
-            jet_chip.word=jet_label
-            jet_chip.queue_redraw()
+        jet_chip.visible=jet_visible
         jet_chip=null
-    if own and is_instance_valid(chip) and chip.get("word") is String and chip.word!="TORNADO":
+    if not own or not is_instance_valid(chip):return
+    if chip!=jet_chip or chip.visible:
         jet_chip=chip
-        jet_label=chip.word
-        chip.word="TORNADO"
-        chip.queue_redraw()
+        jet_visible=chip.visible
+        chip.hide()
 
 func _tray_rocket(tray,own):
     if tray._cards.is_empty():return

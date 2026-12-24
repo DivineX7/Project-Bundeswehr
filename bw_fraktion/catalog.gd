@@ -10,19 +10,19 @@ const PRICES := {
     T.GRAD:1000, T.APC:227, T.ARTILLERY:1200, T.TRUCK:135, T.HIND:1552, T.AMMO_TRUCK:308,
     T.LEOPARD:1220, T.BRADLEY:750, T.AIRSTRIKE:2000, T.SAM:400, T.BRIDGE_TANK:240,
     T.BLACKHAWK:1287, T.MAXXPRO:440, T.STRYKER:490, T.EXCAVATOR:320,
-    T.SU35:900, T.JDAM:1500, T.MINE_DROP:2000, T.NAPALM:2000, T.NUKE:15000,
+    T.JDAM:1500, T.MINE_DROP:2000, T.NAPALM:2000, T.NUKE:15000,
     # The AI can price individual roles before selecting a squad card.
     T.RIFLEMAN:34, T.GUNNER:45, T.MEDIC:42, T.MARKSMAN:62, T.DRONE:102,
     T.MORTAR:125, T.ROCKET:56, T.ENGINEER:45, T.MANPADS:140, T.ATGM:700, T.RECON:300
 }
-const FIXED := [T.GRAD,T.BRADLEY,T.TRUCK,T.AMMO_TRUCK,T.SQ_ATGM,T.ATGM,T.SU35,T.JDAM,T.NAPALM,T.NUKE]
+const FIXED := [T.GRAD,T.BRADLEY,T.TRUCK,T.AMMO_TRUCK,T.SQ_ATGM,T.ATGM,T.JDAM,T.NAPALM,T.NUKE]
 
 const SHOP := [
     T.MEDEVAC,T.SQ_RIFLES,T.SQ_MG,T.SQ_AT,T.SQ_RECON,T.SQ_SAPPERS,T.SQ_MANPADS,
     T.SQ_MORTARS,T.SQ_SNIPERS,T.SQ_ATGM,T.SQ_SUPPORT,T.SQ_SF,
     T.APC,T.ARTILLERY,T.GRAD,T.TRUCK,T.HIND,T.AMMO_TRUCK,T.LEOPARD,T.BRADLEY,T.AIRSTRIKE,
     T.SAM,T.BRIDGE_TANK,T.BLACKHAWK,T.MAXXPRO,T.STRYKER,T.EXCAVATOR,
-    T.SU35,T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
+    T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
 ]
 const AI := [
     T.RIFLEMAN,T.GUNNER,T.MEDIC,T.MARKSMAN,T.DRONE,T.MORTAR,T.ROCKET,T.ENGINEER,
@@ -30,7 +30,7 @@ const AI := [
     T.SQ_SAPPERS,T.SQ_MANPADS,T.SQ_MORTARS,T.SQ_SNIPERS,T.SQ_ATGM,T.SQ_SUPPORT,T.SQ_SF,
     T.APC,T.ARTILLERY,T.GRAD,T.TRUCK,T.HIND,T.AMMO_TRUCK,T.LEOPARD,T.BRADLEY,T.AIRSTRIKE,
     T.SAM,T.BRIDGE_TANK,T.BLACKHAWK,T.MAXXPRO,T.STRYKER,T.EXCAVATOR,
-    T.SU35,T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
+    T.JDAM,T.MINE_DROP,T.NAPALM,T.NUKE
 ]
 
 var sides := []
@@ -95,6 +95,14 @@ func restore_orders(changed):
 
 class Prices extends SupplyNet:
     var bw
+    func jets_ready(team:int) -> int:
+        if bw and team in bw.sides:return 0
+        return super.jets_ready(team)
+
+    func take_jet(team:int) -> bool:
+        if bw and team in bw.sides:return false
+        return super.take_jet(team)
+
     func cancel_unit(team:int,t:int) -> Vector2:
         if not bw or not bw.filters(team,t):return super.cancel_unit(team,t)
         var changed=bw.hide_orders(team,t)
@@ -157,10 +165,21 @@ class Shop extends CommandLayer:
         if bw and team in bw.sides and t==Tool.GRAD:return Vehicle.Kind.GRAD
         return super.tool_hull(t)
 
+    # SU35 is the native gun strike on both sides. Support actions can
+    # bypass unit_tool() and enter targeting directly from a shortcut.
+    func _excluded(t:int) -> bool:
+        return bw and team in bw.sides and (t==Tool.SU35 or (unit_tool(t) and t not in bw.shop))
+
     func tool_available(t:int) -> bool:
         if bw and team in bw.sides and t==Tool.GRAD:return t in bw.shop
-        if bw and team in bw.sides and unit_tool(t) and t not in bw.shop:return false
+        if _excluded(t):return false
         return super.tool_available(t)
+
+    func _begin_jet() -> void:
+        if not _excluded(Tool.SU35):super._begin_jet()
+
+    func _commit_jet(at:Vector3) -> void:
+        if not _excluded(Tool.SU35):super._commit_jet(at)
 
     func ring_items() -> Array:
         var items=super.ring_items()
@@ -170,6 +189,7 @@ class Shop extends CommandLayer:
         var by_tool={}
         var result=[]
         for item in items:
+            if item.get("tool")==T.SU35:continue
             if item.cat<2:result.append(item)
             else:by_tool[item.tool]=item
         for t in bw.shop:
@@ -184,7 +204,7 @@ class Shop extends CommandLayer:
         return result
 
     func _buy_unit_now(t:int,play_ring_sound:bool,below:bool) -> bool:
-        if bw and team in bw.sides and unit_tool(t) and t not in bw.shop:return false
+        if _excluded(t):return false
         return super._buy_unit_now(t,play_ring_sound,below)
 
 class Procurement extends RtsCommander:

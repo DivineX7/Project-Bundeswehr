@@ -257,6 +257,10 @@ func check():
             tow_counts[v.team] += 1
     print("PLAN ",root.sandbox.counts)
     var ok = wiesel == [2,1] and marder == [1,2] and tow_counts == [1,1]
+    var jet = game.sandbox.get("_jet_card")
+    if is_instance_valid(jet) and jet.visible:
+        print("SANDBOX gun strike card still visible")
+        ok=false
     ok=ok and check_squads(game,root.active.barracks_cards)
     if game.sandbox.general:
         for side in game.sandbox.general.sides.values():

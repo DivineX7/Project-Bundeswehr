@@ -39,15 +39,14 @@ func _process(delta):
         var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) and game.west(cmd.team) else null
         var grid = bar.get("_grid") if is_instance_valid(bar) else null
         _scan(grid.get_children() if is_instance_valid(grid) else [])
-    # The sidebar can reset the picture and label independently on update_view.
+    # The sidebar can reset either picture independently on update_view.
     for tile in cards:
         if not is_instance_valid(tile): continue
         var old = cards[tile]
-        if tile.tool != old.tool or tile.label not in [old.label, old.title]: continue
+        if tile.tool != old.tool or tile.label != old.label: continue
         var pic = tile.get("_image")
-        if tile.label == old.title and tile.texture == icon and (not pic is TextureRect or pic.texture == icon):
+        if tile.texture == icon and (not pic is TextureRect or pic.texture == icon):
             continue
-        tile.label = old.title
         tile.texture = icon
         if pic is TextureRect: pic.texture = icon
         _redraw(tile)
@@ -60,9 +59,7 @@ func _scan(tiles):
     for tile in cards.keys():
         var old = cards[tile]
         if is_instance_valid(tile):
-            var same = tile.tool == old.tool and tile.label in [old.label, old.title]
-            if same and tile in tiles: continue
-            if same: tile.label = old.label
+            if tile.tool == old.tool and tile.label == old.label and tile in tiles: continue
             if tile.texture == icon: tile.texture = old.texture
             var pic = tile.get("_image")
             if pic is TextureRect and pic.texture == icon: pic.texture = old.picture
@@ -71,14 +68,12 @@ func _scan(tiles):
     for tile in tiles:
         if cards.has(tile) or not tile is Control or not tile.get("label") is String: continue
         var title = tile.label.strip_edges().to_upper()
-        var gun_strike = title in ["A-10 STRIKE", "A10 STRIKE"]
-        if not gun_strike and title not in ["AIR STRIKE", "MINE DROP", "NAPALM"]: continue
+        if title not in ["AIR STRIKE", "MINE DROP", "NAPALM"]: continue
         if not "texture" in tile: continue
         var pic = tile.get("_image")
         cards[tile] = {
             "tool": tile.tool, "label": tile.label, "texture": tile.texture,
-            "picture": pic.texture if pic is TextureRect else null,
-            "title": "GUN STRIKE" if gun_strike else tile.label
+            "picture": pic.texture if pic is TextureRect else null
         }
 
 func _added(node: Node):

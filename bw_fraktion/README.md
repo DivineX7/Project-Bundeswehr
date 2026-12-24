@@ -128,10 +128,9 @@ The Bundeswehr uses existing vehicle slots and models from `components`. Each ca
 | M119 Howitzer | PzH 2000 |
 | AH-64 Gunship | Tiger UHT |
 | UH-60 | NH90 TTH |
-| A-10 Strike | Tornado IDS |
 | Additional rocket launcher | MARS |
 
-Models, animations and card images follow the selected side. The Zetros replaces enclosed supply trucks. The Ammo Truck uses the Fuchs model and its own card image while retaining its resupply role. The Leopard 2A7V, Gepard and Digger receive Bundeswehr camouflage. Air support retains its mission types and uses the Tornado for conventional missions.
+Models, animations and card images follow the selected side. The Zetros replaces enclosed supply trucks. The Ammo Truck uses the Fuchs model and its own card image while retaining its resupply role. The Leopard 2A7V, Gepard and Digger receive Bundeswehr camouflage. The Bundeswehr has no gun strike in RTS or Sandbox. Air Strike, Mine Drop and Napalm still use the Tornado.
 
 MARS uses the existing GRAD rocket artillery slot and costs 1,000 resources in RTS. Standard factory prerequisites apply. Both players and the AI can order MARS. The game's AI decides when to buy it.
 
