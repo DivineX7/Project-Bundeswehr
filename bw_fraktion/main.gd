@@ -236,6 +236,7 @@ func _remove_menu():
 func _release_cards():
     if is_instance_valid(reloaded_cards):
         reloaded_cards._bind_dossier(null)
+        reloaded_cards._bind_marks(null)
         reloaded_cards.queue_free()
     reloaded_cards=null
 
@@ -293,6 +294,9 @@ func _process(delta):
         return
     if active and (current_cfg!=g.cfg or g.match_over or _conflict() or mp_active!=online):
         _stop()
+    var session=active if active else reloaded_cards
+    if session and session.wiesel and not UnitWord.marks.is_empty():
+        session.wiesel.refresh_tow_marks(UnitWord.marks)
     if online:
         _network_match(g,delta)
         return

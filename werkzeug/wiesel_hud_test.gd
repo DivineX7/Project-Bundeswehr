@@ -24,6 +24,8 @@ class Hull extends Node:
     var stow_max = 370
     var _mg_belt = 30
     var _mg_reload = 0.0
+    var seconds = 0
+    func tow_reload_seconds(): return seconds
     func belt_size(_kind): return 30
 
 class Remote:
@@ -79,7 +81,26 @@ func check():
             var updates = panel.updates
             wiesel.tick(1.0 / 60)
             assert(panel.updates == updates)
-        if not tow:
+        var key = hull.get_instance_id()
+        var marks = {key:[weakref(hull), "OUT OF AMMO", 12.0]}
+        hull.tows = 3
+        hull.seconds = 13
+        wiesel.refresh_tow_marks(marks)
+        if tow:
+            assert(marks[key][1] == "RELOADING 13 s")
+            wiesel.tick(0.01)
+            assert(panel.vm.arms[0].word == "TOW  13 s" and panel.vm.arms[0].n == 3)
+            hull.seconds = 1
+            wiesel.refresh_tow_marks(marks)
+            assert(marks[key][1] == "RELOADING 1 s")
+            hull.seconds = 0
+            wiesel.refresh_tow_marks(marks)
+            assert(not marks.has(key))
+            marks[key] = [weakref(hull), "NO LINE", 12.0]
+            wiesel.refresh_tow_marks(marks)
+            assert(marks[key][1] == "NO LINE")
+        else:
+            assert(marks[key][1] == "OUT OF AMMO")
             # A native snapshot can round reserve up to a whole magazine.
             hull._mg_belt = 30
             hull.stow = 390

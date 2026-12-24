@@ -60,7 +60,8 @@ func check_card(v, title, expected=null):
     var row=arms[0]
     if title=="Wiesel 1 TOW":
         print("CLIENT HUD ",title," ",row)
-        return row.word=="TOW" and row.n==v.hull_ammo.tows and row.max==4 and v._mg_belt==0
+        var label="TOW  %d s" % expected if expected else "TOW"
+        return row.word==label and row.n==v.hull_ammo.tows and row.max==4 and v._mg_belt==0
     var word="20 mm  %d + %d" % [expected[0],expected[1]]
     if row.word!=word or row.arm!=1 or row.changing!=expected[2]:return false
     if not is_equal_approx(row.frac,expected[0]/30.0):return false
@@ -71,10 +72,14 @@ func host_ammo(mk,tow):
     # Keep automatic targeting and depot service out of the controlled steps.
     mk.process_mode=Node.PROCESS_MODE_DISABLED
     mk.hull_ammo.auto=false
+    tow.process_mode=Node.PROCESS_MODE_DISABLED
+    tow.hull_ammo.auto=false
     for i in MK_STATES.size():
         var state=MK_STATES[i]
         if i==1:
             tow.hull_ammo.tows=2
+            tow._tow_t=12.5
+            if tow.tow_reload_seconds()!=13:return false
             mk._ifv_fire(mk.global_position+Vector3.FORWARD*50.0)
         elif i>1:
             mk._mg_belt=state[0]
@@ -98,7 +103,7 @@ func client_ammo(mk,tow):
         if not matched:
             print("Wrong MK20 state ",i," expected ",MK_STATES[i]," got ",game.command._dossier._hull_card.vm.get("arms"))
             return false
-    return tow.hull_ammo.tows==2 and check_card(tow,"Wiesel 1 TOW")
+    return tow.hull_ammo.tows==2 and check_card(tow,"Wiesel 1 TOW",13)
 
 func _process(dt):
     if not net or finished:return

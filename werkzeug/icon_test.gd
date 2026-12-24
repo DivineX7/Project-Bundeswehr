@@ -11,6 +11,7 @@ const ART = {"fuchs":"Fuchs.png","patria":"Patria.png","dingo":"Dingo.png",
 const MENU = {14:"fuchs",64:"patria",63:"dingo",52:"nh90",18:"pzh2000_test",23:"tiger"}
 const EXTRA_ART = ["dingo/DingoMark.png","fuchs/FuchsMark.png","fuchs/FuchsAmmo.png",
     "marder_test/Marder-Icon.png","marder_test/Leopard-Icon.png","marder_test/Marder-Mark.png",
+    "bw_fraktion/components/wiesel/MK20-Mark.png","bw_fraktion/components/wiesel/TOW-Mark.png",
     "patria/Patria-Side.png","pzh2000_test/PzH2000-Mark.png","tiger/Tiger-Mark.png","zetros/ZetrosMark.png"]
 
 func check_art(folder,known):

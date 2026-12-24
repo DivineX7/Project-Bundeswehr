@@ -35,11 +35,11 @@ func _process(_delta):
     if d._hull_card.vm.get("id") == selected.get_instance_id():
         refreshes += 1
 
-func spawn_bradley():
+func spawn_bradley(team=0, at=Vector3.ZERO):
     var v = Vehicle.new()
     v.process_mode = Node.PROCESS_MODE_DISABLED
     game.add_child(v)
-    v.setup(game, Vehicle.Kind.BRADLEY, 0, Vector3.ZERO, Vector3.FORWARD)
+    v.setup(game, Vehicle.Kind.BRADLEY, team, at, Vector3.FORWARD)
     game.vehicles.append(v)
     return v
 
@@ -55,13 +55,71 @@ func check_tow(v):
     var missiles = v.tows_fired
     v._fire_tow(target)
     print("TOW fired ", v.tows_fired - missiles, " cannon ", v._mg_rounds - rounds, " remaining ", ammo.tows)
-    return v.tows_fired == missiles + 1 and ammo.tows == 3 and v._mg_rounds == rounds
+    return v.tows_fired == missiles + 1 and ammo.tows == 3 and v._mg_rounds == rounds and v.tow_reload_seconds() == 45
+
+func check_tow_status(cmd, v):
+    # Give the native order feedback a real enemy target, then let the
+    # faction tick correct the world label and the selected card together.
+    var enemy = spawn_bradley(1, Vector3.FORWARD * 95.0)
+    v.attack_hull = enemy
+    var id = v.get_instance_id()
+    var ok = true
+    for state in [[3,12.5,"RELOADING 13 s","TOW  13 s"], [1,0.01,"RELOADING 1 s","TOW  1 s"],
+            [1,0.0,"","TOW"], [0,45.0,"OUT OF AMMO","TOW"], [4,0.0,"","TOW"]]:
+        v.hull_ammo.tows = state[0]
+        v._tow_t = state[1]
+        UnitWord.tick(cmd, 0.3)
+        await get_tree().process_frame
+        var mark = UnitWord.marks.get(id)
+        var word = mark[1] if mark else ""
+        var row = cmd._dossier._hull_card.vm.arms[0]
+        if word != state[2] or row.word != state[3] or row.n != state[0] or row.max != 4 or v._tow_t != state[1]:
+            print("Wrong TOW status ", state, " got ", word, " ", row)
+            ok = false
+    v.attack_hull = null
+    UnitWord.tick(cmd, 0.3)
+    game.vehicles.erase(enemy)
+    enemy.queue_free()
+    return ok
+
+func check_markers(cmd, pairs):
+    var hud = cmd._unit_marks
+    var silhouettes = bw.active.wiesel.marks
+    for scale in [1.0, 1.5]:
+        hud._refresh(true)
+        hud._sync()
+        hud._bake(scale)
+        var painter = hud._vp.get_child(0)
+        var rects = []
+        for id in pairs:
+            var fig = &"bradley" if id == "marder" else StringName(id)
+            for v in pairs[id]:
+                var entry = hud.entry_of(v)
+                if entry.get("fig") != fig or hud._nodes[entry.id].e.fig != fig:
+                    print("Wrong vehicle marker ", id, " ", entry)
+                    return false
+            var key = UnitMarks.fig_key(Faction.Kind.BLUE, fig, Vehicle.Kind.BRADLEY)
+            var texture = UnitFigures.texture(Faction.Kind.BLUE, fig, Vehicle.Kind.BRADLEY)
+            if not texture or not painter.cells.has(key) or not painter.figs.has(key):return false
+            if id == "marder":
+                if texture in silhouettes.values():return false
+            elif texture != silhouettes[id]:return false
+            var rect = painter.cells[key]
+            if not Rect2(Vector2.ZERO,hud._vp.size).encloses(rect):return false
+            for other in rects:
+                if rect.intersects(other):return false
+            rects.append(rect)
+        print("Wiesel and Marder markers ",scale," ",rects)
+    return true
 
 func check_selection(cmd, pairs):
     pairs["marder"] = [spawn_bradley(), spawn_bradley()]
     for marder in pairs.marder:
         bw.active._fit(marder)
         if not marder.crates or marder.crates.stock != 4:return false
+    if not check_markers(cmd, pairs):
+        print("Wiesel marker check failed")
+        return false
     var marks = cmd._unit_marks
     marks._refresh(true)
     marks._sync()
@@ -94,8 +152,12 @@ func check_selection(cmd, pairs):
 func check_reload(cmd, v):
     se.unload_mod("bw_fraktion")
     await get_tree().process_frame
+    for id in ["bw_wiesel_mk20","bw_wiesel_tow"]:
+        if UnitFigures._tex.has("%d|%s|%d" % [Faction.Kind.BLUE,id,Vehicle.Kind.BRADLEY]):return false
     se._load_single_mod(se.mods.bw_fraktion)
     await get_tree().process_frame
+    cmd._unit_marks._refresh(true)
+    if cmd._unit_marks.entry_of(v).get("fig") != &"bw_wiesel_tow":return false
     var d = cmd._dossier
     cmd.select_units([], [v], false)
     d._gather()
@@ -171,6 +233,8 @@ func check():
             ok = false
         if tow and not check_tow(v):
             print("Wrong TOW armament")
+            ok = false
+        if tow and not await check_tow_status(cmd, v):
             ok = false
         var other = spawn_bradley()
         if not bw.active.wiesel.registry.configure(id, other):ok = false
