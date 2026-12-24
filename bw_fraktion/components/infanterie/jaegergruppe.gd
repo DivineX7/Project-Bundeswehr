@@ -2,7 +2,7 @@ extends RefCounted
 
 const ID = "bw_jaegergruppe"
 const TITLE = "Jägergruppe"
-const PRICE = 390
+const PRICE = 350
 const NOTE = "5 × G36 · MG3 · G28 · Panzerfaust 3 · Sanitäter"
 const K = SoldierClass.Kind
 const T = CommandLayer.Tool
