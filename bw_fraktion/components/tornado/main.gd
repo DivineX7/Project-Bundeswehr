@@ -3,58 +3,6 @@ extends Node
 const AIRFRAME = "res://Assets/Vehicles/A10/a10.scn"
 var template: Node3D
 var replacements := {}
-var api
-var game
-var icon: Texture2D
-var cards := {}
-var scan_delay := 0.0
-
-func _process(delta):
-    if not icon: return
-    scan_delay -= delta
-    if scan_delay <= 0:
-        scan_delay = 0.1
-        var scene = api.get_game()
-        var cmd = scene.get("command") if is_instance_valid(scene) else null
-        var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) and game.west(cmd.team) else null
-        var grid = bar.get("_grid") if is_instance_valid(bar) else null
-        _scan(grid.get_children() if is_instance_valid(grid) else [])
-    # The sidebar can reset either picture independently on update_view.
-    for tile in cards:
-        if not is_instance_valid(tile): continue
-        var old = cards[tile]
-        if tile.tool != old.tool or tile.label != old.label: continue
-        var pic = tile.get("_image")
-        if tile.texture == icon and (not pic is TextureRect or pic.texture == icon):
-            continue
-        tile.texture = icon
-        if pic is TextureRect: pic.texture = icon
-        _redraw(tile)
-
-func _redraw(tile):
-    if tile.get("_face") is CanvasItem: tile._face.queue_redraw()
-    tile.queue_redraw()
-
-func _scan(tiles):
-    for tile in cards.keys():
-        var old = cards[tile]
-        if is_instance_valid(tile):
-            if tile.tool == old.tool and tile.label == old.label and tile in tiles: continue
-            if tile.texture == icon: tile.texture = old.texture
-            var pic = tile.get("_image")
-            if pic is TextureRect and pic.texture == icon: pic.texture = old.picture
-            _redraw(tile)
-        cards.erase(tile)
-    for tile in tiles:
-        if cards.has(tile) or not tile is Control or not tile.get("label") is String: continue
-        var title = tile.label.strip_edges().to_upper()
-        if title not in ["AIR STRIKE", "MINE DROP", "NAPALM"]: continue
-        if not "texture" in tile: continue
-        var pic = tile.get("_image")
-        cards[tile] = {
-            "tool": tile.tool, "label": tile.label, "texture": tile.texture,
-            "picture": pic.texture if pic is TextureRect else null
-        }
 
 func _dress(plane):
     if not is_instance_valid(plane) or not plane.is_inside_tree() or not template:

@@ -9,6 +9,7 @@ class Hull extends CharacterBody3D:
     func _corridor_clear(_a,_b): return clear
     var launcher := Gun.new()
     var dead := false
+    var hold_fire := false
     var tracks_dead := false
     var fuel_dry := false
     var mobility := 1.0
@@ -122,6 +123,24 @@ func add_box(body):
     var shape=CollisionShape3D.new()
     shape.shape=BoxShape3D.new()
     body.add_child(shape)
+# Faction components run outside the scene tree. Fleet owns their lifecycle.
+func attach_faction(mod,rig):
+    mod._attach(v,rig)
+    mod._sync_marks(game)
+    assert(mod.rigs.has(v.get_instance_id()))
+
+func detach_faction(mod):
+    mod._restore_marks()
+    mod._restore(v.get_instance_id())
+
+func advance(mod,dt):
+    if faction:
+        var r=mod.rigs[v.get_instance_id()]
+        assert(mod._valid(r))
+        mod.step(r,dt,true)
+    else:
+        mod._physics_process(dt)
+
 func run():
     var script=GDScript.new()
     script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+"main.gd").simplify_path())
@@ -141,7 +160,7 @@ func run():
             elapsed+=1.0/hz
         assert(elapsed>0.5 and elapsed<0.8)
         print("Short arc at ",hz," Hz: ",elapsed)
-    root.add_child(mod)
+    if not faction: root.add_child(mod)
     root.add_child(v)
     root.add_child(game)
     var buy = BuyCard.new()
@@ -165,46 +184,66 @@ func run():
     rig._muzzle=tip
     rig._breech=Marker3D.new()
     v.add_child(rig._breech)
-    mod._mod_init(self)
-    mod.figures.settings = game
     game._items.append(game._hull_card)
-    v.set_meta("ctd_d30",true)
-    mod._process(1)
-    assert(mod.rigs.is_empty())
-    v.remove_meta("ctd_d30")
-    assert(game.price_of(1)==800 and game.tool_cost[0]==123)
-    mod._pricing(null)
-    assert(game.price_of(1)==637)
-    game.factor=1.5
-    mod._pricing(game)
-    assert(is_equal_approx(game.price_of(1),800))
-    game.tool_cost[1]=700
-    mod._pricing(null)
-    assert(game.tool_cost[1]==700)
-    game.tool_cost[1]=637
-    game.factor=1.0
-    print("PRICE_OK")
-    v.kind=Hull.Kind.OTHER
-    mod._process(1)
-    assert(mod.rigs.is_empty())
-    v.kind=Hull.Kind.ARTILLERY
-    mod._process(1)
-    assert(mod.photo and mod.photo.get_width()==600)
-    assert(game._hull_card.tex==mod.photo and game._hull_card.vm.photo==mod.photo)
-    assert(east.label=="D-30" and not east.texture)
-    assert(buy.label=="PzH 2000" and buy.texture==mod.photo and buy._image.texture==mod.photo)
-    buy._image.texture=null
-    mod._process(0.001)
-    assert(buy._image.texture==mod.photo)
-    buy.label="M119\nHOWITZER"
-    buy.texture=null
-    buy._image.texture=null
-    mod._process(0.001)
-    assert(buy.label=="PzH 2000" and buy.texture==mod.photo and buy._image.texture==mod.photo)
-    buy.label="M119\nHOWITZER"
-    mod._deployment(game)
-    assert(buy.label=="PzH 2000")
-    assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
+    if faction:
+        mod.api=self
+        mod.figures=Figures.new()
+        mod.artillery_range=load_script("range.gd").new()
+        var bar=preload("res://fleet_cards_fixture.gd").new()
+        var cards=bar.create()
+        mod.mark=bar.load_texture(mod_dir.path_join("PzH2000-Mark.png"))
+        attach_faction(mod,rig)
+        assert(game.price_of(1)==637)
+        bar._cards[buy.tool]=buy
+        cards.shop(bar)
+        var photo=cards.icon(buy.tool)
+        assert(photo.get_width()==600 and buy.texture==photo and buy.label=="PZH 2000")
+        buy._image.texture=null
+        cards.shop(bar)
+        assert(buy._image.texture==photo and not east.texture)
+        cards.selection(game,{v.get_instance_id():v.kind},mod)
+        assert(game._hull_card.vm.name=="PzH 2000" and game._hull_card.vm.photo==photo)
+        cards.clear()
+    else:
+        mod._mod_init(self)
+        mod.figures.settings = game
+        v.set_meta("ctd_d30",true)
+        mod._process(1)
+        assert(mod.rigs.is_empty())
+        v.remove_meta("ctd_d30")
+        assert(game.price_of(1)==800 and game.tool_cost[0]==123)
+        mod._pricing(null)
+        assert(game.price_of(1)==637)
+        game.factor=1.5
+        mod._pricing(game)
+        assert(is_equal_approx(game.price_of(1),800))
+        game.tool_cost[1]=700
+        mod._pricing(null)
+        assert(game.tool_cost[1]==700)
+        game.tool_cost[1]=637
+        game.factor=1.0
+        print("PRICE_OK")
+        v.kind=Hull.Kind.OTHER
+        mod._process(1)
+        assert(mod.rigs.is_empty())
+        v.kind=Hull.Kind.ARTILLERY
+        mod._process(1)
+        assert(mod.photo and mod.photo.get_width()==600)
+        assert(game._hull_card.tex==mod.photo and game._hull_card.vm.photo==mod.photo)
+        assert(east.label=="D-30" and not east.texture)
+        assert(buy.label=="PzH 2000" and buy.texture==mod.photo and buy._image.texture==mod.photo)
+        buy._image.texture=null
+        mod._process(0.001)
+        assert(buy._image.texture==mod.photo)
+        buy.label="M119\nHOWITZER"
+        buy.texture=null
+        buy._image.texture=null
+        mod._process(0.001)
+        assert(buy.label=="PzH 2000" and buy.texture==mod.photo and buy._image.texture==mod.photo)
+        buy.label="M119\nHOWITZER"
+        mod._deployment(game)
+        assert(buy.label=="PzH 2000")
+        assert(game._hull_card.card.name=="PzH 2000" and game._hull_card.vm.name=="Panzerhaubitze 2000")
     var r=mod.rigs.values()[0]
     var limit=350.0 if faction else 650.0
     assert(v.launcher.reach_max()==limit and r.direct_limit==420.0)
@@ -215,17 +254,18 @@ func run():
     assert(v.launcher.rig==rig)
     for d in [59.0,60.0,420.0,421.0,650.0,651.0,limit-1,limit,limit+0.1,limit+1]:
         assert(v.launcher.accepts(d)==(d>=60 and d<=limit))
-    var fixture=preload("res://pzh2000_mock_ctd.gd")
-    var ctd=fixture.ResearchFuze.new()
-    var variant=mod.artillery_range._ctd_variant(ctd.get_script(),fixture)
-    assert(variant!=null)
-    ctd.rounds=7
-    mod.artillery_range._swap(ctd,variant)
-    assert(ctd.rounds==7 and ctd.reach_max()==limit)
-    assert(ctd.accepts(limit) and not ctd.accepts(limit+1))
-    mod.artillery_range._swap(ctd,fixture.ResearchFuze)
-    assert(ctd.reach_max()==420.0 and not ctd.accepts(421))
-    ctd.free()
+    if not faction:
+        var fixture=preload("res://pzh2000_mock_ctd.gd")
+        var ctd=fixture.ResearchFuze.new()
+        var variant=mod.artillery_range._ctd_variant(ctd.get_script(),fixture)
+        assert(variant!=null)
+        ctd.rounds=7
+        mod.artillery_range._swap(ctd,variant)
+        assert(ctd.rounds==7 and ctd.reach_max()==limit)
+        assert(ctd.accepts(limit) and not ctd.accepts(limit+1))
+        mod.artillery_range._swap(ctd,fixture.ResearchFuze)
+        assert(ctd.reach_max()==420.0 and not ctd.accepts(421))
+        ctd.free()
     print("RANGE_OK")
     var figs=mod.figures
     assert(figs.data["0|artillery|12"]==mod.mark and mod.mark.get_width()==256)
@@ -240,28 +280,28 @@ func run():
             if m.name.begins_with("g_cannon_l"):
                 assert(abs((m.global_transform*m.get_aabb()).position.z-r.tip.global_position.z)<0.02)
     v.clear=false
-    mod._physics_process(1.0/60)
+    advance(mod,1.0/60)
     assert(v.position.is_zero_approx())
     v.clear=true
     v.launcher._stance=Gun.Stance.DEPLOYED
-    mod._physics_process(1.0/60)
+    advance(mod,1.0/60)
     assert(r.turret.rotation.y==0)
     v.launcher.target=Vector3(0,0,100)
-    mod._physics_process(1.0/60)
+    advance(mod,1.0/60)
     assert(abs(r.turret.rotation.y)>0 and abs(r.turret.rotation.y)<0.014)
     for i in 300:
-        mod._physics_process(1.0/60)
+        advance(mod,1.0/60)
     assert(r.tip.global_position.z > 7)
     assert(v.position.is_zero_approx())
     v.launcher._stance=Gun.Stance.PACKED
     for i in 60:
-        mod._physics_process(1.0/60)
+        advance(mod,1.0/60)
     assert(abs(r.turret.rotation.y)>2.0 and abs(r.turret.rotation.y)<3.0)
     assert(v.position.z < -1.4)
     print("From rest ",v.position)
     for i in 120:
         v.position.z-=0.04
-        mod._physics_process(1.0/60)
+        advance(mod,1.0/60)
     print("position ",v.position," wheels ",r.wheels.size())
     assert(v.position.z < -9 and not r.wheels[0][0].rotation.is_zero_approx())
     tip.position=Vector3(1,1,-1)
@@ -270,7 +310,7 @@ func run():
     for i in 300:
         mod._pose(r,1.0/60)
     v.launcher.rounds-=1
-    mod._physics_process(0.016)
+    advance(mod,0.016)
     assert((r.tip.global_position-r.rear.global_position).normalized().dot(tip.position.normalized())>0.999)
     assert(r.barrel.position.z>0)
     v.launcher._stance=Gun.Stance.PACKED
@@ -283,12 +323,13 @@ func run():
     await physics_frame
     await physics_frame
     for i in 120:
-        mod._physics_process(1.0/60)
+        advance(mod,1.0/60)
     var gap=v.position.z-wall.position.z
     print("Collision gap ",gap)
     assert(gap>=0.999 and gap<1.1)
     online=true
-    mod._process(1)
+    if faction: detach_faction(mod)
+    else: mod._process(1)
     assert(game.tool_cost[1]==637)
     assert(figs.data["0|artillery|12"]==figs.original and game._baked_for==0.0)
     assert(stock.layers==1 and rig._muzzle==tip and not is_instance_valid(r.body))
@@ -301,7 +342,8 @@ func run():
     native.deploy(0.5)
     v.launcher._reload_left=0.5
     v.launcher.rotation.x=v.launcher._want_heavy_elev
-    mod._process(1)
+    if faction: attach_faction(mod,rig)
+    else: mod._process(1)
     var team=v.launcher.crew
     assert(team!=native and native.men==[null,null])
     var active=mod.rigs[v.get_instance_id()]
@@ -418,7 +460,7 @@ func run():
     assert(auto.shots==0 and auto.contact==null)
     v.eyes=true
     for i in 120:
-        mod._physics_process(1.0/60)
+        advance(mod,1.0/60)
     assert(auto.shots==1)
     man.dead=true
     var enemy=Hull.new()
@@ -429,19 +471,21 @@ func run():
     game.vehicles.append(enemy)
     auto.update(active,0.5)
     assert(auto.contact==enemy)
-    for i in 120: mod._physics_process(1.0/60)
+    for i in 120: advance(mod,1.0/60)
     assert(auto.shots==1)
     for i in int(v.launcher.round_gap()*60):
-        mod._physics_process(1.0/60)
+        advance(mod,1.0/60)
     assert(auto.shots==2 and auto.contact==enemy)
     v.set_meta("direct_control",true)
     auto.update(active,0.1)
     assert(auto.contact==null)
     v.remove_meta("direct_control")
-    v.set_meta("ctd_weapon_off",true)
+    if faction: v.hold_fire=true
+    else: v.set_meta("ctd_weapon_off",true)
     auto.update(active,0.5)
     assert(auto.contact==null)
-    v.remove_meta("ctd_weapon_off")
+    if faction: v.hold_fire=false
+    else: v.remove_meta("ctd_weapon_off")
     v.launcher.rounds=0
     auto.update(active,0.5)
     assert(auto.contact==null)
@@ -457,7 +501,12 @@ func run():
     assert(auto.contact==null)
     v.route_queue.clear()
     print("DIRECT_OK")
-    mod._mod_unload()
+    if faction:
+        detach_faction(mod)
+        mod.template.free()
+        mod.free()
+    else:
+        mod._mod_unload()
     assert(game.tool_cost[1]==637)
     assert(figs.data["0|artillery|12"]==figs.original)
     assert(v.launcher.reach_max()==420.0 and v.launcher.rig==rig)

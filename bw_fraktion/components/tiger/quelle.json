@@ -1,9 +1,0 @@
-{
-  "id": "bundeswehr_tiger",
-  "name": "Bundeswehr - Tiger UHT",
-  "description": "Tiger UHT der Bundeswehr mit Hellfire-Lenkflugkörpern und ungelenkten Raketen.",
-  "version": "0.1.1",
-  "author": "Bundeswehr-Prototyp / rran81",
-  "priority": 160,
-  "entry": "main.gd"
-}

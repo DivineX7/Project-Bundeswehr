@@ -6,9 +6,9 @@ Play as the Bundeswehr on either side in **Skirmish RTS** or **Sandbox**, in sin
 
 1. Close Defilade. Copy the entire `bw_fraktion` folder into `Defilade/mods`. Check that the manifest is at `mods/bw_fraktion/mod.json`.
 2. If you have the older `mods/bundeswehr` folder, you can move it outside `mods` for safekeeping.
-3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.9**. Keep Call to Defilade and any older Bundeswehr mod disabled.
+3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.9**. Keep the older Bundeswehr mod disabled.
 
-The `components` folder contains the models, textures, sounds, scripts and source credits for this mod. Its individual README files describe the original modules. Follow the installation steps above for the faction mod.
+See [Credits and sources](CREDITS.md) for model and audio credits, licenses and modifications. The component notes include details from earlier standalone versions. For installation and current gameplay values, use this guide.
 
 ## Multiplayer
 
@@ -109,7 +109,7 @@ Both variants appear next to the Marder in the vehicle bar. Each requires a supp
 
 The MK20 starts with 30 rounds in the belt and 370 in reserve. In multiplayer, the host sends exact belt and reserve counts and the reload status to the owning team. The card shows the belt first, followed by the reserve.
 
-See the [Wiesel credits](components/wiesel/CREDITS.txt) for model sources and attribution.
+See the [Wiesel credits](CREDITS.md#wiesel-1-mk20) for model sources and attribution.
 
 Both variants share the factory's regular vehicle queue. Each left-click adds one order. Right-click a card to cancel one order for that variant. The factory deducts resources and personnel when you place the order. Cancellation refunds resources and restores personnel up to the current limit. Production pauses if the factory loses supply.
 

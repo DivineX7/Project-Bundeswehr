@@ -51,7 +51,7 @@ func _prepare(source):
 
 func _eligible(v):
     return is_instance_valid(v) and v.is_inside_tree() and not v.get("dead") \
-        and not v.has_meta("ctd_recon") and not v.has_meta("ctd_airframe") and game.matches(v)
+        and game.matches(v)
 
 func _fit_guns(art, door):
     var mounts := []

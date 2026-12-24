@@ -698,8 +698,6 @@ void fragment() {
 """
 
 func _is_gepard(v: Node3D) -> bool:
-    if v.has_meta(&"ctd_shilka"):
-        return false
     var hull := v.get_node_or_null("Model/Sprung/Hull") as MeshInstance3D
     if not hull or not hull.mesh:
         return false

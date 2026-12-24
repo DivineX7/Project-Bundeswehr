@@ -1,6 +1,5 @@
 extends Node
 
-const TITLE = "Patria"
 var api
 var bridge
 var audio_adapter
@@ -13,8 +12,6 @@ func _remove(id):
     rigs.erase(id)
     if is_instance_valid(r.v):
         if audio_adapter and r.get("native",false): audio_adapter.detach(r.v)
-        for key in [&"_bw_patria_title", &"_bw_entry", &"_bw_patria_hmg", &"_bw_patria_hmg_fired"]:
-            if r.v.has_meta(key): r.v.remove_meta(key)
     for m in r.hidden:
         if is_instance_valid(m) and m.layers==0: m.layers = r.hidden[m]
     if is_instance_valid(r.muzzle): r.muzzle.position = r.original
@@ -61,11 +58,6 @@ func _play_shot(db: float, id: int) -> bool:
     return true
 
 func _animate(r,dt):
-    if r.sound_delay>0:
-        r.sound_delay -= dt
-        if r.sound_delay<=0 and audio_adapter:
-            r.native = audio_adapter.attach(r.v)
-            api.log_info("Patria audio: native=%s ctd=%s" % [r.native,r.v.has_method("ctd_is_stunned")])
     if not r.sound_logged and r.sequence>0:
         for speaker in r.voices:
             if speaker.playing and speaker.get_playback_position()>0:

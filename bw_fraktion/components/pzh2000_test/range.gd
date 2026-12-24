@@ -3,33 +3,7 @@ extends RefCounted
 const MAX_RANGE := 350.0
 var variants := {}
 
-# CTD's ResearchFuze uses MAX_REACH in reach_max, _flat_range and
-# _firing_point. Build a private variant so all three checks agree and the
-# installed CTD scripts, airburst research and other howitzers stay intact.
-func _ctd_variant(base: Script, owner_script: GDScript):
-    if owner_script.get_script_constant_map().get("ResearchFuze") != base:
-        return null
-    var code := owner_script.source_code
-    var marker := "const MAX_REACH := 420.0"
-    if code.count(marker)!=1 or base.get_script_constant_map().get("MAX_REACH")!=420.0:
-        return null
-    var copy := GDScript.new()
-    copy.source_code = code.replace(marker,"const MAX_REACH := %.1f" % MAX_RANGE)
-    if copy.reload()!=OK:
-        return null
-    var variant = copy.get_script_constant_map().get("ResearchFuze")
-    if not variant or variant.get_base_script()!=base.get_base_script():
-        return null
-    return variant
-
 func _variant(api,base: Script):
-    if Engine.has_meta(&"call_to_defilade"):
-        var ctd = Engine.get_meta(&"call_to_defilade")
-        var d30 = ctd.get("d30") if is_instance_valid(ctd) else null
-        if is_instance_valid(d30) and d30.get_script() is GDScript:
-            var parent: GDScript = d30.get_script()
-            if parent.get_script_constant_map().get("ResearchFuze")==base:
-                return _ctd_variant(base,parent)
     var vanilla = api.load_script("range_native.gd")
     if vanilla and vanilla.get_base_script()==base:
         return vanilla

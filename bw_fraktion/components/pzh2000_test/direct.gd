@@ -37,12 +37,7 @@ func available(r) -> bool:
         return false
     if v.has_orders() or not v.route_queue.is_empty() or v.velocity.length_squared()>0.04:
         return false
-    for key in ["ctd_weapon_off","ctd_abandoned","direct_control","manual_driver","ctd_stun_paused_launcher"]:
-        if v.has_meta(key):
-            return false
-    if v.has_method("ctd_is_stunned") and v.ctd_is_stunned():
-        return false
-    return not (v.has_meta("ctd_ai_off") or v.get("hold_fire")==true)
+    return not (v.has_meta("direct_control") or v.has_meta("manual_driver") or v.get("hold_fire")==true)
 
 func _clear():
     contact = null
@@ -54,7 +49,7 @@ func _eligible(v,unit,foot:bool) -> bool:
         return false
     if foot:
         return not (unit.downed or unit.cuffed or unit.surrendered or unit.carrier or unit.stowed())
-    return not (unit.heli or unit.has_meta("ctd_abandoned") or unit.has_meta("ctd_recon") or unit.has_meta("ctd_attack_drone"))
+    return not unit.heli
 
 func _point(unit,foot:bool) -> Vector3:
     return unit.chest_position() if foot else unit.sight_point()

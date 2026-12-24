@@ -12,7 +12,7 @@ func _swap(vehicle, replacement):
         if not is_same(vehicle.get(field), saved[field]):
             vehicle.set(field, saved[field])
 
-func attach(vehicle):
+func attach(vehicle, play_shot: Callable):
     if vehicle.get_script() != Vehicle or vehicle.kind != Vehicle.Kind.STRYKER: return false
     if not is_instance_valid(vehicle.apc_gun) or not is_instance_valid(vehicle._mg_cls): return false
     var fraction = vehicle.hp / vehicle.max_hp()
@@ -21,6 +21,7 @@ func attach(vehicle):
     # Network replicas already receive absolute HP from the host.
     if not vehicle.net_puppet:
         vehicle.hp = fraction * vehicle.max_hp()
+    vehicle.bw_play_shot = play_shot
     vehicle.fit_patria()
     return true
 
@@ -38,6 +39,7 @@ class Patria extends Vehicle:
     const DAMAGE := 45.0
     const INTERVAL := 60.0 / 600.0
     const SPREAD := 0.85
+    var bw_play_shot: Callable
     var stock_spec: Dictionary
     var stock_kit: SoldierClass
     var stock_interval: float
@@ -77,9 +79,8 @@ class Patria extends Vehicle:
         _mg_reach = stock_reach
 
     func _shoot_mg_at(origin: Vector3, at: Vector3, smoke_every: int, reach: float = Soldier.MUZZLE_RANGE, sound: int = -1, sound_db: float = 0.0) -> bool:
-        if not has_meta(&"_bw_patria_hmg"):
+        if not bw_play_shot.is_valid():
             return super._shoot_mg_at(origin, at, smoke_every, reach, sound, sound_db)
-        var callback: Callable = get_meta(&"_bw_patria_hmg")
-        if callback.is_valid() and callback.call(sound_db):
+        if bw_play_shot.call(sound_db):
             sound_db = -80.0
         return super._shoot_mg_at(origin, at, smoke_every, reach, Game.Sfx.HULL_HMG, sound_db)

@@ -83,7 +83,7 @@ func _make_men() -> void:
     pass
 
 func _have_men() -> bool:
-    return not veh.dead and not veh.has_meta("ctd_abandoned")
+    return not veh.dead
 
 func lost() -> bool:
     return not _have_men()

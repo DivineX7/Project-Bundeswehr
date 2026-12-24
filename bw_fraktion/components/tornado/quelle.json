@@ -1,9 +1,0 @@
-{
-  "id": "bundeswehr_tornado",
-  "name": "Bundeswehr - Tornado IDS",
-  "description": "Panavia Tornado IDS mit Karten für Air Strike, Mine Drop und Napalm.",
-  "author": "Bundeswehr-Mod / Modell: 42manako (CC BY-NC 4.0)",
-  "version": "0.1.1",
-  "priority": 165,
-  "entry": "main.gd"
-}

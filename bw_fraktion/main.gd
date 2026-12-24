@@ -64,11 +64,7 @@ func _register_info():
     })
 
 func _conflict():
-    var mods=api.get_se().mods
-    for id in ["bundeswehr","call_to_defilade"]:
-        if mods.get(id,{}).get("status")=="loaded":
-            return true
-    return false
+    return api.get_se().mods.get("bundeswehr",{}).get("status")=="loaded"
 
 func _listen(sig,fn):
     sig.connect(fn)
@@ -137,7 +133,7 @@ func _update_menu(g):
     if disabled!=conflict or option.disabled!=conflict:
         disabled=conflict
         option.disabled=conflict
-        option.tooltip_text="Bitte Bundeswehr und Call to Defilade in F9 deaktivieren." if conflict else "Deutsche Infanterie, Rad- und Kettenfahrzeuge, Hubschrauber und Tornado."
+        option.tooltip_text="Bitte die ältere Bundeswehr-Mod in F9 deaktivieren." if conflict else "Deutsche Infanterie, Rad- und Kettenfahrzeuge, Hubschrauber und Tornado."
         if conflict:_reset()
     if selected and menu.faction_idx!=Faction.Kind.BLUE:selected=false
     if enemy_bw and menu.enemy_idx!=Faction.Kind.BLUE:enemy_bw=false

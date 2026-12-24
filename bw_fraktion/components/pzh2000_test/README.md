@@ -1,4 +1,4 @@
-# Bundeswehr · Panzerhaubitze 2000 – Test 0.3.3
+# Bundeswehr · Panzerhaubitze 2000
 
 Der RTS-Grundpreis der PzH 2000 in der Fraktionsmod beträgt 1.200 Versorgungspunkte. Teamrabatte gelten wie bei der M119.
 
@@ -16,14 +16,6 @@ Turm und Rohr bewegen sich beim Zielen und beim Wechsel in Fahrstellung gleichze
 
 Die PzH verwendet eine interne Ladeautomatik. Die zwei Bediener der gezogenen Haubitze müssen zum Laden nicht aussteigen. Die Fahrzeugbesatzung bleibt separat. Das Spiel verwaltet weiterhin Munition und Feueraufträge. Die ersten beiden Schüsse je Fahrzeug nach Aktivierung werden mit der Zahl externer Bediener im DefiladeSE-Protokoll vermerkt.
 
-## Historische Hinweise zur eigenständigen Testmod
+Die normalen Bewegungs- und Feuerbefehle bleiben erhalten. Die Fahrhilfe beschleunigt vorhandene Fahrbewegungen auf bis zu 8 Spieleinheiten pro Sekunde. Sie kann bei Fahrbefehl aus dem Stand anfahren, wenn die Haubitze in Transportstellung auf einen freien, geraden Weg ausgerichtet ist. Die 18 Räder drehen sich, die Kettenbänder sind statisch.
 
-Eigenständige Einzelspieler-Mod für DefiladeSE. Nach Spielstart unter F9 als „Bundeswehr · Panzerhaubitze 2000 (Test)“ zu finden. Im Einzelspieler heißt die westliche M119 auf den Kaufkarten „PzH 2000“.
-
-Die normalen Bewegungs- und Feuerbefehle bleiben erhalten. Die Fahrhilfe beschleunigt vorhandene Fahrbewegungen auf bis zu 8 Spieleinheiten pro Sekunde. Sie kann bei Fahrbefehl aus dem Stand anfahren, wenn die Haubitze in Transportstellung auf einen freien, geraden Weg ausgerichtet ist. Lenkung, Wegfindung, Besatzung, Wechsel der Feuerstellung, Kollisionsform, Schutz und Geschosswerte stammen von der M119. Die 18 Räder drehen sich, die Kettenbänder sind statisch. Die D-30 mit ctd_d30-Markierung bleibt ausgenommen.
-
-Die Test-Mod lässt sich über F9 deaktivieren. Bei einem Wechsel auf die Originalversion am besten eine neue Runde beginnen.
-
-## Modell
-
-[PANZERHAUBITZE 2000 ARTILLERY (PzH-2000)](https://sketchfab.com/3d-models/panzerhaubitze-2000-artillery-pzh-2000-da078be6bc66461e87034f29600a4982) von [Muhamad Mirza Arrafi](https://sketchfab.com/nazidefenseforceofficial), laut GLB-Metadaten [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Die GLB ist unverändert. Ausrichtung, Drehpunkte, Gruppierung und Animation entstehen zur Laufzeit.
+[Modell und Lizenz](../../CREDITS.md#pzh-2000)

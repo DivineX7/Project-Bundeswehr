@@ -258,7 +258,6 @@ func start(owner):
     var aircraft=air.load_script("main.gd")
     if not aircraft:return false
     planes=aircraft.new()
-    planes.api=air
     planes.template=air.load_gltf("Tornado.glb")
     if not planes.template:return false
     planes.template.name="BundeswehrTornado"

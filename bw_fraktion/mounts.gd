@@ -35,11 +35,8 @@ func patria(p,v):
         "ramp":art.get_node("Ramp"),"hold":0.0,"count":-1,"roll":0.0,"steer":0.0,"lod":0}
     r.voices = []
     r.sequence = 0
-    v.set_meta(&"_bw_patria_title", p.TITLE)
-    v.set_meta(&"_bw_patria_hmg", p._play_shot.bind(v.get_instance_id()))
     r.sound_logged = false
-    r.sound_delay = 0.0
-    r.native = p.audio_adapter.attach(v)
+    r.native = p.audio_adapter.attach(v, p._play_shot.bind(v.get_instance_id()))
     p.rigs[v.get_instance_id()] = r
     detail(p,r)
 
@@ -62,7 +59,7 @@ func artillery(p,v):
     var rig=launcher.get("rig") if is_instance_valid(launcher) else null
     if not is_instance_valid(rig) or not rig.has_method("hitch_now") or not rig.valid() or not is_instance_valid(rig.get("_muzzle")) or not is_instance_valid(rig.get("_breech")):return
 
-    if not v.has_meta("ctd_d30"):p._attach(v,rig)
+    p._attach(v,rig)
 
 func mars(p,v):
     var model = v.get_node_or_null("Model")

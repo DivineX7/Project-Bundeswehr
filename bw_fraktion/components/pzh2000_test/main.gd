@@ -1,6 +1,5 @@
 extends Node
 
-const TITLE := "Panzerhaubitze 2000"
 # Metres in the supplied GLB. The gun points along +Z in the source.
 const CENTER := Vector3(0,0,-1.436)
 const RING := Vector3(0,1.9,-2.80)
@@ -13,12 +12,6 @@ const RAMP_TIME := 0.25
 var api
 var template: Node3D
 var rigs := {}
-var timer := 0.0
-var card
-var original := {}
-var failed := false
-var photo: Texture2D
-var cards := {}
 var artillery_range
 
 func _enum_value(obj, group: String, key: String):
@@ -29,25 +22,6 @@ func _enum_value(obj, group: String, key: String):
             return values[key]
         script = script.get_base_script()
     return null
-
-func _mod_init(service):
-    api = service
-    process_priority = 1050
-    process_physics_priority = 100
-    var range_script = api.load_script("range.gd")
-    if range_script:
-        artillery_range = range_script.new()
-    var preview := Image.load_from_file(api.mod_dir.path_join("PzH2000-Icon.png"))
-    if preview and not preview.is_empty():
-        preview.generate_mipmaps()
-        photo = ImageTexture.create_from_image(preview)
-    var bridge = api.load_script("figures.gd")
-    if bridge:
-        figures = bridge.new()
-        var image := Image.load_from_file(api.mod_dir.path_join("PzH2000-Mark.png"))
-        if image and not image.is_empty():
-            image.generate_mipmaps()
-            mark = ImageTexture.create_from_image(image)
 
 var figures
 var mark: Texture2D
@@ -150,7 +124,6 @@ func _attach(v,rig):
     if not template:
         template = api.load_gltf("PzH2000.glb")
         if not template:
-            failed = true
             api.log_error("PzH2000.glb fehlt oder ist unlesbar")
             return
     var stock := {}
@@ -160,7 +133,6 @@ func _attach(v,rig):
         return
     var r := _build(v)
     if r.is_empty():
-        failed = true
         api.log_error("Unerwartete GLB-Struktur")
         return
     r.v = v
@@ -240,7 +212,7 @@ func _restore_loader(r):
     native.holding = false
     native.want_fire = false
     native._pulled = false
-    if r.internal.deployed() and not r.v.has_meta("ctd_abandoned"):
+    if r.internal.deployed():
         native.deploy(r.internal.lay_yaw)
 
 # Accelerate and brake on each axis. Retain velocity across changes of orders.
@@ -346,7 +318,7 @@ func _drive(r: Dictionary,dt: float):
     var step: Vector3 = (v.global_position-r.prev).slide(Vector3.UP)
     r.prev = v.global_position
     var speed := step.length()/dt
-    if not v is CharacterBody3D or not v.has_orders() or speed>=DRIVE_LIMIT or v.tracks_dead or v.fuel_dry or v.mobility<=0 or v.net_puppet or v.has_meta("direct_control") or v.has_meta("ctd_abandoned") or v.get("railed") or v.get("pit") or v.has_meta("manual_driver"):
+    if not v is CharacterBody3D or not v.has_orders() or speed>=DRIVE_LIMIT or v.tracks_dead or v.fuel_dry or v.mobility<=0 or v.net_puppet or v.has_meta("direct_control") or v.get("railed") or v.get("pit") or v.has_meta("manual_driver"):
         r.drive = 0.0
         return
     var left: Vector3 = (v.dest-v.global_position).slide(Vector3.UP)
@@ -369,14 +341,7 @@ func _drive(r: Dictionary,dt: float):
         r.prev = v.global_position
 
 func _valid(r: Dictionary) -> bool:
-    return is_instance_valid(r.v) and r.v.is_inside_tree() and not r.v.dead and not r.v.has_meta("ctd_d30") and is_instance_valid(r.body) and is_instance_valid(r.old_tip) and is_instance_valid(r.old_rear) and is_instance_valid(r.v.launcher) and r.v.launcher.get("rig")==r.rig
-
-func _physics_process(dt):
-    if rigs.is_empty() or not api or not api.is_in_match():
-        return
-    for r in rigs.values():
-        if _valid(r):
-            step(r,dt,true)
+    return is_instance_valid(r.v) and r.v.is_inside_tree() and not r.v.dead and is_instance_valid(r.body) and is_instance_valid(r.old_tip) and is_instance_valid(r.old_rear) and is_instance_valid(r.v.launcher) and r.v.launcher.get("rig")==r.rig
 
 func step(r,dt,allow_direct: bool):
     var direct: bool = allow_direct and r.has("direct") and not r.v.net_puppet
@@ -404,217 +369,3 @@ func _restore(id):
     if is_instance_valid(r.body):
         r.body.free()
     rigs.erase(id)
-
-func _clear_card():
-    if is_instance_valid(card) and card.vm.get("_pzh_test",false):
-        card.show_hull(original)
-    card = null
-    original = {}
-
-const SHOP_NAME := "PzH 2000"
-const SHOP_PRICE := 800
-var price_owner
-var old_price
-var applied_price
-
-func _restore_price():
-    if is_instance_valid(price_owner):
-        var tool = figures.artillery_tool()
-        if tool < price_owner.tool_cost.size() and price_owner.tool_cost[tool] == applied_price:
-            price_owner.tool_cost[tool] = old_price
-    price_owner = null
-
-func _pricing(game):
-    var cmd = game.get("command") if is_instance_valid(game) else null
-    var settings = figures.shop_settings(api.get_player_team()) if figures and is_instance_valid(cmd) and cmd.has_method("price_of") else null
-    if settings != price_owner:
-        _restore_price()
-    if not is_instance_valid(settings) or price_owner != null: return
-    var tool = figures.artillery_tool()
-    if tool < 0 or tool >= settings.tool_cost.size(): return
-    old_price = settings.tool_cost[tool]
-    var before := float(cmd.price_of(tool))
-    if before <= 0 or is_equal_approx(before,SHOP_PRICE): return
-    price_owner = settings
-    settings.tool_cost[tool] = SHOP_PRICE
-    # Account for the active mode's multiplier using the actual purchase quote.
-    var quote := float(cmd.price_of(tool))
-    if quote > 0 and not is_equal_approx(quote,SHOP_PRICE):
-        settings.tool_cost[tool] = SHOP_PRICE * float(SHOP_PRICE) / quote
-        quote = float(cmd.price_of(tool))
-    applied_price = settings.tool_cost[tool]
-    if roundi(quote) == SHOP_PRICE:
-        api.log_info("PzH Kaufpreis %.2f -> %.2f" % [before,quote])
-    else:
-        settings.tool_cost[tool] = old_price
-        api.log_warn("PzH Kaufpreis vom Spielmodus vorgegeben: %.2f" % before)
-
-func _scan_cards(row, active):
-    if not row is Array: return
-    for c in row:
-        if not is_instance_valid(c) or not c is Control: continue
-        var menu := c.get("card") is Dictionary
-        var label = c.card.get("name") if menu else c.get("label")
-        if not label is String: continue
-        if not menu and (not "texture" in c or not figures or c.get("tool") != figures.artillery_tool()): continue
-        if not menu and cards.has(c) and label == cards[c].stock:
-            c.label = SHOP_NAME
-            c.tooltip_text = TITLE
-            c.queue_redraw()
-            active[c] = true
-            continue
-        if cards.has(c) and label == SHOP_NAME and (not menu or is_same(c.card,cards[c].patched)):
-            active[c] = true
-            continue
-        if not label.strip_edges().to_upper().begins_with("M119"): continue
-        active[c] = true
-        var pic = c.get("_pic" if menu else "_image")
-        var field := "tex" if menu else "texture"
-        var saved = {"menu":menu,"tooltip":c.tooltip_text,"stock":c.card if menu else label,
-            "texture":c.get(field),"image":pic.get(field) if is_instance_valid(pic) else null}
-        if menu:
-            saved.patched = c.card.duplicate()
-            saved.patched.name = SHOP_NAME
-            c.card = saved.patched
-        else:
-            c.label = SHOP_NAME
-        cards[c] = saved
-        c.tooltip_text = TITLE
-        c.queue_redraw()
-        api.log_info("PzH Kaufbild aktiv: "+str(c.name))
-
-func _card_image(c,menu,texture,image):
-    var field := "tex" if menu else "texture"
-    var pic = c.get("_pic" if menu else "_image")
-    var changed := false
-    if field in c and c.get(field)!=texture:
-        c.set(field,texture)
-        changed = true
-    if is_instance_valid(pic) and field in pic and pic.get(field)!=image:
-        pic.set(field,image)
-        if pic is CanvasItem: pic.queue_redraw()
-        changed = true
-    if changed:
-        if c.get("_face") is CanvasItem: c._face.queue_redraw()
-        c.queue_redraw()
-
-func _owns_card(c,old):
-    if not is_instance_valid(c): return false
-    if old.menu: return is_same(c.get("card"),old.patched) and c.card.get("name")==SHOP_NAME
-    return c.get("label")==SHOP_NAME and c.get("tool")==figures.artillery_tool()
-
-func _sync_icons():
-    if not photo: return
-    for c in cards:
-        if not is_instance_valid(c): continue
-        var old = cards[c]
-        # update_view restores the M119 label between deployment scans.
-        if not old.menu and c.get("tool") == figures.artillery_tool() and c.get("label") == old.stock:
-            c.label = SHOP_NAME
-            c.tooltip_text = TITLE
-            if c.get("_face") is CanvasItem: c._face.queue_redraw()
-            c.queue_redraw()
-        if _owns_card(c,old):
-            _card_image(c,old.menu,photo,photo)
-
-func _deployment(game,offline=true):
-    var active := {}
-    if is_instance_valid(game):
-        var sandbox = game.get("sandbox")
-        var tray = sandbox.get("_tray") if is_instance_valid(sandbox) else null
-        if is_instance_valid(tray): _scan_cards(tray.get("_cards"),active)
-        var cmd = game.get("command")
-        var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) else null
-        if is_instance_valid(bar) and bar.get("_grid") is Node:
-            _scan_cards(bar._grid.get_children(),active)
-    elif offline and is_inside_tree():
-        var menu = get_tree().root.get_node_or_null("Main/TesterMenu")
-        var picker = menu.find_child("AutoBattler",true,false) if is_instance_valid(menu) else null
-        if is_instance_valid(picker) and picker.is_visible_in_tree() and not picker.get("lobby_mode") and not picker.get("_net_role") and is_instance_valid(picker.get("battle")):
-            var rows = picker.get("_cards")
-            var factions = picker.battle.get("factions")
-            if rows is Array and factions is Array:
-                for i in mini(rows.size(),factions.size()):
-                    if factions[i]==0: _scan_cards(rows[i],active)
-    for c in cards.keys():
-        if active.has(c): continue
-        var old = cards[c]
-        cards.erase(c)
-        if not _owns_card(c,old): continue
-        if old.menu: c.card = old.stock
-        else: c.label = old.stock
-        c.tooltip_text = old.tooltip
-        _card_image(c,old.menu,old.texture,old.image)
-        c.queue_redraw()
-    _sync_icons()
-
-func _display(game):
-    var cmd = game.get("command") if is_instance_valid(game) else null
-    var d = cmd.get("_dossier") if is_instance_valid(cmd) else null
-    var c = d.get("_hull_card") if is_instance_valid(d) else null
-    if not is_instance_valid(c) or not c.is_visible_in_tree() or not c.get("vm") is Dictionary or not c.has_method("show_hull") or not d.get("_hulls") is Array or d._hulls.size()!=1 or not is_instance_valid(d._hulls[0]) or not rigs.has(d._hulls[0].get_instance_id()):
-        _clear_card()
-        return
-    if card!=c:
-        _clear_card()
-    if not c.vm.get("_pzh_test",false):
-        card = c
-        original = c.vm.duplicate()
-        var vm = original.duplicate()
-        vm.name = TITLE
-        if photo: vm.photo = photo
-        vm._pzh_test = true
-        card.show_hull(vm)
-
-func _process(dt):
-    if not api or failed:
-        return
-    timer -= dt
-    if timer>0:
-        _sync_icons()
-        return
-    timer = 0.2
-    if not api.is_in_match() and api.is_online_mp():
-        _reset()
-        return
-    _pricing(api.get_game() if api.is_in_match() else null)
-    _deployment(api.get_game())
-    if not api.is_in_match():
-        _restore_marks()
-        _clear_card()
-        for id in rigs.keys():
-            _restore(id)
-        return
-    _sync_marks(api.get_game())
-    for id in rigs.keys():
-        if not _valid(rigs[id]):
-            _restore(id)
-    for v in api.get_vehicles():
-        if not is_instance_valid(v) or not v is Node3D or not v.is_inside_tree() or v.get("dead") or v.has_meta("ctd_d30") or rigs.has(v.get_instance_id()):
-            continue
-        var launcher = v.get("launcher")
-        var rig = launcher.get("rig") if is_instance_valid(launcher) else null
-        if is_instance_valid(rig) and rig.has_method("hitch_now") and rig.valid() and is_instance_valid(rig.get("_muzzle")) and is_instance_valid(rig.get("_breech")):
-            var artillery = _enum_value(v,"Kind","ARTILLERY")
-            if artillery==null or v.get("kind")!=artillery:
-                continue
-            _attach(v,rig)
-    _display(api.get_game())
-
-func _reset():
-    _restore_price()
-    _restore_marks()
-    _deployment(null,false)
-    _clear_card()
-    for id in rigs.keys():
-        _restore(id)
-
-func _mod_unload():
-    _reset()
-    if is_instance_valid(template):
-        template.free()
-    template = null
-    api = null
-
-func _exit_tree():
-    _mod_unload()
