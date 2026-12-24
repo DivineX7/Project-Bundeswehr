@@ -103,10 +103,12 @@ func check(game,bw):
         expect(soldier.force==owner and uniform.rigs.has(id),"owner and Flecktarn")
         if k==K.RIFLEMAN:expect(uniform.rifles.has(id) and soldier.cls.damage==15,"G36")
         if k==K.LMG:expect(uniform.gunners.has(id) and is_equal_approx(soldier.cls.fire_interval,0.05) and soldier.ammo==100 and soldier.spare_mags==12,"MG3")
-        if k==K.ROCKET:expect(soldier.rockets==4 and soldier.cls.rockets==4,"full AT ammunition")
+        if k==K.ROCKET:
+            expect(soldier.rockets==4 and soldier.cls.rockets==4,"full AT ammunition")
+            expect(uniform.pzf_slots.values().filter(func(r):return soldier.is_ancestor_of(r.part)).size()==2,"Panzerfaust model")
+            expect(uniform.reserve_slots.values().filter(func(r):return soldier.is_ancestor_of(r[0])).size()==3,"Panzerfaust reserves")
     print("PG delivered ",roles," roster ",sq.get_meta("made_kinds",[])," members ",sq.members.size()," launchers ",uniform.pzf_slots.size())
     expect(roles.count(K.RIFLEMAN)==3 and roles.count(K.LMG)==1 and roles.count(K.ROCKET)==2,"composition")
-    expect(uniform.pzf_slots.size()>=4 and uniform.reserve_slots.size()==6,"two Panzerfaust models")
     var hud=cmd._unit_marks
     hud._refresh()
     pg.sync_marks(cmd)

@@ -37,6 +37,25 @@ func _finish(ok):
     print("PG MP ", "HOST" if host else "CLIENT", " ", "PASS" if ok else "FAIL", " step ",client_step)
     get_tree().quit(0 if ok else 1)
 
+# Each peer should see its own starting launcher and the two new grenadiers.
+func _launchers_ready(pg):
+    var u=bw.active.uniform
+    var starting=false
+    var grenadiers=false
+    for squad in game.squads:
+        if not is_instance_valid(squad):continue
+        var own_start=squad.team==game.command.team and squad.members.size()==3
+        if not own_start and not pg.artwork.matches_squad(squad,not host):continue
+        var ready=0
+        for brain in squad.members:
+            if not is_instance_valid(brain):continue
+            var s=brain.body
+            if not is_instance_valid(s) or not s.cls or s.cls.kind!=SoldierClass.Kind.ROCKET:continue
+            if u.pzf_slots.values().filter(func(r):return s.is_ancestor_of(r.part)).size()==2:ready+=1
+        if own_start and ready==1:starting=true
+        if not own_start and ready==2:grenadiers=true
+    return starting and grenadiers
+
 func _process(dt):
     if not net or finished:return
     elapsed+=dt
@@ -78,7 +97,7 @@ func _process(dt):
     if not pg:return
     var cmd=game.command
     if host:
-        if client_step==2 and bw.active.uniform.pzf_slots.size()==4:
+        if client_step==2 and _launchers_ready(pg):
             print("PG Host PZF ",bw.active.uniform.pzf_slots.size())
             client_step=3
         for site in game.supply.facilities:
@@ -132,4 +151,4 @@ func _process(dt):
     elif client_step==2 and now>step_at+3000:
         print("PG Client PZF ",bw.active.uniform.pzf_slots.size()," ",bw.active.uniform.reserve_slots.size())
         client_step=3
-        _finish(cmd._unit_marks.ours.any(func(r):return r.fig==pg.FIG) and bw.active.uniform.pzf_slots.size()==4 and card.queued_count==0 and guard.queued_count==0)
+        _finish(cmd._unit_marks.ours.any(func(r):return r.fig==pg.FIG) and _launchers_ready(pg) and card.queued_count==0 and guard.queued_count==0)
