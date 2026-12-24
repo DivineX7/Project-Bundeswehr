@@ -55,6 +55,7 @@ FACTION = {
     "fraktion_sicherung_test": ("--bw-check", "GUARD_OK"),
     "fraktion_infanterie_test": ("--bw-check", "BW_INFANTRY_OK"),
     "fraktion_leopard_test": ("--bw-check", "LEOPARD_MG3_OK"),
+    "fraktion_direct_fire_mp_test": ("--bw-check", "FIRE"),
     "fraktion_marder_test": ("--bw-check", "MARDER checks complete, failures 0"),
     "fraktion_patria_test": ("--bw-check", "PAT checks complete, failures 0"),
     "fraktion_mars_test": ("--bw-check", "MARS checks complete, failures 0"),
@@ -309,8 +310,8 @@ def full_status():
                 report(key, "FAIL", "missing result")
         if all(passed(results[key]) for key in keys):
             total_passed += 1
-    if len(cases) < 44:
-        report("suite", "FAIL", "expected at least 44 tests")
+    if len(cases) < 45:
+        report("suite", "FAIL", "expected at least 45 tests")
     # Include discovery and registry errors, without counting them as tests.
     failed = total_passed != len(cases) or any(row["status"] != "PASS" for row in results.values())
     print(f"{total_passed}/{len(cases)} tests passed" + (f" | FAILED | {LOGS}" if failed else ""))

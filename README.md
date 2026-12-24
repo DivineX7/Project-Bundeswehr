@@ -4,7 +4,7 @@ This repository contains two DefiladeSE mods. Choose one and enable it in the **
 
 | Mod | When to use it | Installation |
 | --- | --- | --- |
-| [Bundeswehr faction 0.6.8](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
+| [Bundeswehr faction 0.6.9](bw_fraktion/README.md) | Choose the Bundeswehr for either side in Skirmish RTS or Sandbox, in single-player or multiplayer. | Copy the complete `bw_fraktion` folder to `Defilade/mods`. Disable the legacy mod and Call to Defilade. |
 | [Bundeswehr 1.0.0](#install-bundeswehr-100) | Enable all 14 legacy components together. This package is designed for single-player. Each component retains its own multiplayer restrictions. | Extract `Bundeswehr-1.0.0.zip` beside `Defilade.exe`. |
 
 **For multiplayer**, everyone needs the same version of the faction mod. Follow the [faction setup guide](bw_fraktion/README.md#multiplayer) to configure a direct connection or Steam lobby.
@@ -84,13 +84,13 @@ py -3 werkzeug/pre_push.py --install --godot "D:\Tools\godot_console.exe" --game
 
 The installer adds a local Git hook shared by this clone's linked worktrees. It refuses to replace unrelated hooks. Git exports each distinct outgoing commit tip to a temporary directory, so uncommitted changes stay out of the run. A deletion-only push checks `HEAD`. The branch being pushed needs the current test runner.
 
-The hook requires all 44 cases, including 19 Godot checks and 25 Defilade tests. Six multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped cases, failures and setup errors block the push. Only start a push for code you trust, as the tests run locally. Keep Defilade closed and run one push at a time because multiplayer tests use fixed ports.
+The hook requires all 45 cases, including 19 Godot checks and 26 Defilade tests. Seven multiplayer cases each run a local host and client. Both processes must pass. Missing results, skipped cases, failures and setup errors block the push. Only start a push for code you trust, as the tests run locally. Keep Defilade closed and run one push at a time because multiplayer tests use fixed ports.
 
 Each new commit starts with the complete suite. The hook saves progress under the full commit ID in Git's shared `bw-pre-push` directory. Only failed tests get one automatic retry with fresh profiles. A multiplayer retry always runs both peers. A second failure blocks that commit, including subsequent push attempts. An interrupted attempt counts towards the limit. The next push resumes outstanding work and reuses passed cases. Manual test runs never populate this cache.
 
 Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Each summary points to the local logs for the case. A retry in the same run keeps the original logs in `first-attempt/`. Inspect only the failing cases.
 
-Run `py -3 werkzeug/test_push_checks.py` to check retry limits, resuming after an interruption and multiplayer retries without starting the game. These simulations are separate from the 44 checks.
+Run `py -3 werkzeug/test_push_checks.py` to check retry limits, resuming after an interruption and multiplayer retries without starting the game. These simulations are separate from the 45 checks.
 
 ### Test environment and results
 

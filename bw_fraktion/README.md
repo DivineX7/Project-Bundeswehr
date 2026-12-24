@@ -1,4 +1,4 @@
-# Bundeswehr faction 0.6.8
+# Bundeswehr faction 0.6.9
 
 Play as the Bundeswehr on either side in **Skirmish RTS** or **Sandbox**, in single-player or multiplayer. This version targets Defilade 0.1.261 with DefiladeSE 1.1.3.
 
@@ -6,13 +6,13 @@ Play as the Bundeswehr on either side in **Skirmish RTS** or **Sandbox**, in sin
 
 1. Close Defilade. Copy the entire `bw_fraktion` folder into `Defilade/mods`. Check that the manifest is at `mods/bw_fraktion/mod.json`.
 2. If you have the older `mods/bundeswehr` folder, you can move it outside `mods` for safekeeping.
-3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.8**. Keep Call to Defilade and any older Bundeswehr mod disabled.
+3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.9**. Keep Call to Defilade and any older Bundeswehr mod disabled.
 
 The `components` folder contains the models, textures, sounds, scripts and source credits for this mod. Its individual README files describe the original modules. Follow the installation steps above for the faction mod.
 
 ## Multiplayer
 
-All players need the same versions of Defilade and DefiladeSE, and the same complete `mods/bw_fraktion` folder. Enable **Bundeswehr v0.6.8** in **F9** before connecting. After an update, everyone should restart the game and start a new match.
+All players need the same versions of Defilade and DefiladeSE, and the same complete `mods/bw_fraktion` folder. Enable **Bundeswehr v0.6.9** in **F9** before connecting. After an update, everyone should restart the game and start a new match.
 
 ### Direct connection
 
@@ -29,7 +29,7 @@ To compare the factions, set the first side to **BUNDESWEHR** and the second to 
 
 When the host assigns the Bundeswehr to at least one side in RTS or Sandbox, the match listing includes the version from `mod.json`. The client checks this version automatically. The host checks it again during the normal map check before the match starts.
 
-If the map check reports **Bundeswehr 0.6.8 required**, enable the same mod version on every machine and restart the game. The check runs when players join a Bundeswehr match. It compares version numbers only. It skips individual file checks and matches without the Bundeswehr.
+If the map check reports **Bundeswehr 0.6.9 required**, enable the same mod version on every machine and restart the game. The check runs when players join a Bundeswehr match. It compares version numbers only. It skips individual file checks and matches without the Bundeswehr.
 
 ## Single-player
 
@@ -60,6 +60,14 @@ The squad fights on foot and can board a Marder. Buy the vehicle separately. Two
 The sandbox keeps complete groups together when auto-placing the armies, including the AI side. In multiplayer the host places both sides at the selected positions before combat starts. This keeps the original map intact during the transition from deployment to play.
 
 ## Vehicles and equipment
+
+### Vehicle fire orders in 0.6.9
+
+Select one Bundeswehr vehicle and press **F**. For the Leopard, Marder, Wiesel MK20, Wiesel TOW, Dingo, Patria and Gepard, aim with the mouse and left-click once per shot. Keep the vehicle selected while the weapon turns. Right-click still issues movement orders. Press **F** again or **Esc** to release the gun.
+
+The Wiesel TOW needs time to aim its missile. The Marder uses its 20 mm cannon. The Gepard fires a ground round. The Leopard retains the game's standard tank controls. In multiplayer, the host checks ownership and fires using the vehicle's ammunition. All players need the updated faction.
+
+For PzH 2000 and MARS, **F** opens the normal fire mission controls. For Tiger and NH90, click a valid enemy target to issue an attack order. Transports without weapons and engineering vehicles retain their standard controls.
 
 ### PzH 2000 in 0.6.5
 
