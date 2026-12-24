@@ -102,38 +102,6 @@ func build(source):
     right.position.x = 2
     root.add_child(right)
 
-    var mount = joint(root,"Chin",Vector3(0,.70,-4.04))
-    for band in [[.292,.181,.137,olive],[.231,.186,.024,edge],[.20,.146,.046,black],[.17,.155,.026,steel]]:
-        part(mount,cylinder(band[1],band[2],band[3]),Vector3(0,band[0],0))
-    bake(mount)
-    var gun = joint(mount,"MG",Vector3.ZERO)
-    # Twin cheek plates, trunnions and a compact receiver.
-    box(gun,Vector3(0,.136,0),Vector3(.243,.056,.205),olive)
-    box(gun,Vector3(0,0,.006),Vector3(.141,.138,.574),gunmetal)
-    box(gun,Vector3(0,.075,.015),Vector3(.153,.027,.421),steel)
-    box(gun,Vector3(0,-.076,.046),Vector3(.111,.036,.299),black)
-    for side in [-1,1]:
-        box(gun,Vector3(side*.103,.056,0),Vector3(.039,.214,.136),olive)
-        box(gun,Vector3(side*.081,-.019,-.163),Vector3(.025,.061,.215),steel)
-        for detail in [[.126,.065,.023,steel],[.143,.047,.015,gunmetal],[.154,.025,.012,nickel]]:
-            part(gun,cylinder(detail[1],detail[2],detail[3]),Vector3(side*detail[0],0,0)).rotation.z=PI/2
-        for z in [-.225,-.115,.118,.218]:
-            part(gun,cylinder(.01,.014,nickel),Vector3(side*.092,-.017,z)).rotation.z=PI/2
-    box(gun,Vector3(.114,0,.186),Vector3(.097,.157,.181),olive)
-    box(gun,Vector3(.114,.077,.186),Vector3(.105,.022,.191),edge)
-    box(gun,Vector3(.164,.024,.186),Vector3(.009,.044,.035),steel)
-    tube(gun,-.317,.059,.1,black)
-    tube(gun,-.489,.043,.294,steel)
-    for i in range(7):
-        tube(gun,-.383-i*.036,.044,.014,gunmetal)
-    tube(gun,-.624,.049,.033,gunmetal)
-    tube(gun,-.959,.023,.658,gunmetal)
-    tube(gun,-.691,.029,.105,steel)
-    tube(gun,-1.273,.029,.043,black)
-    tube(gun,-1.329,.034,.078,steel)
-    tube(gun,-1.368,.024,.004,black)
-    bake(gun)
-    joint(gun,"Tip",Vector3(0,0,-1.37))
     return root
 
 # UHT_3 is the woven intake screen shared by both engines.

@@ -306,6 +306,7 @@ func _prepare(p,kind,a):
             var game=a.load_script("game.gd")
             if not model or not game:return false
             p.game=game.new()
+            p.game.data=session.data
             var source=a.load_gltf("Tiger.glb")
             if source:p.template=model.new().build(source)
         V.ARTILLERY:
@@ -414,7 +415,6 @@ func fit(v):
     var p=parts[kind]
     match kind:
         V.STRYKER:mounts.patria(p,v)
-        V.APACHE:mounts.tiger(p,v)
         V.ARTILLERY:mounts.artillery(p,v)
         V.GRAD:mounts.mars(p,v)
         V.BLACKHAWK:
@@ -460,7 +460,6 @@ func tick(dt):
             continue
         match k:
             V.ARTILLERY:continue # Updated during physics.
-            V.APACHE:mounts.turn_tiger(r)
             V.BLACKHAWK:
                 r.main.rotation.y=r.f._rotor.rotation.y
                 r.tail.rotation.x=r.f._tail.rotation.x
@@ -488,7 +487,6 @@ func _remove(id):
         return
     var p=parts[k]
     match k:
-        V.APACHE:mounts.remove_tiger(p,id)
         V.ARTILLERY:p._restore(id)
         V.GRAD:p._release(id)
         _:p._remove(id)

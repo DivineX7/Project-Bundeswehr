@@ -58,6 +58,7 @@ func title(t):
 
 func description(t):
     if t==T.ARTILLERY:return "PzH 2000 · 155 mm · 60 shells · 6 s reload · 350 range"
+    if t==T.HIND:return "Tiger UHT · Hellfire missiles and unguided rockets"
     return MARS_INFO if t==T.GRAD else CARDS[t][0]
 
 func _redraw(c):
@@ -148,6 +149,12 @@ func selection(cmd,models,artillery=null):
     var t=by_kind[unit.kind]
     vm._bw_fleet=true
     vm.name=CARDS[t][0]
+    if unit.kind==V.APACHE:
+        # Retain native ammunition counts and reload state on the two launchers.
+        vm.notes=description(t)
+        vm.arms=arms.filter(func(row):
+            var word=str(row.get("word","")).to_upper()
+            return "HELLFIRE" in word or "MISSILE" in word or "ROCKET" in word)
     if mars:
         var count=clampi(unit.launcher.rounds,0,12)
         vm._bw_rounds=count
