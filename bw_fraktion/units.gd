@@ -37,6 +37,7 @@ var cfg
 var original_names := {}
 var selection_marks
 var vehicle_dossier
+var direct_fire
 
 # Native refreshes can also run after the faction tick, e.g. on an order.
 class VehicleDossier extends Dossier:
@@ -169,6 +170,10 @@ func start(a,g,side,selected: Array = []):
     if not wiesel.setup(self):
         api.log_error("Wiesel setup failed.")
         return false
+    var fire_script=api.load_script("direct_fire.gd")
+    if fire_script:
+        direct_fire=fire_script.new()
+        direct_fire.start(self)
     var gallery=api.load_script("portraits.gd")
     if not gallery:return false
     portraits=gallery.new()
@@ -298,6 +303,7 @@ func _scan():
 func _physics_process(delta):
     if fleet and not is_queued_for_deletion() and not get_tree().paused and api.is_in_match():
         fleet.physics(delta)
+        if direct_fire:direct_fire.physics(delta)
 
 func tick(delta):
     next_scan-=delta
@@ -309,6 +315,7 @@ func tick(delta):
     wiesel.tick(delta)
     for group in barracks_cards.values():group.tick(delta)
     var cmd=game.command
+    if direct_fire:direct_fire.bind_command(cmd)
     _bind_marks(cmd.get("_unit_marks") if is_instance_valid(cmd) else null)
     _bind_dossier(cmd.get("_dossier") if is_instance_valid(cmd) else null)
     if barracks_hud and is_instance_valid(cmd):
@@ -370,6 +377,7 @@ func _redraw_card(c):
     c.queue_redraw()
 
 func stop():
+    if direct_fire:direct_fire.stop()
     _bind_dossier(null)
     _bind_marks(null)
     _team_names(true)
@@ -394,5 +402,6 @@ func stop():
 
 func _exit_tree():
     # An immediate game exit bypasses the normal end-of-match callback.
+    if direct_fire:direct_fire.stop()
     if is_instance_valid(wiesel) and not wiesel.models.is_empty():wiesel.close()
     if fleet:fleet.dispose()
