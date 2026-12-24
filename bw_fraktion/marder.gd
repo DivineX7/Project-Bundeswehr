@@ -12,10 +12,6 @@ const BW_LAY := 0.06981317007977
 func effects_bus() -> StringName:
     return MenuMusic.sfx_bus()
 
-# The visual controller calls this on teardown. No global cost was installed.
-func pricing(_enabled: bool):
-    pass
-
 func swap(obj, base, replacement):
     var saved := {}
     for prop in base.get_script_property_list():

@@ -4,7 +4,6 @@ extends Node
 var gun_pose := Transform3D(Basis(Vector3.UP, .24) * Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(.003, .071, .097))
 var api
 var rigs := {}
-var cooldown := 0.0
 var failed := false
 var weapon: Mesh
 var g28: Mesh
@@ -26,12 +25,6 @@ var west_shader: Shader
 var west_map: Texture2D
 var skins := {}
 var reported := false
-
-func _mod_init(mod_api):
-    api = mod_api
-    set_process(true)
-    cooldown = 0.0
-    failed = false
 
 func _mod_unload():
     set_process(false)
@@ -755,71 +748,3 @@ func restore_all():
     west_shader = null
     reported = false
     fabric = null
-
-func _process(delta):
-    if not is_processing():
-        return
-    var in_match = api.is_in_match()
-    var game = api.get_game() if in_match else null
-    var cmd = game.get("command") if is_instance_valid(game) else null
-    var bar = cmd.get("_rts_sidebar") if is_instance_valid(cmd) and cmd.team >= 0 and Game.faction_of(cmd.team) == Faction.Kind.BLUE else null
-    _update_cards(bar.get("_grid") if is_instance_valid(bar) else null)
-    cooldown -= delta
-    if cooldown > 0.0:
-        return
-    cooldown = .5
-    if not in_match:
-        if pzf_failed or not pzf_meshes.is_empty() or weapon or west_map or g28 or g28_failed or mg3 or mg3_failed or not rigs.is_empty():
-            restore_all()
-        return
-    var active := {}
-    var active_pzf := {}
-    var active_snipers := {}
-    var active_gunners := {}
-    for s in api.get_soldiers():
-        if not is_instance_valid(s) or not s.is_inside_tree() or s.dead or s.team != 0:
-            continue
-        if not s.cls:
-            continue
-        var id = s.get_instance_id()
-        if s.cls.kind == SoldierClass.Kind.ROCKET:
-            _fit_pzf(s, active_pzf)
-        if s.cls.kind == SoldierClass.Kind.LMG:
-            active_gunners[id] = true
-            _fit_mg3(s, id)
-        if s.cls.kind == SoldierClass.Kind.SNIPER:
-            active_snipers[id] = true
-            _fit_sniper(s, id)
-        var model = s.get("_model")
-        if not is_instance_valid(model):
-            continue
-        var west = model.name in [&"mc_1", &"mc_2", &"mc_3", &"mc_4", &"mc_5", &"mc_crew"]
-        if not west and (s.cls.kind != SoldierClass.Kind.RIFLEMAN or model.name != &"Swat"):
-            continue
-        var use_g36: bool = s.cls.kind not in [
-            SoldierClass.Kind.LMG, SoldierClass.Kind.MARKSMAN,
-            SoldierClass.Kind.SNIPER, SoldierClass.Kind.SPOTTER
-        ]
-        active[id] = true
-        if rigs.has(id):
-            var r = rigs[id]
-            if r.model == model and r.use_g36 == use_g36 and (r.gun == null or (is_instance_valid(r.gun) and r.gun.mesh == weapon and r.gun.is_inside_tree())):
-                continue
-            _restore(id)
-        _fit(model, id, west, use_g36)
-    for key in reserve_slots.keys():
-        if not active_pzf.has(key):
-            _restore_reserve(key)
-    for key in pzf_slots.keys():
-        if not active_pzf.has(key):
-            _restore_pzf(key)
-    for id in gunners.keys():
-        if not active_gunners.has(id):
-            _restore_mg3(id)
-    _ensure_audio()
-    for id in snipers.keys():
-        if not active_snipers.has(id):
-            _restore_sniper(id)
-    for id in rigs.keys():
-        if not active.has(id):
-            _restore(id)

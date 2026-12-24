@@ -204,7 +204,6 @@ func start(a,g,side,selected: Array = []):
     vehicle._api=armor
     vehicle._balance=data
     vehicle._wanted=true
-    vehicle._cooldown=INF
     vehicle._drive_bus=data.effects_bus()
     vehicle._load_drive_audio(armor)
     vehicle._load_ramp_audio(armor)

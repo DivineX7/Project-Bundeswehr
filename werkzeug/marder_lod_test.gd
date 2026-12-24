@@ -15,7 +15,6 @@ func _test():
     root.add_child(mod)
     mod._api = api
     mod._wanted = true
-    mod._cooldown = INF
     mod.set_process(false)
     mod._load_drive_audio(api)
     var cam = Camera3D.new()

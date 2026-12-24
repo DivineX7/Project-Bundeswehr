@@ -3,14 +3,10 @@ extends Node
 var _api
 var _template: Node3D
 var _rigs: Dictionary = {}
-var _kind_by_script: Dictionary = {}
 var _wanted := false
-var _cooldown := 0.0
 var _reported := false
 var _battle: Node
 var _balance
-var _display
-var _ui_timer := 0.0
 
 # Mono loops are shared. Each Marder has independent spatial playback.
 var _drive_samples := []
@@ -168,38 +164,11 @@ func _shot(weapon: String, id: int) -> void:
     r.sequence[weapon] = (r.sequence[weapon]+1)%bank.size()
     speaker.play()
 
-func _mod_init(api) -> void:
-    # Run after the default-priority HUD has populated its vehicle card.
-    process_priority = 1000
-    _api = api
-    if api.has_method("load_script"):
-        var logic = api.load_script("balance.gd")
-        if logic:
-            _balance = logic.new()
-        var ui = api.load_script("display.gd")
-        if ui:
-            _display = ui.new()
-            _display.setup(api.mod_dir,_balance.tool_id() if _balance else 36,_balance)
-            _display.bundle = get_parent()
-    _load_drive_audio(api)
-    _load_ramp_audio(api)
-    _load_shots(api)
-    # SE queues the old instance for deletion during a same-frame reload.
-    if name.begins_with("@"):
-        get_tree().process_frame.connect(_restore_name, CONNECT_ONE_SHOT)
-    _toggle(true)
-
-func _restore_name() -> void:
-    if get_parent() and not get_parent().has_node("Mod_bundeswehr_marder_test"):
-        name = "Mod_bundeswehr_marder_test"
-
 func _toggle(value: bool) -> void:
     _wanted = value
-    _cooldown = 0.0
     _reported = false
     if not value:
         _restore_all()
-        _kind_by_script.clear()
     set_process(value)
 
 func _mod_unload() -> void:
@@ -215,31 +184,10 @@ func _mod_unload() -> void:
     _shots.clear()
     _ramp_samples.clear()
     _balance = null
-    _display = null
     _api = null
 
 func _exit_tree() -> void:
     _mod_unload()
-
-func _bradley(v: Node3D) -> bool:
-    if v.has_meta(&"bw_unit_id"):
-        return false
-    # Call to Defilade can add a derived vehicle script. Resolve the actual enum
-    # on its base instead of assuming a numeric ID that may change after a patch.
-    var vehicle_script := v.get_script() as Script
-    if vehicle_script == null:
-        return false
-    if _kind_by_script.has(vehicle_script):
-        return _kind_by_script[vehicle_script] != null and v.get("kind") == _kind_by_script[vehicle_script]
-    var script := vehicle_script
-    while script != null:
-        var kind = script.get_script_constant_map().get("Kind")
-        if kind is Dictionary and kind.has("BRADLEY"):
-            _kind_by_script[vehicle_script] = kind["BRADLEY"]
-            return v.get("kind") == kind["BRADLEY"]
-        script = script.get_base_script()
-    _kind_by_script[vehicle_script] = null
-    return false
 
 func _report(note: String) -> void:
     if not _reported:
@@ -610,10 +558,6 @@ func _restore_all() -> void:
     for id in _wrecks.keys():
         _release_wreck(id)
     _clear_leopards({})
-    if _display:
-        _display.restore()
-    if _balance:
-        _balance.pricing(false)
     if is_instance_valid(_battle) and _battle.child_entered_tree.is_connected(_on_spawn):
         _battle.child_entered_tree.disconnect(_on_spawn)
     _battle = null
@@ -684,58 +628,9 @@ func _launch_smoke(pool, cursor, origin: Vector3, shift: Vector3) -> void:
             break
         pool.positions[i] += shift
 
-func _scan() -> void:
-    if not _api.is_in_match():
-        if not _leopards.is_empty() or not _rigs.is_empty() or is_instance_valid(_battle) or (_display and is_instance_valid(_display.game)):
-            _restore_all()
-        _kind_by_script.clear()
-        return
-    var matched := {}
-    var tanks := {}
-    if _display:
-        _display.bind_game(_api.get_game())
-    if _balance:
-        _balance.pricing(true)
-        _drive_bus = _balance.effects_bus()
-    for v in _api.get_vehicles():
-        if not is_instance_valid(v) or not v is Node3D or not v.is_inside_tree() or v.get("dead"):
-            continue
-        var gepard := _is_gepard(v)
-        if gepard or (v.get("kind")==7 and v.has_node("Model/Sprung/Hull")):
-            var key: int = v.get_instance_id()
-            tanks[key] = true
-            if not gepard or not _leopards.has(key):
-                _paint_vehicle(v,key,gepard)
-            continue
-        if not _bradley(v):
-            continue
-        var id: int = v.get_instance_id()
-        matched[id] = true
-        if _balance and _rigs.has(id) and _rigs[id].get("tuned",false):
-            _balance.tune_store(_rigs[id])
-        if not _rigs.has(id):
-            _fit(v)
-            if not _wanted:
-                return
-    _clear_leopards(tanks)
-    for id in _rigs.keys():
-        if not matched.has(id):
-            _restore(id)
-    if not _rigs.is_empty() and _api.has_method("get_game"):
-        var current = _api.get_game()
-        if is_instance_valid(current) and current != _battle:
-            if is_instance_valid(_battle) and _battle.child_entered_tree.is_connected(_on_spawn):
-                _battle.child_entered_tree.disconnect(_on_spawn)
-            _battle = current
-            _battle.child_entered_tree.connect(_on_spawn)
-
 func _process(delta: float) -> void:
     if not _wanted or _api == null:
         return
-    _cooldown -= delta
-    if _cooldown <= 0.0:
-        _cooldown = 0.5
-        _scan()
     for id in _rigs.keys():
         var r: Dictionary = _rigs[id]
         if not is_instance_valid(r.source) or not is_instance_valid(r.art) or not is_instance_valid(r.yaw) or not is_instance_valid(r.barrel) or r.source.get("dead"):
@@ -756,15 +651,6 @@ func _process(delta: float) -> void:
     if _detail_timer <= 0.0:
         _detail_timer = 0.12
         _update_detail()
-    _ui_timer -= delta
-    if _display and _ui_timer > 0.0 and is_instance_valid(_display.game) and _api.is_in_match():
-        _display.refresh_selection(_rigs)
-    if _display and _ui_timer <= 0.0:
-        _ui_timer = 0.10
-        if _api.is_in_match():
-            _display.refresh(_rigs)
-        elif not _api.is_online_mp():
-            _display.army_menu(get_tree().root)
 
 # Local coordinates keep the paint attached during turret rotation and recoil.
 var _leopards := {}

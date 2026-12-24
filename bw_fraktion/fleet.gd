@@ -298,8 +298,6 @@ func _prepare(p,kind,a):
                 p.models.append(hull)
             return true
         V.BLACKHAWK:
-            # This module only prepares the model, door gun meshes and images.
-            # Its Node stays outside the tree, so its global UI pass never runs.
             p._mod_init(a)
         V.APACHE:
             var model=a.load_script("model.gd")
