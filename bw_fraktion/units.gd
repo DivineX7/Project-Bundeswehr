@@ -80,9 +80,11 @@ func recover_wiesel_cards(a,g):
 # Wiesel entries their own figures in the roster and on the battlefield.
 class VehicleMarks extends UnitMarks:
     var silhouettes := {}
+    var squad_groups := []
 
-    func bind_figures(textures):
+    func bind_figures(textures, groups):
         silhouettes = textures
+        squad_groups = groups
         for id in silhouettes:
             var key = "%d|%s|%d" % [Faction.Kind.BLUE,id,Vehicle.Kind.BRADLEY]
             UnitFigures._tex[key] = silhouettes[id]
@@ -90,6 +92,7 @@ class VehicleMarks extends UnitMarks:
         _refresh()
 
     func release_figures():
+        squad_groups = []
         for id in silhouettes:
             var key = "%d|%s|%d" % [Faction.Kind.BLUE,id,Vehicle.Kind.BRADLEY]
             if UnitFigures._tex.get(key) == silhouettes[id]:
@@ -100,6 +103,10 @@ class VehicleMarks extends UnitMarks:
 
     func _refresh(world: bool = true) -> void:
         super._refresh(world)
+        # UnitRoster spaces cards by figure and can rebuild before the faction
+        # tick. Restore squad figures before anyone reads the refreshed list.
+        for group in squad_groups:
+            group.sync_marks(command)
         for rows in [ours, theirs]:
             for entry in rows:
                 var hull = entry.get("hull")
@@ -148,7 +155,7 @@ func _bind_marks(marks):
     if is_instance_valid(marks) and marks.get_script() == UnitMarks:
         data.swap(marks, UnitMarks, VehicleMarks)
         selection_marks = marks
-        marks.bind_figures(wiesel.marks)
+        marks.bind_figures(wiesel.marks, barracks_cards.values())
 
 # TeamRoster.side_name reads the match display names. Keep the faction
 # identifiers, player colours and names of other teams untouched.
