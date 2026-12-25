@@ -6,7 +6,7 @@ The PzH carries 60 rounds of 155 mm ammunition and reloads in 6 seconds. Manual 
 
 ## Automatic direct fire
 
-In single-player, the PzH automatically engages targets while stationary. Movement orders, active artillery missions and direct player control take priority. Afterward, the PzH resumes searching for targets without pursuing them.
+In single-player and multiplayer, the PzH automatically engages targets while stationary. In multiplayer, the host selects targets and fires for every Bundeswehr team, including those controlled by clients. Movement orders, active artillery missions and direct player control take priority. Afterward, the PzH resumes searching for targets without pursuing them.
 
 The PzH needs its own line of sight. It checks for smoke and obstacles and cannot rely on other troops spotting the target. Ground vehicles take priority over infantry. The minimum distance is 25 game units. Maximum distance is the shorter of sight range and gun range. The PzH holds fire if friendly units are within 20 game units of the target or in the line of fire. It checks their positions at the time of firing without predicting subsequent movement.
 

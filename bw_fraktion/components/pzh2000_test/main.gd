@@ -343,8 +343,8 @@ func _drive(r: Dictionary,dt: float):
 func _valid(r: Dictionary) -> bool:
     return is_instance_valid(r.v) and r.v.is_inside_tree() and not r.v.dead and is_instance_valid(r.body) and is_instance_valid(r.old_tip) and is_instance_valid(r.old_rear) and is_instance_valid(r.v.launcher) and r.v.launcher.get("rig")==r.rig
 
-func step(r,dt,allow_direct: bool):
-    var direct: bool = allow_direct and r.has("direct") and not r.v.net_puppet
+func step(r,dt):
+    var direct: bool = r.has("direct") and r.direct.controls(r.v)
     if not r.v.net_puppet:
         _drive(r,dt)
     if direct:
