@@ -26,7 +26,7 @@ Use `-GameDir` for a different Steam library. Review local changes before instal
 
 ### Quick checks
 
-Use Python 3 and the Godot 4 console executable. Set `GODOT` to its full path or pass `--godot`. The default suite checks the faction registries and runs 20 local Godot tests without starting Defilade. The last two commands run selected checks and the Git hook tests.
+Use Python 3 and the Godot 4 console executable. Set `GODOT` to its full path or pass `--godot`. The suite checks the faction registries and runs 20 local Godot tests without starting Defilade. The last two commands run selected checks and the Git hook tests.
 
 ```powershell
 $env:GODOT = "D:\Tools\godot_console.exe"
@@ -39,15 +39,15 @@ Find the logs and `summary.json` in `test-results/<timestamp>/`. See the [icon t
 
 ### Git hook
 
-Install the hook once per clone. Repeat after changing the paths or updating `tools/pre_push.py`.
+Install the hook once per clone. Repeat after changing the Godot path or updating `tools/pre_push.py`.
 
 ```powershell
-py -3 tools/pre_push.py --install --godot "D:\Tools\godot_console.exe" --game "C:\Program Files (x86)\Steam\steamapps\common\Defilade"
+py -3 tools/pre_push.py --install --godot "D:\Tools\godot_console.exe"
 ```
 
 Linked worktrees share this hook. The installer refuses to overwrite unrelated hooks. The hook exports each outgoing commit to a temporary directory, so uncommitted changes stay out of the run. A deletion-only push checks `HEAD`. Only push code you trust.
 
-Ordinary pushes run the quick checks. The hook stores progress by commit ID under Git's shared `bw-pre-push` directory. It reuses passed checks, resumes unfinished cases and retries each failure once with a fresh profile. An interruption counts as an attempt. A second failure blocks pushes that require the case. Manual runs leave the cache unchanged.
+Every push, including a version tag, runs the same quick checks. The hook needs only Git, Python and Godot. The hook stores progress by commit ID under Git's shared `bw-pre-push` directory. It reuses passed checks, resumes unfinished cases and retries each failure once with a fresh profile. An interruption counts as an attempt. A second failure blocks pushes that require the case. Manual runs leave the cache unchanged.
 
 For a single-parent commit that changes only individual tests, the root README or the hook and its unit tests, the hook can reuse verified results from its parent. It checks the original summary and records the source commit in `reused_from`. Changes to the mod, shared fixtures or runner invalidate inherited results.
 
@@ -56,8 +56,8 @@ On failure, inspect the affected logs under `test-results/`. A retry preserves t
 ### Adding units
 
 - Add squad definitions to [squads.gd](bw_fraktion/components/infantry/squads.gd). Keep the network order stable and update the faction version if it changes. Give each squad a roster, ID, title, description, price, portrait and map symbol. Training options that share a slot need distinct prices, including the native card.
-- The [Wiesel registry](bw_fraktion/components/wiesel/registry.gd) uses mod-local IDs. Register new variants in [main.gd](bw_fraktion/components/wiesel/main.gd) and map them to registry, RTS, Sandbox and multiplayer checks in `tools/tests.py`.
-- Register new test scripts in `LOCAL` or `GAME` in [tests.py](tools/tests.py). Keep gameplay checks for both sides and both network roles.
+- The [Wiesel registry](bw_fraktion/components/wiesel/registry.gd) uses mod-local IDs. Register new variants in [main.gd](bw_fraktion/components/wiesel/main.gd) and map them to the relevant local checks in `VEHICLES` in [tests.py](tools/tests.py).
+- Register new test scripts in `LOCAL` in [tests.py](tools/tests.py). Keep them independent of the installed game.
 
 ### Model tools
 

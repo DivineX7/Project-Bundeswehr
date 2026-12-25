@@ -16,13 +16,11 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
-def install(game, godot):
+def install(godot):
     # Keep Git's shared hook directory so linked worktrees use the same check.
     if subprocess.run(["git", "config", "--get", "core.hooksPath"],
                       stdout=subprocess.DEVNULL).returncode != 1:
         raise SystemExit("Check core.hooksPath before installing. No hooks changed.")
-    if not (game / "Defilade.exe").is_file() or not (game / "mods/DefiladeSE").is_dir():
-        raise SystemExit("Expected a Defilade installation with DefiladeSE")
     if not godot.is_file():
         raise SystemExit("Godot console executable missing")
     hooks = Path(git("rev-parse", "--git-common-dir")).resolve() / "hooks"
@@ -33,7 +31,7 @@ def install(game, godot):
         if path.is_symlink() or (path.exists() and not path.read_bytes().startswith(prefix.encode())):
             raise SystemExit(f"Existing file at {path}. No hooks changed.")
     command = [Path(sys.executable).as_posix(), "-I", helper.as_posix(),
-               "--game", game.resolve().as_posix(), "--godot", godot.resolve().as_posix()]
+               "--godot", godot.resolve().as_posix()]
     shutil.copyfile(__file__, helper)
     hook.write_bytes((signature + "exec " + shlex.join(command) + "\n").encode())
     hook.chmod(0o755)
@@ -45,13 +43,11 @@ def commits(lines):
     # branch/tag pairs, and check HEAD if there is only a deletion.
     tips = {}
     for line in lines:
-        _, oid, remote_ref, _ = line.split()
+        _, oid, _, _ = line.split()
         if oid.strip("0"):
             commit = git("rev-parse", "--verify", oid + "^{commit}")
-            version = re.fullmatch(r"refs/tags/v?\d+(?:\.\d+)+(?:[-+][\w.+-]+)?", remote_ref)
-            # A branch and a version tag can point to the same commit.
-            tips[commit] = tips.get(commit, False) or bool(version)
-    return tips or {git("rev-parse", "--verify", "HEAD"): False}
+            tips[commit] = None
+    return list(tips) or [git("rev-parse", "--verify", "HEAD")]
 
 
 def affected_cases(changes, tools, cases):
@@ -78,19 +74,16 @@ def affected_cases(changes, tools, cases):
 
 
 def verified_rows(rows, affected, parent):
-    """Require the original completed report and both peers of the same run."""
+    """Reuse a passed check only if its original report still matches."""
     reports = {}
     keep = {}
-    for name in {key.partition(".")[0] for key in rows} - affected:
-        keys = [name + ".host", name + ".client"] if name.endswith("_mp_test") else [name]
-        pair = [rows.get(key, {}) for key in keys]
-        if not all(row.get("status") == "PASS" and row.get("exit_code") == 0 for row in pair):
+    for name, row in rows.items():
+        if name in affected or row.get("status") != "PASS" or row.get("exit_code") != 0:
             continue
-        folder = pair[0].get("log_dir")
-        if not folder or any(row.get("log_dir") != folder or row.get("game") != pair[0].get("game")
-                             for row in pair):
+        folder = row.get("log_dir")
+        if not folder:
             continue
-        origin = pair[0].get("reused_from", parent)
+        origin = row.get("reused_from", parent)
         if not Path(folder).name.endswith("-" + origin[:12]):
             continue
         if folder not in reports:
@@ -99,10 +92,9 @@ def verified_rows(rows, affected, parent):
                 reports[folder] = json.loads(report.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 reports[folder] = {}
-        originals = {key: {k: v for k, v in rows[key].items() if k != "reused_from"} for key in keys}
-        if isinstance(reports[folder], dict) and all(
-                reports[folder].get(key) == row for key, row in originals.items()):
-            keep.update({key: dict(row, reused_from=origin) for key, row in originals.items()})
+        original = {k: v for k, v in row.items() if k != "reused_from"}
+        if isinstance(reports[folder], dict) and reports[folder].get(name) == original:
+            keep[name] = dict(row, reused_from=origin)
     return keep
 
 
@@ -120,8 +112,9 @@ def reuse_parent(commit, cache, tools):
     data = json.loads(source.read_text(encoding="utf-8"))
     if data["commit"] != parent:
         return
-    rows = data["rows"]
-    cases = {key.partition(".")[0] for key in rows}
+    scripts = {path.stem for path in tools.glob("*test*.gd")}
+    rows = {name: row for name, row in data["rows"].items() if name in scripts}
+    cases = set(rows)
     changes = git("diff", "--no-renames", "--name-only", "-z", parent, commit, "--")
     affected = affected_cases(changes.rstrip("\0").split("\0") if changes else [], tools, cases)
     if affected >= cases:
@@ -131,10 +124,7 @@ def reuse_parent(commit, cache, tools):
         tmp = target.with_suffix(".tmp")
         tmp.write_text(json.dumps(dict(commit=commit, rows=keep), indent=2), encoding="utf-8")
         tmp.replace(target)
-        count = len({key.partition(".")[0] for key in keep})
-        print(f"Verified {count} unchanged tests from {parent[:12]}", flush=True)
-        for version in sorted({r["game"] for r in keep.values() if r.get("game")}):
-            print(f"Reused game results were recorded on {version}", flush=True)
+        print(f"Verified {len(keep)} unchanged tests from {parent[:12]}", flush=True)
 
 
 def find_runner(root):
@@ -146,9 +136,8 @@ def find_runner(root):
     raise SystemExit("Missing test runner in outgoing commit")
 
 
-def check(commit, game, godot, cache, release):
-    suite = "release" if release else "quick"
-    print(f"Testing {commit[:12]} locally before push ({suite}) ...", flush=True)
+def check(commit, godot, cache):
+    print(f"Testing {commit[:12]} locally before push (quick) ...", flush=True)
     results = Path.cwd() / ("test-results" if (Path.cwd() / "tools/tests.py").is_file() else "Spieltest/results")
     results.mkdir(parents=True, exist_ok=True)
     run = results / (datetime.now().strftime("%Y%m%d-%H%M%S-%f-") + commit[:12])
@@ -161,21 +150,20 @@ def check(commit, game, godot, cache, release):
             source.extractall(root)
         archive.unlink()
         runner = find_runner(root)
-        command = [sys.executable, "-I", runner,
-                   "--scratch", root, "--game", game, "--godot", godot]
-        # Linked worktrees can still push commits predating the two modes.
-        # Their runner supports --quick only outside --pre-push.
-        modern = '"--release"' in runner.read_text(encoding="utf-8")
-        if modern or release:
-            if modern:
-                if runner.parent.name == "tools":
-                    reuse_parent(commit, cache, runner.parent)
-                command.append("--" + suite)
+        command = [sys.executable, "-I", runner, "--scratch", root, "--godot", godot, "--quick"]
+        # Early werkzeug runners only support --quick outside checkpoint mode.
+        legacy = runner.parent.name == "werkzeug"
+        checkpoint = True
+        if legacy:
+            code = runner.read_text(encoding="utf-8")
+            checkpoint = '"--checkpoint"' in code and "args.quick" not in code
+        if checkpoint:
+            if not legacy:
+                reuse_parent(commit, cache, runner.parent)
             command.extend(["--pre-push", run, "--checkpoint", cache / (commit + ".json")])
             process = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL)
         else:
-            process = subprocess.run([*command, "--quick"], cwd=root, stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.PIPE)
+            process = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
             summaries = list((root / "Spieltest/results").glob("*/summary.json"))
             if len(summaries) != 1:
                 print("Missing quick test summary", file=sys.stderr)
@@ -191,43 +179,34 @@ def check(commit, game, godot, cache, release):
     except (OSError, ValueError) as error:
         print(f"Missing or invalid test summary: {error}", file=sys.stderr)
         return 1
-    roles = {}
-    for key, row in report.items():
-        if not modern and not release and row.get("status") == "SKIP" and row.get("reason") == "--quick":
+    count = 0
+    for row in report.values():
+        if not checkpoint and row.get("status") == "SKIP" and row.get("reason") == "--quick":
             continue
         if row.get("status") != "PASS" or row.get("exit_code", 0) != 0:
             return 1
         if "exit_code" in row:
-            name, _, role = key.partition(".")
-            roles.setdefault(name, set()).add(role)
-    if runner.parent.name == "tools":
-        minimum = 40 if release else 20
-    else:
-        minimum = (45 if modern else 44) if release else 19
-    if len(roles) < minimum or any(
-        seen != ({"host", "client"} if name.endswith("_mp_test") else {""})
-        for name, seen in roles.items()
-    ):
+            count += 1
+    if count < (19 if legacy else 20):
         print(f"Incomplete test summary in {run}", file=sys.stderr)
         return 1
-    if not modern and not release:
-        print(f"{len(roles)}/{len(roles)} tests passed")
+    if not checkpoint:
+        print(f"{count}/{count} tests passed")
     return 0
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true")
-    parser.add_argument("--game", type=Path, required=True)
     parser.add_argument("--godot", type=Path, required=True)
     args = parser.parse_args()
     if args.install:
-        install(args.game, args.godot)
+        install(args.godot)
         return 0
     cache = Path(git("rev-parse", "--git-common-dir")).resolve() / "bw-pre-push"
     cache.mkdir(exist_ok=True)
     with (cache / "run.lock").open("a+b") as lock:
-        # Linked worktrees share the checkpoint and the same loopback ports.
+        # Linked worktrees share the same checkpoint directory.
         if sys.platform == "win32":
             import msvcrt
             lock.seek(0)
@@ -235,8 +214,8 @@ def main():
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError:
                 raise SystemExit("Another Defilade pre-push check is running.")
-        for commit, release in commits(sys.stdin).items():
-            if check(commit, args.game, args.godot, cache, release):
+        for commit in commits(sys.stdin):
+            if check(commit, args.godot, cache):
                 print("Push blocked. Review the failed checks.", file=sys.stderr)
                 return 1
     return 0

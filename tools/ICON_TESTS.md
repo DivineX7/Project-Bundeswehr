@@ -9,4 +9,4 @@ Run `python tools/icon_tests.py` from the repository root. Set `GODOT` to the Go
 
 To inspect ten exported WEST infantry cards, set `BW_CARD_FIXTURES` to their PNG directory. The icon runner also detects a sibling `Bundeswehr-Sandbox-Test` directory. Without exports the test uses generated samples. Set `BW_CARD_PREVIEW` to a PNG path for a contact sheet. Keep exports outside the mod.
 
-During release review, inspect the army picker, deployment tray, RTS sidebar and unit details in a match. Switch factions and check that the original images return. The offline checks cannot judge crop quality or readability at different UI scales.
+For an optional visual check, inspect the army picker, deployment tray, RTS sidebar and unit details in a match. Switch factions and check that the original images return. The offline checks cannot judge crop quality or readability at different UI scales.

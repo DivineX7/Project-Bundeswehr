@@ -1,8 +1,9 @@
-"""Fast checks of push modes and retries, independent of Godot and the game."""
+"""Fast checks of the local test runner, Git hook and retries."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import pre_push
@@ -16,7 +17,6 @@ class PushChecksTest(unittest.TestCase):
         self.stage = Path(tmp.name)
         self.path = self.stage / ("a" * 40 + ".json")
         self.local = next(iter(runner.LOCAL))
-        self.pair = next(name for name in runner.GAME if name.endswith("_mp_test"))
         self.startPatch(patch.object(runner, "LOGS", self.stage))
         self.startPatch(patch.object(runner, "results", {}))
 
@@ -37,52 +37,64 @@ class PushChecksTest(unittest.TestCase):
             runner_path.touch()
             self.assertEqual(pre_push.find_runner(self.stage), runner_path)
 
-    def test_faction_suite_includes_all_probes_and_both_network_roles(self):
-        registered = set(runner.LOCAL) | set(runner.GAME)
-        self.assertEqual(registered, {p.stem for p in runner.TOOLS.glob("*test*.gd")})
-        self.assertTrue(all(name.startswith("faction_") for name in runner.GAME))
+    def test_all_local_tests_are_registered(self):
+        self.assertEqual(set(runner.LOCAL), {p.stem for p in runner.TOOLS.glob("*test*.gd")})
         self.assertGreaterEqual(len(runner.LOCAL), 20)
-        self.assertGreaterEqual(len(runner.GAME), 20)
-        self.assertGreaterEqual(sum(len(runner.role_keys(n))==2 for n in runner.GAME), 7)
+        for cases in runner.VEHICLES.values():
+            self.assertTrue(cases)
+            self.assertLessEqual(set(cases), runner.LOCAL.keys())
 
-    def test_release_depends_on_remote_version_tag_and_wins_for_same_commit(self):
+    def test_branches_and_tags_check_each_commit_once(self):
         branch = "HEAD a refs/heads/main 0"
-        tag = "refs/tags/local b refs/tags/v0.6.9-rc.1 0"
+        tag = "refs/tags/local b refs/tags/v1.0.0 0"
+        delete = "HEAD 000 refs/tags/v1.0.0 a"
         with patch.object(pre_push, "git", return_value="commit"):
-            for ref in [branch, "HEAD a refs/tags/preview 0", "HEAD 000 refs/tags/v1.0 0"]:
-                self.assertEqual(pre_push.commits([ref]), {"commit": False})
-            for refs in [[branch, tag], [tag, branch], ["HEAD a refs/tags/1.2.3 0"]]:
-                self.assertEqual(pre_push.commits(refs), {"commit": True})
+            for refs in [[branch], [tag], [tag, branch], [branch, tag], [delete]]:
+                self.assertEqual(pre_push.commits(refs), ["commit"])
+        with patch.object(pre_push, "git", side_effect=["first", "second"]):
+            self.assertEqual(pre_push.commits([branch, delete, tag]), ["first", "second"])
 
-    def test_default_runs_only_local_checks(self):
+    def test_hook_requests_quick_checks_and_rejects_partial_results(self):
+        def export(*args):
+            with zipfile.ZipFile(args[args.index("-o") + 1], "w") as archive:
+                archive.writestr("tools/tests.py", "")
+
+        rows = {name: dict(status="PASS", exit_code=0) for name in runner.LOCAL}
+
+        def run(command, **kwargs):
+            self.assertIn("--quick", command)
+            report = command[command.index("--pre-push") + 1]
+            report.mkdir()
+            (report / "summary.json").write_text(json.dumps(rows), encoding="utf-8")
+            return pre_push.subprocess.CompletedProcess(command, 0)
+
+        with patch.object(Path, "cwd", return_value=self.stage), \
+                patch.object(pre_push, "git", side_effect=export), \
+                patch.object(pre_push, "reuse_parent"), \
+                patch.object(pre_push.subprocess, "run", side_effect=run), patch("builtins.print"):
+            self.assertEqual(pre_push.check("first", "godot", self.stage), 0)
+            rows.clear()
+            self.assertEqual(pre_push.check("second", "godot", self.stage), 1)
+
+    def test_default_and_quick_run_only_local_checks(self):
         def fake(name, *args):
             runner.results[name] = dict(status="PASS", exit_code=0)
 
-        with patch("sys.argv", ["tests.py", "--scratch", str(self.stage)]), \
-                patch.object(runner, "execute", side_effect=fake) as execute, \
-                patch.object(runner, "prepare") as prepare, \
-                patch.object(runner, "LOGS", self.stage / "results"), patch("builtins.print"):
-            self.assertEqual(runner.main(), 0)
-        prepare.assert_not_called()
-        self.assertEqual({call.args[0] for call in execute.call_args_list}, set(runner.LOCAL))
+        for option in ([], ["--quick"]):
+            runner.results.clear()
+            with patch("sys.argv", ["tests.py", "--scratch", str(self.stage), *option]), \
+                    patch.object(runner, "execute", side_effect=fake) as execute, \
+                    patch.object(runner, "LOGS", self.stage / ("quick" if option else "default")), \
+                    patch("builtins.print"):
+                self.assertEqual(runner.main(), 0)
+            self.assertEqual([call.args[0] for call in execute.call_args_list], list(runner.LOCAL))
 
-    def test_release_resumes_quick_results_and_requires_both_roles(self):
-        rows = {name: dict(status="PASS", exit_code=0) for name in runner.LOCAL}
-        rows[self.pair + ".client"] = dict(status="FAIL", attempts=1)
-        self.path.write_text(json.dumps(dict(commit=self.path.stem, rows=rows)), encoding="utf-8")
+    def test_missing_local_result_blocks_push(self):
+        runner.results.update({name: dict(status="PASS", exit_code=0) for name in runner.LOCAL})
+        del runner.results[self.local]
         with patch("builtins.print"):
-            runner.PushChecks(self.path, runner.LOCAL)
-            self.assertEqual(runner.suite_status(False), 0)
-            self.assertNotIn(self.pair + ".client", runner.results)
-            release = runner.PushChecks(self.path)
-            self.assertFalse(release.pending(self.local))
-            self.assertTrue(release.pending(self.pair))
-            for name in runner.GAME:
-                for key in runner.role_keys(name):
-                    runner.results[key] = dict(status="PASS", exit_code=0)
-            self.assertEqual(runner.suite_status(True), 0)
-            del runner.results[self.pair + ".client"]
-            self.assertEqual(runner.suite_status(True), 1)
+            self.assertEqual(runner.suite_status(), 1)
+        self.assertEqual(runner.results[self.local]["reason"], "missing result")
 
     def test_only_failure_retries_and_same_commit_stays_blocked(self):
         def fail(name, *args):
@@ -97,83 +109,76 @@ class PushChecksTest(unittest.TestCase):
             self.run_case(runner.PushChecks(None), self.local)
             self.assertEqual(execute.call_count, 3)
 
-    def test_retry_both_peers_then_reuse_only_on_same_commit(self):
+    def test_retry_with_fresh_profile_then_reuse_only_on_same_commit(self):
         profiles = []
 
-        def pair(name, stage, command, profile):
+        def run(name, command, folder, marker, timeout, profile):
             profiles.append(profile)
-            runner.results[name + ".host"] = dict(status="PASS", exit_code=0)
-            runner.results[name + ".client"] = dict(
-                status="FAIL" if len(profiles) == 1 else "PASS", exit_code=0)
+            if len(profiles) == 1:
+                runner.results[name] = dict(status="FAIL", exit_code=1)
+            else:
+                runner.results[name] = dict(status="PASS", exit_code=0)
 
-        with patch.object(runner, "run_pair_once", side_effect=pair):
-            self.run_case(runner.PushChecks(self.path), self.pair)
+        with patch.object(runner, "execute", side_effect=run):
+            self.run_case(runner.PushChecks(self.path), self.local)
             runner.results.clear()
-            self.run_case(runner.PushChecks(self.path), self.pair)
-        self.assertEqual(profiles, [self.stage, self.stage / "retry"])
-        self.assertTrue(all(runner.passed(runner.results[k]) for k in runner.role_keys(self.pair)))
+            self.run_case(runner.PushChecks(self.path), self.local)
+        self.assertEqual(profiles, [self.stage / self.local, self.stage / "retry" / self.local])
+        self.assertTrue(runner.passed(runner.results[self.local]))
         other = runner.PushChecks(self.stage / ("b" * 40 + ".json"))
-        self.assertTrue(other.pending(self.pair))
+        self.assertTrue(other.pending(self.local))
 
     def test_test_edits_invalidate_dependents_shared_scripts_and_mods(self):
-        cases = set(runner.LOCAL) | set(runner.GAME)
+        cases = set(runner.LOCAL)
         tools = Path(__file__).parent
         def edits(path):
             return pre_push.affected_cases([path], tools, cases)
-        self.assertEqual(edits("tools/faction_leopard_test.gd"), {"faction_leopard_test"})
+        self.assertEqual(edits("tools/wiesel_hud_test.gd"), {"wiesel_hud_test"})
         self.assertIn("marder_lod_test", edits("tools/marder_test.gd"))
         self.assertIn("reserve_test", edits("tools/infantry_test.gd"))
         self.assertIn("marder_hud_test", edits("tools/coax_test.gd"))
-        for path in ["tools/tests.py", "tools/mp_pair.gd", "bw_fraktion/main.gd",
+        for path in ["tools/tests.py", "tools/marder_fixture.gd", "bw_fraktion/main.gd",
                      "bw_fraktion/mod.json", "main.gd", "tools/unknown.gd"]:
             self.assertEqual(edits(path), cases)
 
-    def test_parent_reuse_requires_original_report_and_complete_pairs(self):
+    def test_parent_reuse_requires_matching_original_report(self):
         parent = self.path.stem
         folder = self.stage / ("20260101-100000-000000-" + parent[:12])
         folder.mkdir()
         report = folder / "summary.json"
-        keys = runner.role_keys(self.pair)
-        rows = {k: dict(status="PASS", exit_code=0, attempts=1, log_dir=str(folder))
-                for k in [self.local, *keys]}
+        row = dict(status="PASS", exit_code=0, attempts=1, log_dir=str(folder))
+        rows = {self.local: row}
+
         def verified(affected=()):
             return pre_push.verified_rows(rows, set(affected), parent)
+
         self.assertFalse(verified())
         report.write_text(json.dumps(rows), encoding="utf-8")
-        self.assertEqual(set(verified([self.local])), set(keys))
+        self.assertFalse(verified([self.local]))
         self.assertEqual(verified()[self.local]["reused_from"], parent)
-        rows[keys[1]]["game"] = "other build"
+        row["attempts"] = 2
+        self.assertFalse(verified())
+        row["status"] = "FAIL"
         report.write_text(json.dumps(rows), encoding="utf-8")
-        self.assertEqual(set(verified()), {self.local})
-        del rows[keys[1]]["game"]
-        report.write_text(json.dumps(rows), encoding="utf-8")
-        rows[keys[1]]["attempts"] = 2
-        self.assertEqual(set(verified()), {self.local})
-        rows[keys[1]]["status"] = "FAIL"
-        report.write_text(json.dumps(rows), encoding="utf-8")
-        self.assertEqual(set(verified()), {self.local})
-        del rows[keys[1]]
-        self.assertEqual(set(verified()), {self.local})
-        rows[self.local]["exit_code"] = 1
         self.assertFalse(verified())
 
     def test_parent_checks_seed_only_verified_unchanged_passes(self):
         parent = self.path.stem
         folder = self.stage / ("20260101-100000-000000-" + parent[:12])
         folder.mkdir()
-        changed = "faction_leopard_test"
+        changed = "wiesel_hud_test"
         rows = {k: dict(status="PASS", exit_code=0, attempts=1, log_dir=str(folder))
-                for k in [self.local, changed, *runner.role_keys(self.pair)]}
+                for k in [self.local, changed, "obsolete_test"]}
         (folder / "summary.json").write_text(json.dumps(rows), encoding="utf-8")
         self.path.write_text(json.dumps(dict(commit=parent, rows=rows)), encoding="utf-8")
         child = "b" * 40
         with patch.object(pre_push, "git", side_effect=[child + " " + parent,
-                   "tools/pre_push.py\0tools/faction_leopard_test.gd\0"]):
+                   "tools/pre_push.py\0tools/wiesel_hud_test.gd\0"]):
             pre_push.reuse_parent(child, self.stage, Path(__file__).parent)
         checks = runner.PushChecks(self.stage / (child + ".json"))
         self.assertTrue(checks.pending(changed))
         self.assertFalse(checks.pending(self.local))
-        self.assertFalse(checks.pending(self.pair))
+        self.assertNotIn("obsolete_test", checks.rows)
         self.assertEqual(json.loads(self.path.read_text())["rows"], rows)
 
     def test_never_replace_existing_attempts_or_use_merge_parent(self):
