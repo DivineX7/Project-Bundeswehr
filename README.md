@@ -10,7 +10,7 @@ Play as the Bundeswehr on either side in Skirmish RTS or Sandbox, in single-play
 
 Only `bw_fraktion/` goes in the game's mods folder. All multiplayer participants need the same game, DefiladeSE and faction files.
 
-Read the [faction guide](bw_fraktion/README.md) for units, controls and [multiplayer setup](bw_fraktion/README.md#multiplayer). See [credits and sources](bw_fraktion/CREDITS.md) for model and audio licenses.
+Browse the [unit catalog](bw_fraktion/README.md) for vehicle specifications, infantry squads and weapons. See [credits and sources](bw_fraktion/CREDITS.md) for model and audio licenses.
 
 ## Development
 

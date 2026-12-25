@@ -1,6 +1,6 @@
 # Bundeswehr Marder 1A3
 
-See the [faction guide](../../README.md) for the current vehicle stats, controls and multiplayer behavior.
+See the [Marder 1A3 entry](../../README.md#marder-1a3) for vehicle and weapon stats.
 
 ## Vehicle controls
 
