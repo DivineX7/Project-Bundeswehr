@@ -12,12 +12,6 @@ Only `bw_fraktion/` goes in the game's mods folder. All multiplayer participants
 
 Browse the [unit catalog](bw_fraktion/README.md) for vehicle specifications, infantry squads and weapons.
 
-## License
-
-The [Bundeswehr Mod License](LICENSE.md) allows free play, private modifications and monetized videos and streams.
-**Reuploads and reuse of our original models in other projects require prior permission.**
-Third-party assets, including Sketchfab models, follow [their own licenses](bw_fraktion/CREDITS.md).
-
 ## Development
 
 The [tools](tools/) directory contains the Godot test project, model utilities, installer and Git hook. Run commands from the repository root in PowerShell.
@@ -88,3 +82,5 @@ Source models and generated previews stay outside the mod. Use the models listed
 - To rebuild the Marder from the original download, install NumPy and run `python tools/prepare_marder.py path/to/original.glb`. Generate the lower detail levels and wreck with `node tools/marder_models.cjs` and `meshoptimizer@0.25.0`.
 - To build the offline Marder viewer, install `three@0.146.0` under `tools/` and run `node tools/preview.cjs`. Open `tools/Marder-3D.html`. The browser-based icon tools also use Playwright and Edge.
 - To separate the supplied Wiesel TOW model, run `python tools/wiesel_tow.py path/to/original.glb bw_fraktion/components/wiesel/wiesel_tow_warno.glb`. Run `wiesel_icon.gd` in the Godot project under `tools/` with the user argument `--tow` to regenerate its card.
+
+[Bundeswehr Mod License](LICENSE.md)
