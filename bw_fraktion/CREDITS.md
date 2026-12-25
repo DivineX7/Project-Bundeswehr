@@ -1,8 +1,8 @@
-# Bundeswehr for Defilade · Credits and sources
+# Project Bundeswehr · Credits and sources
 
 **Mod author** · Divine
 
-**Project** · [Defilade-Bundeswehr](https://github.com/DivineX7/Defilade-Bundeswehr) for Defilade and DefiladeSE
+**Project** · [Project Bundeswehr](https://github.com/DivineX7/Project-Bundeswehr) for Defilade and DefiladeSE
 
 The original component credits use the project names Bundeswehr-Prototyp, Bundeswehr-Mod and Bundeswehr. The entries below combine those credits with the supplied model metadata and production notes. License labels apply to the individual sources. Check redistribution rights before publishing the assets, particularly those marked Sketchfab Standard or non-commercial.
 

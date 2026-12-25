@@ -1,4 +1,4 @@
-# Bundeswehr for Defilade
+# Project Bundeswehr
 
 - Review the entire project for context at the start of every prompt. If `CreateProcessAsUserW failed: 1312` occurs, stop immediately and notify the user.
 - Communicate with the user in German. Write repository content, pull requests and issues in English. For questions and analysis, leave files unchanged.

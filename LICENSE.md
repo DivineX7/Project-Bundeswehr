@@ -1,4 +1,4 @@
-# Bundeswehr Mod License
+# Project Bundeswehr Mod License
 
 © 2026 Divine (DivineX7) and contributors
 

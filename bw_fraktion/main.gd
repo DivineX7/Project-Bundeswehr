@@ -1,6 +1,6 @@
 extends Node
 
-const REPO_URL = "https://github.com/DivineX7/Defilade-Bundeswehr"
+const REPO_URL = "https://github.com/DivineX7/Project-Bundeswehr"
 const RELEASE_URL = REPO_URL + "/releases/latest"
 const ISSUES_URL = REPO_URL + "/issues"
 

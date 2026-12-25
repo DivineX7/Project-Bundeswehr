@@ -1,9 +1,9 @@
 {
   "id": "bw_fraktion",
-  "name": "Bundeswehr",
+  "name": "Project Bundeswehr",
   "version": "0.6.10",
   "author": "Divine",
   "priority": 165,
   "entry": "main.gd",
-  "description": "The Bundeswehr brings modern German forces to Skirmish RTS and Sandbox in both single-player and multiplayer."
+  "description": "Project Bundeswehr adds a selectable German faction to Skirmish RTS and Sandbox in both single-player and multiplayer."
 }

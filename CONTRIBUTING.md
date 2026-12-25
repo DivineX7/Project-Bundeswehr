@@ -1,6 +1,6 @@
-# Contributing to Bundeswehr for Defilade
+# Contributing to Project Bundeswehr
 
-Choose an unchecked task in the [open issues](https://github.com/DivineX7/Defilade-Bundeswehr/issues) and comment there before you start. You can contribute a single model, texture, animation, sound or playtest.
+Choose an unchecked task in the [open issues](https://github.com/DivineX7/Project-Bundeswehr/issues) and comment there before you start. You can contribute a single model, texture, animation, sound or playtest.
 
 For new assets, include a preview, editable source files and a brief note on how you created them. AI-generated models and sounds are welcome. Only submit work you have permission to share under the [project license](LICENSE.md).
 
