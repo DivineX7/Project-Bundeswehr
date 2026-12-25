@@ -57,13 +57,32 @@ func check_tow(v):
     print("TOW fired ", v.tows_fired - missiles, " cannon ", v._mg_rounds - rounds, " remaining ", ammo.tows)
     return v.tows_fired == missiles + 1 and ammo.tows == 3 and v._mg_rounds == rounds and v.tow_reload_seconds() == 45
 
+func position_tow_target(v, enemy):
+    # A building can block the original target. NO LINE correctly takes
+    # precedence over the reload countdown, so find an open firing lane first.
+    for distance in [95.0, 42.0]:
+        for i in 16:
+            var direction = Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16)
+            enemy.global_position = v.global_position + direction * distance
+            await get_tree().physics_frame
+            if not v._ifv_hull_ok(enemy, v._tow_point(), v.hull_reach(), Vehicle.TOW_MIN_RANGE):
+                continue
+            # Physics is disabled on these hulls. Run the native attack update
+            # so the order has a firing solution before reading its status.
+            v.attack(enemy)
+            v._tick_attack(0.3)
+            if v.attack_hull == enemy and v.attack_shot:
+                return true
+    print("No clear firing lane for Wiesel TOW status check")
+    return false
+
 func check_tow_status(cmd, v):
     # Give the native order feedback a real enemy target, then let the
     # faction tick correct the world label and the selected card together.
     var enemy = spawn_bradley(1, Vector3.FORWARD * 95.0)
-    v.attack_hull = enemy
     var id = v.get_instance_id()
-    var ok = true
+    var ok = await position_tow_target(v, enemy)
+    await get_tree().process_frame
     for state in [[3,12.5,"RELOADING 13 s","TOW  13 s"], [1,0.01,"RELOADING 1 s","TOW  1 s"],
             [1,0.0,"","TOW"], [0,45.0,"OUT OF AMMO","TOW"], [4,0.0,"","TOW"]]:
         v.hull_ammo.tows = state[0]
@@ -76,7 +95,7 @@ func check_tow_status(cmd, v):
         if word != state[2] or row.word != state[3] or row.n != state[0] or row.max != 4 or v._tow_t != state[1]:
             print("Wrong TOW status ", state, " got ", word, " ", row)
             ok = false
-    v.attack_hull = null
+    v.clear_attack()
     UnitWord.tick(cmd, 0.3)
     game.vehicles.erase(enemy)
     enemy.queue_free()
@@ -181,7 +200,8 @@ func check():
     var ok = true
     var pairs = {}
     for id in ["bw_wiesel_mk20", "bw_wiesel_tow"]:
-        var v = spawn_bradley()
+        # Keep the TOW launcher clear of the two MK20 hulls at the origin.
+        var v = spawn_bradley(0, Vector3.RIGHT * 16.0 if id == "bw_wiesel_tow" else Vector3.ZERO)
         var crates = v.crates
         if not bw.active.wiesel.registry.configure(id, v):
             get_tree().quit(1)

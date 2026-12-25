@@ -228,6 +228,7 @@ func _remove_menu():
 
 func _release_cards():
     if is_instance_valid(reloaded_cards):
+        if reloaded_cards.wiesel:reloaded_cards.wiesel.fill_tow_countdowns(UnitWord.marks,null)
         reloaded_cards._bind_dossier(null)
         reloaded_cards._bind_marks(null)
         reloaded_cards.queue_free()
@@ -236,7 +237,9 @@ func _release_cards():
 func _stop():
     _release_cards()
     if sandbox:sandbox.end_match()
-    if is_instance_valid(active):active.stop()
+    if is_instance_valid(active):
+        if active.wiesel:active.wiesel.fill_tow_countdowns(UnitWord.marks,null)
+        active.stop()
     active=null
     current_cfg=null
     mp_active=false
@@ -288,8 +291,8 @@ func _process(delta):
     if active and (current_cfg!=g.cfg or g.match_over or _conflict() or mp_active!=online):
         _stop()
     var session=active if active else reloaded_cards
-    if session and session.wiesel and not UnitWord.marks.is_empty():
-        session.wiesel.refresh_tow_marks(UnitWord.marks)
+    if session and session.wiesel:
+        session.wiesel.refresh_tow_marks(UnitWord.marks,g.command)
     if online:
         _network_match(g,delta)
         return

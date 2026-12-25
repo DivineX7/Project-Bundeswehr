@@ -52,19 +52,26 @@ func check(api):
     expect(v.bw_clips.size()==14 and is_equal_approx(v.bw_clips[0].get_length(),0.601),"paired sample")
     expect(g.audio.gunfire==mixer,"infantry mixer replaced by vehicle")
     var pos = at+Vector3.FORWARD*23
-    g.spawn_squad_card(1,pos,SquadCards.tool_of(0),pos)
+    var squad = g.spawn_squad_card(1,pos,SquadCards.tool_of(0),pos)
     for i in 300:
         await get_tree().physics_frame
         if v._mg_rounds>=2:break
-    # Exercise native coaxial fire even if the AI has not acquired a target.
-    if v._mg_rounds<2:
-        for man in g.soldiers:
-            if man.team!=1 or man.dead:continue
+    # The match may still be paused. Allow the native, variable aiming delay
+    # and two shots at normal physics intervals, even when the first target dies.
+    if v._mg_rounds<2 and is_instance_valid(squad):
+        var ticks = Engine.physics_ticks_per_second
+        var remaining = 2*ticks
+        for brain in squad.members:
+            if not is_instance_valid(brain):continue
+            var man = brain.body
+            if not is_instance_valid(man) or man.team!=1 or man.dead:continue
             man.global_position=v.global_position+Vector3.FORWARD*15
             v._target=man
             v._mg_target=man
-            for i in 4:v._coax_tick(0.3,0.0)
-            break
+            while remaining>0 and v._mg_rounds<2 and is_instance_valid(man) and not man.dead:
+                v._coax_tick(1.0/ticks,0.0)
+                remaining-=1
+            if v._mg_rounds>=2 or remaining==0:break
     print("LEOPARD shots=",v._mg_rounds," belt=",v._mg_belt," voices=",state.voices.size()," sequence=",state.sequence)
     expect(v._mg_rounds>=2 and v._mg_belt==belt-v._mg_rounds,"native shots and ammo")
     expect(not state.voices.is_empty() and state.last_shot>=0,"native shot audio")

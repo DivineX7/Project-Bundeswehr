@@ -4,6 +4,10 @@ extends SceneTree
 class TestPanel extends Control:
     var game = self
     var command = self
+    var selected_vehicles := []
+    var team = 0
+    var force = 0
+    var spectating = false
     var sandbox_mode = true
     var _dossier = self
     var _hulls := []
@@ -16,6 +20,8 @@ class TestPanel extends Control:
 
 class Hull extends Node:
     var dead = false
+    var team = 0
+    var force = 0
     var hull_ammo = self
     var kind = 9
     var tows = 4
@@ -98,6 +104,28 @@ func check():
             assert(not marks.has(key))
             marks[key] = [weakref(hull), "NO LINE", 12.0]
             wiesel.refresh_tow_marks(marks)
+            assert(marks[key][1] == "NO LINE")
+            panel.selected_vehicles = [hull]
+            hull.seconds = 13
+            wiesel.refresh_tow_marks(marks,panel)
+            assert(marks[key][1] == "NO LINE")
+            marks.clear()
+            wiesel.refresh_tow_marks(marks,panel)
+            assert(marks[key][1] == "RELOADING 13 s")
+            hull.seconds = 1
+            wiesel.refresh_tow_marks(marks,panel)
+            assert(marks[key][1] == "RELOADING 1 s")
+            panel.selected_vehicles.clear()
+            wiesel.refresh_tow_marks(marks,panel)
+            assert(not marks.has(key))
+            panel.selected_vehicles = [hull]
+            panel.force = 1
+            wiesel.refresh_tow_marks(marks,panel)
+            assert(not marks.has(key))
+            panel.force = 0
+            wiesel.refresh_tow_marks(marks,panel)
+            marks[key] = [weakref(hull), "NO LINE", 12.0]
+            wiesel.fill_tow_countdowns(marks,null)
             assert(marks[key][1] == "NO LINE")
         else:
             assert(marks[key][1] == "OUT OF AMMO")

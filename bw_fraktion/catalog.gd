@@ -68,6 +68,10 @@ func bind_sidebar(bar):
         adapter.swap(bar,RtsSidebar,Sidebar)
         bar.bw=self
         sidebar=bar
+        # The sidebar can cache the stock tool list before Shop is attached.
+        # Refresh it once so the first tab switch already uses the faction list.
+        if bar._built and bar._team in sides:
+            bar._refresh(true)
 
 func filters(team,tool):
     return team in sides and shared_tools.has(tool)

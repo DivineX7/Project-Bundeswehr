@@ -98,6 +98,77 @@ class PushChecksTest(unittest.TestCase):
         other = runner.PushChecks(self.stage / ("b" * 40 + ".json"))
         self.assertTrue(other.pending(self.pair))
 
+    def test_test_edits_invalidate_dependents_shared_scripts_and_mods(self):
+        cases = set(runner.LOCAL) | set(runner.GAME)
+        tools = Path(__file__).parent
+        def edits(path):
+            return pre_push.affected_cases([path], tools, cases)
+        self.assertEqual(edits("werkzeug/fraktion_leopard_test.gd"), {"fraktion_leopard_test"})
+        self.assertEqual(edits("werkzeug/wiesel_sandbox_test.gd"), {"wiesel_sandbox_test", "sandbox_save"})
+        self.assertIn("reservetest", edits("werkzeug/infanterietest.gd"))
+        self.assertIn("uitest", edits("werkzeug/koax_test.gd"))
+        for path in ["werkzeug/tests.py", "werkzeug/mp_pair.gd", "bw_fraktion/main.gd",
+                     "bw_fraktion/mod.json", "main.gd", "werkzeug/unknown.gd"]:
+            self.assertEqual(edits(path), cases)
+
+    def test_parent_reuse_requires_original_report_and_complete_pairs(self):
+        parent = self.path.stem
+        folder = self.stage / ("20260101-100000-000000-" + parent[:12])
+        folder.mkdir()
+        report = folder / "summary.json"
+        keys = runner.role_keys(self.pair)
+        rows = {k: dict(status="PASS", exit_code=0, attempts=1, log_dir=str(folder))
+                for k in [self.local, *keys]}
+        def verified(affected=()):
+            return pre_push.verified_rows(rows, set(affected), parent)
+        self.assertFalse(verified())
+        report.write_text(json.dumps(rows), encoding="utf-8")
+        self.assertEqual(set(verified([self.local])), set(keys))
+        self.assertEqual(verified()[self.local]["reused_from"], parent)
+        rows[keys[1]]["game"] = "other build"
+        report.write_text(json.dumps(rows), encoding="utf-8")
+        self.assertEqual(set(verified()), {self.local})
+        del rows[keys[1]]["game"]
+        report.write_text(json.dumps(rows), encoding="utf-8")
+        rows[keys[1]]["attempts"] = 2
+        self.assertEqual(set(verified()), {self.local})
+        rows[keys[1]]["status"] = "FAIL"
+        report.write_text(json.dumps(rows), encoding="utf-8")
+        self.assertEqual(set(verified()), {self.local})
+        del rows[keys[1]]
+        self.assertEqual(set(verified()), {self.local})
+        rows[self.local]["exit_code"] = 1
+        self.assertFalse(verified())
+
+    def test_parent_checks_seed_only_verified_unchanged_passes(self):
+        parent = self.path.stem
+        folder = self.stage / ("20260101-100000-000000-" + parent[:12])
+        folder.mkdir()
+        changed = "fraktion_leopard_test"
+        rows = {k: dict(status="PASS", exit_code=0, attempts=1, log_dir=str(folder))
+                for k in [self.local, changed, *runner.role_keys(self.pair)]}
+        (folder / "summary.json").write_text(json.dumps(rows), encoding="utf-8")
+        self.path.write_text(json.dumps(dict(commit=parent, rows=rows)), encoding="utf-8")
+        child = "b" * 40
+        with patch.object(pre_push, "git", side_effect=[child + " " + parent,
+                   "werkzeug/pre_push.py\0werkzeug/fraktion_leopard_test.gd\0"]):
+            pre_push.reuse_parent(child, self.stage, Path(__file__).parent)
+        checks = runner.PushChecks(self.stage / (child + ".json"))
+        self.assertTrue(checks.pending(changed))
+        self.assertFalse(checks.pending(self.local))
+        self.assertFalse(checks.pending(self.pair))
+        self.assertEqual(json.loads(self.path.read_text())["rows"], rows)
+
+    def test_never_replace_existing_attempts_or_use_merge_parent(self):
+        self.path.write_text("existing", encoding="utf-8")
+        with patch.object(pre_push, "git") as git:
+            pre_push.reuse_parent(self.path.stem, self.stage, self.stage)
+            git.assert_not_called()
+            self.assertEqual(self.path.read_text(), "existing")
+            git.return_value = "child parent1 parent2"
+            pre_push.reuse_parent("child", self.stage, self.stage)
+            self.assertFalse((self.stage / "child.json").exists())
+
     def test_interruption_preserves_success_and_counts_as_one_attempt(self):
         def run(name, *args):
             if name == self.local:
