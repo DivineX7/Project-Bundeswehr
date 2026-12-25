@@ -1,4 +1,5 @@
 /.worktrees/
+/AGENTS.md
 /test-results/
 /tools/*.png
 /tools/Marder-3D.html
