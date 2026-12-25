@@ -122,7 +122,7 @@ func update(r,dt:float):
                         seen+=1
                         if _safe(v,_point(u,foot),r.rear.global_position):
                             safe+=1
-            api.log_info("PzH DF %s frei=%s team=%s/%s state=%s/%s stance=%s ordered=%s busy=%s owed=%s ammo=%s seen=%d safe=%d tracking=%s wait=%.1f/%.1f/%.1f" % [v.name,available(r),v.team,api.get_player_team(),g.state,idle_state,g._stance,v.has_orders(),g.busy(),g.owed,g.rounds,seen,safe,is_instance_valid(contact),cooldown,g._reload_left,r.internal._remaining])
+            api.log_info("PzH DF %s available=%s team=%s/%s state=%s/%s stance=%s ordered=%s busy=%s owed=%s ammo=%s seen=%d safe=%d tracking=%s wait=%.1f/%.1f/%.1f" % [v.name,available(r),v.team,api.get_player_team(),g.state,idle_state,g._stance,v.has_orders(),g.busy(),g.owed,g.rounds,seen,safe,is_instance_valid(contact),cooldown,g._reload_left,r.internal._remaining])
     # Packed launchers may stop ticking their native loader between orders.
     if direct_round==r.gun.fired:
         r.internal._remaining = minf(r.internal._remaining,cooldown)
@@ -183,5 +183,5 @@ func try_fire(r,dt:float):
         r.internal.loaded = false
         shots += 1
         if shots<=3:
-            api.log_info("PzH Direktfeuer %s Ziel=%s Entfernung=%d Rest=%d" % [v.name,"Infanterie" if infantry else "Fahrzeug",origin.distance_to(at),r.gun.rounds])
+            api.log_info("PzH direct fire %s target=%s distance=%d remaining=%d" % [v.name,"infantry" if infantry else "vehicle",origin.distance_to(at),r.gun.rounds])
     steady = 0.0

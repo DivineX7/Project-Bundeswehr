@@ -50,7 +50,7 @@ func _mod_init(a):
             reloaded_cards=session_script.new()
             add_child(reloaded_cards)
             reloaded_cards.recover_wiesel_cards(api,g)
-    api.log_info("Fraktionstest bereit. Einzelspieler und MP · RTS / Sandbox.")
+    api.log_info("Bundeswehr ready for single-player and multiplayer in Skirmish RTS and Sandbox.")
 
 func _register_info():
     api.register_setting("github", {
@@ -100,7 +100,7 @@ func _update_menu(g):
                 break
         option.name="BundeswehrTest"
         option.text="BUNDESWEHR"
-        option.tooltip_text="Deutsche Infanterie, Rad- und Kettenfahrzeuge, Hubschrauber und Tornado."
+        option.tooltip_text="German infantry, wheeled and tracked vehicles, helicopters and Tornado jets."
         for child in option.get_children():
             child.free()
         var mark=m._side_marks[0].get_script().new()
@@ -131,7 +131,7 @@ func _update_menu(g):
     if disabled!=conflict or option.disabled!=conflict:
         disabled=conflict
         option.disabled=conflict
-        option.tooltip_text="Bitte die ältere Bundeswehr-Mod in F9 deaktivieren." if conflict else "Deutsche Infanterie, Rad- und Kettenfahrzeuge, Hubschrauber und Tornado."
+        option.tooltip_text="Disable the older Bundeswehr mod in F9." if conflict else "German infantry, wheeled and tracked vehicles, helicopters and Tornado jets."
         if conflict:_reset()
     if selected and menu.faction_idx!=Faction.Kind.BLUE:selected=false
     if enemy_bw and menu.enemy_idx!=Faction.Kind.BLUE:enemy_bw=false
@@ -200,7 +200,7 @@ func _launch(_map):
     if disabled or not was_visible or not skirmish or not is_instance_valid(menu) or menu.spectate:return
     if selected and menu.faction_idx==0:pending=0
     elif enemy_bw and menu.enemy_idx==0:pending=1
-    api.log_info("Fraktionswahl für Team %d" % pending)
+    api.log_info("Selected Bundeswehr for team %d" % pending)
 
 func _reset():
     var marked=selected
@@ -265,7 +265,7 @@ func _network_match(g,delta):
         if sync:active.add_child(sync.new())
         var artillery_sync=api.load_script("components/pzh2000_test/sync.gd")
         if artillery_sync:active.add_child(artillery_sync.new())
-        api.log_info("MP · Bundeswehr aktiv %s" % str(sides))
+        api.log_info("MP · Bundeswehr active on sides %s" % str(sides))
     active.tick(delta)
     if sb:sandbox.deployment(g)
 
@@ -323,7 +323,7 @@ func _process(delta):
         if not active.start(api,g,team):
             _stop()
             return
-        api.notify("Bundeswehr" if team==0 else "Gegner · Bundeswehr")
+        api.notify("Bundeswehr" if team==0 else "Enemy · Bundeswehr")
     if active:active.tick(delta)
 
 func _mod_unload():

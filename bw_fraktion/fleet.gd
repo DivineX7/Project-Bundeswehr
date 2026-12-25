@@ -252,7 +252,7 @@ func start(owner):
         parts[kind]=p
         p.api=service
         if not _prepare(p,kind,service):
-            owner.api.log_error("Modell fehlt oder ist inkompatibel: "+spec[0])
+            owner.api.log_error("Missing or incompatible model · "+spec[0])
             return false
     var air=owner.service("tornado")
     var aircraft=air.load_script("main.gd")

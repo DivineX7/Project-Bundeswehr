@@ -1,21 +1,25 @@
 # Bundeswehr · Panzerhaubitze 2000
 
-Der RTS-Grundpreis der PzH 2000 in der Fraktionsmod beträgt 1.200 Versorgungspunkte. Teamrabatte gelten wie bei der M119.
+The PzH 2000 has a base price of 1,200 supply points in RTS. The same team discounts apply as for the M119.
 
-In der Fraktionsmod trägt die PzH 60 Schuss im Kaliber 155 mm und lädt in 6 Sekunden nach. Die maximale Reichweite manueller Artillerieaufträge beträgt 350 Spieleinheiten. Mindestreichweite, Sichtweite und Reichweite des automatischen Direktfeuers bleiben unverändert. Im Vergleich zur M119 steigen der Schaden um 50 %, die Explosionsradien um 25 % und die Größe des Explosionseffekts um 50 %.
+The PzH carries 60 rounds of 155 mm ammunition and reloads in 6 seconds. Manual fire missions reach up to 350 game units. Minimum range, sight range and automatic direct-fire range remain unchanged. Compared with the M119, the PzH deals 50% more damage, has 25% larger blast radii and produces a 50% larger explosion effect.
 
-Im Einzelspieler ist automatisches Direktfeuer bei Stillstand voreingestellt. Ein eigener Fahrbefehl, ein laufender Artillerieauftrag und die direkte Spielersteuerung haben Vorrang. Danach sucht die PzH selbstständig wieder Ziele. Sie fährt keinem Gegner hinterher.
+## Automatic direct fire
 
-Die Automatik prüft die eigene Sicht der PzH, Rauch und Hindernisse. Eine Meldung durch andere Truppen reicht nicht. Bei der Suche haben Bodenfahrzeuge Vorrang vor Infanterie. Die Mindestentfernung beträgt 25 Spieleinheiten. Die Obergrenze ist die kleinere von eigener Sichtweite und Geschützreichweite. Bei eigenen Einheiten innerhalb von 20 Spieleinheiten um das Ziel oder im Schusskorridor unterbleibt der Schuss. Die Prüfung gilt für den Zeitpunkt des Schusses. Bewegungen danach werden nicht vorausberechnet.
+In single-player, the PzH automatically engages targets while stationary. Movement orders, active artillery missions and direct player control take priority. Afterward, the PzH resumes searching for targets without pursuing them.
 
-Direktfeuer nutzt denselben Munitionsvorrat und dieselbe Nachladezeit wie die Artillerie. Es gibt keinen zusätzlichen Schalter. In DefiladeSE wird die Aktivierung als „Direktfeuer aktiv“ und ein ausgelöster Schuss als „PzH Direktfeuer … Ziel=…“ protokolliert.
+The PzH needs its own line of sight. It checks for smoke and obstacles and cannot rely on other troops spotting the target. Ground vehicles take priority over infantry. The minimum distance is 25 game units. Maximum distance is the shorter of sight range and gun range. The PzH holds fire if friendly units are within 20 game units of the target or in the line of fire. It checks their positions at the time of firing without predicting subsequent movement.
 
-Das Symbol über dem Fahrzeug und in der Einheitenleiste verwendet eine aus der GLB erzeugte Seitenansicht mit angehobenem Rohr. Kaufkarten und Fahrzeugdetails verwenden ein eigenes farbiges Bild aus derselben GLB.
+Direct fire shares the artillery ammunition and reload timer. There is no separate switch. DefiladeSE logs activation as `direct fire enabled` and individual shots as `PzH direct fire … target=…`.
 
-Turm und Rohr bewegen sich beim Zielen und beim Wechsel in Fahrstellung gleichzeitig. Der Turm dreht mit maximal 45°/s, das Rohr hebt und senkt sich mit maximal 22°/s. Beide Achsen beschleunigen und bremsen separat. Die Ladeautomatik kann währenddessen arbeiten.
+## Model and operation
 
-Die PzH verwendet eine interne Ladeautomatik. Die zwei Bediener der gezogenen Haubitze müssen zum Laden nicht aussteigen. Die Fahrzeugbesatzung bleibt separat. Das Spiel verwaltet weiterhin Munition und Feueraufträge. Die ersten beiden Schüsse je Fahrzeug nach Aktivierung werden mit der Zahl externer Bediener im DefiladeSE-Protokoll vermerkt.
+The overhead marker and unit roster use a side view with the barrel raised. The purchase card and vehicle details use a separate color image. Both come from the same GLB.
 
-Die normalen Bewegungs- und Feuerbefehle bleiben erhalten. Die Fahrhilfe beschleunigt vorhandene Fahrbewegungen auf bis zu 8 Spieleinheiten pro Sekunde. Sie kann bei Fahrbefehl aus dem Stand anfahren, wenn die Haubitze in Transportstellung auf einen freien, geraden Weg ausgerichtet ist. Die 18 Räder drehen sich, die Kettenbänder sind statisch.
+The turret and barrel move simultaneously while aiming and returning to travel position. Turret traverse reaches 45°/s and barrel elevation or depression reaches 22°/s. The two axes accelerate and brake independently. The autoloader can operate during movement.
 
-[Modell und Lizenz](../../CREDITS.md#pzh-2000)
+The internal autoloader lets the two operators of the original towed howitzer stay aboard while reloading. The vehicle crew remains separate. Defilade manages ammunition and fire missions. For each vehicle's first two shots after activation, the DefiladeSE log records the number of external crew members.
+
+Standard movement and fire orders remain available. Driving assistance accelerates an already moving vehicle up to 8 game units per second. It can start the vehicle from rest on a movement order if the gun is in travel position and the vehicle faces a clear, straight path. All 18 wheels rotate. The tracks remain static.
+
+[Model credits](../../CREDITS.md#pzh-2000)

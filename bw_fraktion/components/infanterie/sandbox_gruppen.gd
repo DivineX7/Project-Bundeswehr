@@ -149,7 +149,7 @@ func deploy(panel,art,edited):
             tile.card.name=group.TITLE.to_upper()
             tile.card.men=group.SIZE
             tile.tex=photos[group.ID]
-            tile.tooltip_text=group.TITLE+" · "+str(group.SIZE)+" Mann\n"+group.note
+            tile.tooltip_text=group.TITLE+" · "+str(group.SIZE)+" soldiers\n"+group.note
             panel.add_child(tile)
             presets[group.ID]=tile
     for tile in presets.values():tile.visible=origin.visible
@@ -225,7 +225,7 @@ func refresh(picker,chosen,art,edited):
                 tile.card.name=group.TITLE.to_upper()
                 tile.card.men=group.SIZE
                 tile.tex=photos[group.ID]
-                tile.tooltip_text=group.TITLE+" · "+str(group.SIZE)+" Mann\n"+group.note
+                tile.tooltip_text=group.TITLE+" · "+str(group.SIZE)+" soldiers\n"+group.note
                 picker.add_child(tile)
         page.battle.count(side,anchor.card)
 

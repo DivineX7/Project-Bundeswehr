@@ -190,7 +190,7 @@ func start(a,g,side,selected: Array = []):
     var kits=api.load_script("profiles.gd")
     var orders=api.load_script("catalog.gd")
     if not kits or not orders or not model or not display or not balance or not clothes:
-        api.log_error("Dateien des Fraktionstests fehlen.")
+        api.log_error("Bundeswehr faction files are missing.")
         return false
     profiles=kits.new()
     data=balance.new()
@@ -264,22 +264,22 @@ func start(a,g,side,selected: Array = []):
         wiesel.link.barracks=queue_sync.new()
     if sandbox_mode:
         if not fleet.install_sandbox(g.sandbox):
-            api.log_error("Sandbox-Aufstellung nicht verfügbar.")
+            api.log_error("Sandbox deployment is unavailable.")
             return false
         if not wiesel.client():
             var root=get_parent()
             var plan=root.mp.sandbox_counts() if wiesel.link else root.sandbox.counts
             sandbox_groups=root.sandbox.infantry
             if sandbox_groups:sandbox_groups.install(self,plan.get("groups",{}))
-        api.log_info("Bundeswehr in der Sandbox auf Seite(n) %s." % str(sides))
+        api.log_info("Sandbox · Bundeswehr active on sides %s." % str(sides))
         return true
     catalog=orders.new()
     catalog.wiesel=wiesel
     catalog.barracks_cards=barracks_cards
     if not catalog.install(g,sides,data):
-        api.log_error("Inkompatible Kauf- oder KI-Logik. Bundeswehr in dieser Partie deaktiviert.")
+        api.log_error("Incompatible purchase or AI logic. The Bundeswehr is disabled for this match.")
         return false
-    api.log_info("Bundeswehr mit Fahrzeugen aktiv auf Seite(n) %s." % str(sides))
+    api.log_info("Bundeswehr infantry and vehicles active on sides %s." % str(sides))
     return true
 
 func _entered(n):
@@ -430,7 +430,7 @@ func _infantry_cards(bar):
         renamed_cards[tool]={"card":c,"label":c.label,"tip":c.tooltip_text}
         c.label=INFANTRY_LABELS[tool]
         if tool==CommandLayer.Tool.SQ_RIFLES:
-            c.tooltip_text="Schützengruppe in Flecktarn · Gewehrschützen tragen das G36."
+            c.tooltip_text="Rifle squad in Flecktarn camouflage. Riflemen carry the G36."
             if c.get("why"):c.tooltip_text+="\n"+c.why
         _redraw_card(c)
 

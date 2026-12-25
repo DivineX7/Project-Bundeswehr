@@ -1,9 +1,9 @@
-# MARS II für die Bundeswehr
+# Bundeswehr · MARS II
 
-Die Fraktionsmod bindet das Modell über `fleet.gd` und `mounts.gd` an den GRAD-Platz der Bundeswehr. Der native GradLauncher steuert Ausrichtung, Feueraufträge und Versorgungsfahrten. `launcher.gd` ergänzt die beiden Sechserbehälter und steuert den Salventakt. Die Kaufkarte und das Fahrzeugdossier verwenden MARS.png.
+The faction mod uses `fleet.gd` and `mounts.gd` to fit the model to the Bundeswehr GRAD slot. The native `GradLauncher` handles aiming, fire missions and resupply trips. `launcher.gd` adds two six-rocket pods and controls salvo timing. The purchase card and vehicle dossier use `MARS.png`.
 
-Der MARS kostet 1.000 Ressourcen. Seine maximale Reichweite beträgt 400 Spieleinheiten. Die Streuung beträgt 50 Prozent der GRAD-Streuung. Die Mindestreichweite bleibt gleich. Die Spielwerte der aktuellen Fassung stehen in der [Fraktionsanleitung](../../README.md).
+MARS costs 1,000 resources and has a maximum range of 400 game units. Its dispersion is half that of the GRAD. Minimum range stays the same. See the [faction guide](../../README.md) for current stats.
 
-Die Animation läuft im Spiel über main.gd. MARS.glb enthält getrennte Bauteile ohne vorgebackene Animation.
+`main.gd` animates the model in game. `MARS.glb` contains separate parts without baked animation.
 
-[Modell und Lizenz](../../CREDITS.md#mars-ii)
+[Model credits](../../CREDITS.md#mars-ii)

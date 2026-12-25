@@ -4,7 +4,7 @@ const LEO = "Leopard 2A7V"
 const LEO_TOOL = 34
 const LEO_KIND = 7
 const TITLE = "Marder 1A3"
-const INFO = "Schützenpanzer der Bundeswehr für den Infanterietransport. 20-mm-Kanone, koaxiales MG3 und MILAN zur Panzerabwehr."
+const INFO = "Infantry fighting vehicle with a 20 mm cannon, coaxial MG3 and MILAN anti-tank missiles."
 var game
 var tool_id: int
 var icon: Texture2D

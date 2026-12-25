@@ -90,7 +90,7 @@ func _button(text: String, description: String) -> Button:
 
 func _attach(t):
     var side=t.side
-    var bw=_button("BUNDESWEHR","Bundeswehr mit G36, Marder, Fuchs, Patria und Luftunterstützung.")
+    var bw=_button("BUNDESWEHR","German forces with G36 rifles, Marder, Fuchs and Patria vehicles, and air support.")
     bw.name="Bundeswehr"
     t.add_child(bw)
     bw.pressed.connect(_choose.bind(side))
@@ -316,10 +316,10 @@ func _cards(row,keep):
                 tip=fleet.description(tool)
             elif tool==IFV:
                 title="MARDER 1A3"
-                tip="Marder 1A3 · 20 mm, MG3 und MILAN"
+                tip="Marder 1A3 · 20 mm cannon, MG3 and MILAN missiles"
             elif tool==RIFLE:
                 title="G36"
-                tip="Gewehrschütze · G36 und Flecktarn"
+                tip="Rifleman · G36 and Flecktarn camouflage"
             edited[c]={"base":c.card,"copy":copy,"tex":c.tex,"image":c._pic.tex,"tooltip":c.tooltip_text,"art":tex,"title":title,"tip":tip}
             c.card=copy
         var r=edited[c]

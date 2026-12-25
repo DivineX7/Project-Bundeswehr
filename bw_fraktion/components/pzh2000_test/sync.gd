@@ -18,7 +18,7 @@ func _ready():
     ng = session.game.net_game
     net = ng.get_node_or_null("NetSession")
     if not net or KIND in net.Msg.values() or net.handlers.has(KIND):
-        session.api.log_warn("PzH-Synchronisierung nicht verfügbar")
+        session.api.log_warn("PzH synchronization unavailable.")
         set_process(false)
         return
     net.handlers[KIND] = _receive

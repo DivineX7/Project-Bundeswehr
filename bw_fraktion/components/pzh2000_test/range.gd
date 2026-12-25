@@ -26,7 +26,7 @@ func apply_to(api,r: Dictionary):
         variants[base] = _variant(api,base)
     var variant = variants[base]
     if not variant:
-        api.log_warn("PzH: unbekannte Geschützvariante, Reichweite unverändert")
+        api.log_warn("PzH · Unknown gun variant. Range unchanged.")
         return
     var minimum: float = gun.reach_min()
     var previous: float = gun.reach_max()
@@ -34,7 +34,7 @@ func apply_to(api,r: Dictionary):
     _swap(gun,variant)
     if gun.get_script()!=variant or gun.reach_min()!=minimum or gun.reach_max()!=MAX_RANGE:
         _swap(gun,base)
-        api.log_warn("PzH: ursprüngliche Reichweite wiederhergestellt")
+        api.log_warn("PzH · Original range restored.")
         return
     # Only enlarge a full stock load. Clients receive the actual count from the host.
     if was_full and not r.v.net_puppet:
@@ -42,7 +42,7 @@ func apply_to(api,r: Dictionary):
     r.range_base = base
     r.range_launcher = gun
     r.direct_limit = previous
-    api.log_info("PzH Reichweite %s %.0f–%.0f (vorher %.0f)" % [r.v.name,minimum,gun.reach_max(),previous])
+    api.log_info("PzH range for %s %.0f–%.0f (previous maximum %.0f)" % [r.v.name,minimum,gun.reach_max(),previous])
 
 func restore(r: Dictionary):
     if not r.has("range_base"):

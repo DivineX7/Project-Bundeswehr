@@ -1,5 +1,5 @@
 # NH90 TTH
 
-Kaufkarte und Einheitenauswahl verwenden das NH90-Modellbild. Beide Tür-MGs tragen das vereinfachte MG3-Modell mit Munitionskasten und Gurt. Der Schussursprung folgt der Laufspitze. Flugwerte, Waffenwerte und Transportlogik bleiben beim Original.
+The purchase card and unit selection panel show the NH90 model. Both door guns use a simplified MG3 with an ammunition box and belt. Shots originate at the muzzle. The helicopter retains its original flight characteristics, weapon stats and transport behavior.
 
-[Modell und Lizenz](../../CREDITS.md#nh90-tth)
+[Model credits](../../CREDITS.md#nh90-tth)

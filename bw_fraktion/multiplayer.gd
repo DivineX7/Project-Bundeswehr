@@ -67,7 +67,7 @@ func setup(a):
     inherited=_read(OS.get_environment(CHILD_ENV))
     inherited_counts=_read_counts(OS.get_environment(CARRIERS_ENV))
     if inherited:
-        api.log_info("MP · Fraktionswahl beim Prozessstart empfangen (%d)." % inherited)
+        api.log_info("MP · Received faction selection at startup (%d)." % inherited)
     bind_game(api.get_game())
 
 func _read(value) -> int:
@@ -115,13 +115,13 @@ func _receive(desc):
     if not offered:return
     var required=str(desc.get(VERSION_KEY,""))
     if required!=version or version.is_empty() or not allowed:
-        var reason="Bundeswehr: Host %s, lokal %s. Gleiche Mod-Version aktivieren." % [required if required else "ohne Versionsangabe",version if allowed else "deaktiviert"]
+        var reason="Bundeswehr · Host version %s, local version %s. Enable the same mod version as the host." % [required if required else "unknown",version if allowed else "disabled"]
         api.log_warn(reason)
         api.notify(reason)
         offered=0
         _decline.call_deferred(net,reason)
         return
-    api.log_info("MP · Bundeswehr %s vom Host empfangen (%d)." % [version,offered])
+    api.log_info("MP · Received Bundeswehr %s from the host (%d)." % [version,offered])
 
 func _decline(session,reason):
     if is_instance_valid(net) and net==session and net.is_client():
@@ -136,7 +136,7 @@ func _fingerprint():
     if not is_instance_valid(g) or teams(g).is_empty():return fp
     fp=fp.duplicate()
     fp["Bundeswehr %s required" % version]=version
-    api.log_info("MP · Versionsprüfung Bundeswehr %s." % version)
+    api.log_info("MP · Checking Bundeswehr version %s." % version)
     return fp
 
 func _host_mask(cfg):
@@ -163,7 +163,7 @@ func _describe():
         desc=desc.duplicate()
         desc[KEY]=mask
         desc[VERSION_KEY]=version
-        api.log_info("MP · Bundeswehr im Spielangebot (%d)." % mask)
+        api.log_info("MP · Match offer includes the Bundeswehr (%d)." % mask)
     return desc
 
 func teams(g):

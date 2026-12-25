@@ -3,7 +3,7 @@ extends RefCounted
 const ID = "bw_panzergrenadiere"
 const TITLE = "Panzergrenadiere"
 const PRICE = 300
-const NOTE = "3 × G36 · 1 × MG3 · 2 × Panzerfaust 3 (je 4 Schuss)"
+const NOTE = "3 × G36 · 1 × MG3 · 2 × Panzerfaust 3 (4 rounds each)"
 const K = SoldierClass.Kind
 const ROSTER = [K.RIFLEMAN, K.LMG, K.ROCKET, K.RIFLEMAN, K.ROCKET, K.RIFLEMAN]
 const T = CommandLayer.Tool

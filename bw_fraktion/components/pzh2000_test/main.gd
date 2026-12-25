@@ -124,7 +124,7 @@ func _attach(v,rig):
     if not template:
         template = api.load_gltf("PzH2000.glb")
         if not template:
-            api.log_error("PzH2000.glb fehlt oder ist unlesbar")
+            api.log_error("PzH2000.glb is missing or unreadable.")
             return
     var stock := {}
     for m in rig.root.find_children("*","MeshInstance3D",true,false):
@@ -133,7 +133,7 @@ func _attach(v,rig):
         return
     var r := _build(v)
     if r.is_empty():
-        api.log_error("Unerwartete GLB-Struktur")
+        api.log_error("Unexpected GLB structure.")
         return
     r.v = v
     r.rig = rig
@@ -151,7 +151,7 @@ func _attach(v,rig):
     rig._muzzle = r.tip
     rig._breech = r.rear
     rigs[v.get_instance_id()] = r
-    api.log_info("PzH 2000 montiert auf "+str(v.name))
+    api.log_info("PzH 2000 mounted on "+str(v.name))
     _install_loader(r)
 
 var direct_script: Script
@@ -166,7 +166,7 @@ func _install_loader(r):
     if not loader_script:
         loader_script = api.load_script("internal_crew.gd")
     if not loader_script or native.get_script()!=loader_script.get_base_script():
-        api.log_warn("PzH: inkompatible Geschützbedienung")
+        api.log_warn("PzH · Incompatible gun crew.")
         return
     var internal = loader_script.new(gun,r.rig)
     if not is_instance_valid(internal):
@@ -197,7 +197,7 @@ func _install_loader(r):
     if direct_script and direct_backend:
         r.direct = direct_script.new()
         r.direct.setup(api,direct_backend,_enum_value(gun,"State","IDLE"),_enum_value(gun,"Stance","DEPLOYED"))
-        api.log_info("PzH 0.3.3 Direktfeuer aktiv %s Sicht=%.1f" % [r.v.name,direct_backend.sight(r.v)])
+        api.log_info("PzH 0.3.3 direct fire enabled for %s sight=%.1f" % [r.v.name,direct_backend.sight(r.v)])
 
 func _restore_loader(r):
     if not r.has("internal") or not is_instance_valid(r.gun) or r.gun.crew!=r.internal:
@@ -300,7 +300,7 @@ func _pose(r: Dictionary,dt: float):
         r.recoil = 0.36
         if r.has("internal") and r.gun.fired-r.first_shot in [1,2]:
             var outside: int = r.internal.men.filter(func(man): return is_instance_valid(man)).size()
-            api.log_info("PzH %s Schuss %d, externe Bediener %d" % [v.name,r.gun.fired-r.first_shot,outside])
+            api.log_info("PzH %s shot %d, external crew %d" % [v.name,r.gun.fired-r.first_shot,outside])
     r.rounds = v.launcher.rounds
     _animate_chassis(r,dt,travel,before)
 

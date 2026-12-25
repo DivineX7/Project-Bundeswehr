@@ -17,15 +17,15 @@ static func cards(api):
         var group=adapter.new()
         group.configure(script.new(),previous)
         if result.has(group.ID) or group.SIZE not in [6,9] or group.PRICE<=0 or group.ID.is_empty():
-            api.log_error("Ungültige Infanteriegruppe "+group.ID)
+            api.log_error("Invalid infantry squad "+group.ID)
             return {}
         var tool=CommandLayer.Tool.SQ_RIFLES if group.SIZE==9 else CommandLayer.Tool.SQ_SAPPERS
         if group.PRICE==SquadCards.book_price(SquadCards.index_of_tool(tool)):
-            api.log_error("Preis kollidiert mit Standardgruppe "+group.ID)
+            api.log_error("Price matches the default squad price for "+group.ID)
             return {}
         for existing in result.values():
             if existing.SIZE==group.SIZE and existing.PRICE==group.PRICE:
-                api.log_error("Mehrdeutiger Kasernenauftrag "+group.ID)
+                api.log_error("Ambiguous barracks order for "+group.ID)
                 return {}
         result[group.ID]=group
         previous=group

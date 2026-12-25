@@ -16,7 +16,7 @@ func _mod_init(a):
         game = bridge.new()
         template = _prepare(api.load_gltf("NH90.glb"))
     if not template:
-        api.log_warn("NH90 TTH nicht verfügbar. UH-60 bleibt aktiv.")
+        api.log_warn("NH90 TTH unavailable. Keeping the UH-60.")
 
 func _prepare(source):
     if not source: return null

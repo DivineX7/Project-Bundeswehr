@@ -15,7 +15,7 @@ func _ready():
     game_net=get_parent().game.net_game
     net=game_net.get_node_or_null("NetSession")
     if not net or KIND in net.Msg.values() or net.handlers.has(KIND):
-        get_parent().api.log_warn("MG3-Synchronisierung nicht verfügbar. Nachrichtenkanal belegt oder Sitzung fehlt.")
+        get_parent().api.log_warn("MG3 synchronization unavailable. The message channel is busy or there is no active session.")
         set_process(false)
         return
     net.handlers[KIND]=_receive

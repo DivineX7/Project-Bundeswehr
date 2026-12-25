@@ -1,5 +1,5 @@
 # Bundeswehr – Zetros
 
-Der geschlossene westliche Supply Lorry erhält das Zetros-Modell. Die vier Räder rollen entsprechend der zurückgelegten Strecke, die Vorderachse lenkt in Kurven. Fahrzeugwerte und Versorgungslogik bleiben beim Spiel.
+The enclosed western Supply Lorry uses the Zetros model. All four wheels rotate with the distance traveled, and the front axle steers through turns. Defilade retains control of vehicle stats and supply behavior.
 
-[Modell und Lizenz](../../CREDITS.md#zetros)
+[Model credits](../../CREDITS.md#zetros)

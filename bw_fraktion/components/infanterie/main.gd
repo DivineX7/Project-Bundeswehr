@@ -142,7 +142,7 @@ func _rifle(model) -> MeshInstance3D:
         return null
     if not weapon and not _prepare(original):
         failed = true
-        api.log_warn("G36 fehlt. Originalwaffen bleiben erhalten.")
+        api.log_warn("G36 missing. Keeping the original weapons.")
         return null
     return gun
 
@@ -168,7 +168,7 @@ func _load_pzf() -> bool:
     if pzf_meshes.size() != 2:
         pzf_meshes.clear()
         pzf_failed = true
-        api.log_warn("PzF3 fehlt oder ist inkompatibel. Original-RPG bleibt erhalten.")
+        api.log_warn("Panzerfaust 3 missing or incompatible. Keeping the original RPG.")
     return not pzf_failed
 
 # The two cosmetic spares share one mesh and the loaded round's material.
@@ -322,7 +322,7 @@ func _load_mg3() -> bool:
         model.free()
     if not mg3:
         mg3_failed = true
-        api.log_warn("MG3 fehlt oder ist inkompatibel. Original-MG bleibt erhalten.")
+        api.log_warn("MG3 missing or incompatible. Keeping the original machine gun.")
     return mg3 != null
 
 # Both barrels point along +Z. Match the stock palm and muzzle (Y .065, Z .841).
@@ -364,7 +364,7 @@ func load_mg3_samples():
             if clips.has(i):
                 mg3_samples.append(clips[i])
         if mg3_samples.is_empty():
-            api.log_warn("MG3-Sounds fehlen. Originalton bleibt aktiv.")
+            api.log_warn("MG3 sounds missing. Using the original audio.")
     return mg3_samples
 
 func _ensure_audio():
@@ -376,7 +376,7 @@ func _ensure_audio():
                 sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
                 g36_samples.append(sample)
         if g36_samples.is_empty():
-            api.log_warn("G36-Sounds fehlen. Originalton bleibt aktiv.")
+            api.log_warn("G36 sounds missing. Using the original audio.")
     if not gunners.is_empty():load_mg3_samples()
     if (gunners.is_empty() or mg3_samples.is_empty()) and (rifles.is_empty() or g36_samples.is_empty()):
         _restore_audio()
@@ -541,7 +541,7 @@ func _fit_sniper(s, id):
             model.free()
         if not g28:
             g28_failed = true
-            api.log_warn("G28 fehlt oder ist inkompatibel. Sniper behalten das Originalgewehr.")
+            api.log_warn("G28 missing or incompatible. Snipers keep their original rifle.")
             return
     snipers[id] = {"gun": gun, "mesh": gun.mesh, "pose": gun.transform,
         "override": gun.material_override, "surface": gun.get_surface_override_material(0)}
@@ -597,7 +597,7 @@ func _fit(model, id, west: bool, use_g36: bool):
     for slot in clothes:
         slot[0].set_surface_override_material(0, slot[2])
     if not reported and api.has_method("log_info"):
-        api.log_info("WEST-Flecktarn aktiv: " + str(model.name))
+        api.log_info("WEST Flecktarn camouflage active on " + str(model.name))
         reported = true
 
 func _restore(id):

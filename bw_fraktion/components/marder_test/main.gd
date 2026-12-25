@@ -19,7 +19,7 @@ func _load_drive_audio(api) -> void:
         var wav := api.load_audio(file) as AudioStreamWAV
         if not wav or wav.get_length() <= 0.0:
             _drive_samples.clear()
-            _report("Fahrgeräusch fehlt: "+file)
+            _report("Missing vehicle sound · "+file)
             return
         wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
         wav.loop_begin = 0
@@ -97,7 +97,7 @@ func _load_ramp_audio(api) -> void:
         var file := "sounds/Rampe-B-Oeffnen.wav" if direction==1 else "sounds/Rampe-B-Schliessen.wav"
         var wav := api.load_audio(file) as AudioStreamWAV
         if wav == null:
-            _report("Heckklappenton fehlt: "+file)
+            _report("Missing rear ramp sound · "+file)
             continue
         wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
         _ramp_samples[direction] = wav
@@ -114,7 +114,7 @@ func _load_shots(api) -> void:
             var path := "sounds/MILAN-C.wav" if weapon=="MILAN" else "sounds/%s-B-%d.wav" % [weapon,i+1]
             var sample := api.load_audio(path) as AudioStreamWAV
             if sample == null:
-                _report("Schussgeräusch fehlt: "+path)
+                _report("Missing weapon sound · "+path)
                 continue
             sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
             bank.append(sample)
@@ -210,12 +210,12 @@ func _fit(v: Node3D) -> void:
         if not barrel and yaw.has_node("Muzzle"):
             barrel = yaw
     if not base or not sprung or not is_instance_valid(yaw) or not is_instance_valid(barrel):
-        _report("Bradley ohne passende Turmstruktur. Originalmodell bleibt sichtbar.")
+        _report("Incompatible Bradley turret structure. Keeping the original model.")
         return
     if not _template:
         _template = _api.load_gltf("Marder.glb") as Node3D
         if not _template:
-            _report("Marder.glb konnte nicht geladen werden.")
+            _report("Could not load Marder.glb.")
             _toggle(false)
             return
         _paint_marder(_template)
@@ -226,7 +226,7 @@ func _fit(v: Node3D) -> void:
     var hull := art.find_child("Hull",true,false) as MeshInstance3D
     if not hull or not hull.has_node("Turret/Gun/Muzzle") or not hull.has_node("Turret/MILAN/MILAN_Exit"):
         art.free()
-        _report("Unvollständiges Marder-Modell. Bradley bleibt sichtbar.")
+        _report("Incomplete Marder model. Keeping the Bradley model.")
         _toggle(false)
         return
     var old := {}
@@ -272,9 +272,9 @@ func _fit(v: Node3D) -> void:
             r.fx = fx
             r.cursor = fx._lane_cursor[0]
             r.rounds = v._mg_rounds
-    _api.log_info("Marder-Modell am Bradley aktiv.")
+    _api.log_info("Marder model active on the Bradley.")
     if _balance and not _balance.attach(r):
-        _report("Fremdes Fahrzeugskript erkannt. Nur Marder-Modell aktiv.")
+        _report("Custom vehicle script detected. Only the Marder model is active.")
     if r.get("tuned",false):
         v.bw_sound = _shot.bind(v.get_instance_id())
         v.bw_flash = _make_flash(v.bw_mg, 0.45)
