@@ -149,7 +149,7 @@ func deploy(panel,art,edited):
             tile.card.name=group.TITLE.to_upper()
             tile.card.men=group.SIZE
             tile.tex=photos[group.ID]
-            tile.tooltip_text=group.TITLE+" · "+str(group.SIZE)+" soldiers\n"+group.note
+            tile.tooltip_text=group.note
             panel.add_child(tile)
             presets[group.ID]=tile
     for tile in presets.values():tile.visible=origin.visible
@@ -164,9 +164,16 @@ func deploy(panel,art,edited):
         stock[i].position=base+Vector2((origin.size.x+gap)*(i%columns),floori(float(i)/columns)*height)
         stock[i].size=Vector2(origin.size.x,height-4)
 
+var notes={}
+
 func setup(api):
     var registry=api.load_script("components/infanterie/gruppen.gd")
-    if registry:groups=registry.cards(api)
+    if registry:
+        groups=registry.cards(api)
+        notes=registry.notes(true)
+
+func note(card):
+    return notes.get(card.get("squad",card.get("kind")),"")
 
 func _texture_for(tool):
     return textures.get(tool)
@@ -225,7 +232,7 @@ func refresh(picker,chosen,art,edited):
                 tile.card.name=group.TITLE.to_upper()
                 tile.card.men=group.SIZE
                 tile.tex=photos[group.ID]
-                tile.tooltip_text=group.TITLE+" · "+str(group.SIZE)+" soldiers\n"+group.note
+                tile.tooltip_text=group.note
                 picker.add_child(tile)
         page.battle.count(side,anchor.card)
 

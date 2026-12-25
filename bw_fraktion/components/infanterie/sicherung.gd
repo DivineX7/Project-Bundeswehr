@@ -5,7 +5,7 @@ extends RefCounted
 var ID = "bw_sicherung"
 var TITLE = "Sicherungsgruppe"
 var PRICE = 135
-var note = "6 × G36 · Guards positions and supply routes"
+var note = ""
 var roster = []
 var artwork
 var position_after
@@ -60,7 +60,6 @@ func configure(definition=null,previous=null):
         FIG=StringName(ID)
         roster=definition.ROSTER.duplicate()
         SIZE=roster.size()
-        note=definition.NOTE
         artwork=definition
         position_after=previous
     else:
@@ -196,5 +195,5 @@ func tick(delta):
     if card.men!=q.men:
         card.men=q.men
         card._face.queue_redraw()
-    card.tooltip_text=TITLE+"\n"+note+"\n"+(q.reason if q.reason else "Left-click to train")
-    if queue.count:card.tooltip_text+=" · Right-click to cancel"
+    card.tooltip_text=note
+    if q.reason:card.tooltip_text+="\n"+q.reason

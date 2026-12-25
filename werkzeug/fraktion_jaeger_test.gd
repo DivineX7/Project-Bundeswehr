@@ -50,7 +50,7 @@ func check():
         get_tree().quit(1)
         return
     var tool=CommandLayer.Tool.SQ_RIFLES
-    expect(c.cost==350 and c.men==9 and c.label=="JÄGERGRUPPE","label/quote")
+    expect(c.cost==330 and c.men==9 and c.label=="JÄGERGRUPPE","label/quote")
     var pg=bw.active.barracks_cards["bw_panzergrenadiere"]
     expect(c.get_index()==pg.card.get_index()+1,"position")
     expect(c.texture and c.texture==c._image.texture and c.texture!=bar._cards[tool].texture and c.texture!=bw.active.guard.portrait,"art")
@@ -90,7 +90,7 @@ func check():
     var men=net.men(0,owner)
     c.pressed.emit()
     print("JAEGER ORDER ",f.queue_paid," ",f.cycle_time()," ",c.why)
-    expect(money-net.balance(0,owner)==350 and men-net.men(0,owner)==9,"payment")
+    expect(money-net.balance(0,owner)==330 and men-net.men(0,owner)==9,"payment")
     expect(is_equal_approx(f.cycle_time(),40.32),"training")
     expect(cmd.queue_state(tool).count==0 and j.rules.state(game,j.ID).count==1,"queue split")
     var click=InputEventMouseButton.new()
@@ -107,7 +107,7 @@ func check():
     expect(cmd.queue_state(tool).count==1 and j.rules.state(game,j.ID).count==1,"mixed queue")
     cmd.cancel_unit(tool)
     print("JAEGER CANCEL ",f.queue_paid," ",net.men(0,owner))
-    expect(f.queue.size()==1 and f.queue_paid[0].x==350,"native cancellation preserves Jäger")
+    expect(f.queue.size()==1 and f.queue_paid[0].x==330,"native cancellation preserves Jäger")
     # Six- and nine-person custom orders use different native slots.
     net.credit_men(0,6,owner)
     pg.card.pressed.emit()
@@ -146,7 +146,8 @@ func check():
                 expect(u.snipers.has(id) and s.cls.damage==58 and s.ammo==5 and s.spare_mags==8 and s.cls.sound_stem=="shot_marksman","G28")
             SoldierClass.Kind.ROCKET:expect(s.rockets==4 and u.pzf_slots.values().any(func(r):return s.is_ancestor_of(r.part)),"PzF3")
     for s in regular:
-        expect(not u.pzf_slots.values().any(func(r):return s.is_ancestor_of(r.part)),"regular weapons")
+        var launcher=u.pzf_slots.values().any(func(r):return s.is_ancestor_of(r.part))
+        expect(launcher==(s.cls.kind==SoldierClass.Kind.ROCKET),"rifle squad Panzerfaust")
     for s in grenadiers:
         if s.cls.kind==SoldierClass.Kind.ROCKET:
             expect(u.pzf_slots.values().any(func(r):return s.is_ancestor_of(r.part)),"keep grenadier launchers")

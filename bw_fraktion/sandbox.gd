@@ -34,6 +34,7 @@ var pending := []
 var sides := []
 var edited := {}
 var icon
+var marder_display
 var fleet
 var cloth
 var air_defence_art := {}
@@ -69,6 +70,7 @@ func _assets():
     if not uniforms:return
     cloth=uniforms.new()
     cloth.setup(inf)
+    marder_display=api.load_script("components/marder_test/display.gd")
     icon=api.load_texture(armor.path_join("Marder-Icon.png"))
 
 func _button(text: String, description: String) -> Button:
@@ -303,8 +305,8 @@ func _cards(row,keep):
         if not is_instance_valid(c) or not c.get("card") is Dictionary or not is_instance_valid(c.get("_pic")):continue
         var tool=c.card.get("tool")
         var vehicle=fleet and fleet.CARDS.has(tool)
-        var infantry=not c.card.get("vehicle",true)
-        if tool!=IFV and not infantry and not vehicle:continue
+        var troop=not c.card.get("vehicle",true)
+        if tool!=IFV and not troop and not vehicle:continue
         keep[c]=true
         if not edited.has(c) or not is_same(c.card,edited[c].copy):
             var copy=c.card.duplicate()
@@ -316,10 +318,12 @@ func _cards(row,keep):
                 tip=fleet.description(tool)
             elif tool==IFV:
                 title="MARDER 1A3"
-                tip="Marder 1A3 · 20 mm cannon, MG3 and MILAN missiles"
-            elif tool==RIFLE:
-                title="G36"
-                tip="Rifleman · G36 and Flecktarn camouflage"
+                if marder_display:tip=marder_display.TOOLTIP
+            elif troop and infantry:
+                var note=infantry.note(c.card)
+                if tool==RIFLE:title="G36"
+                elif tool==CommandLayer.Tool.ROCKET and note:title=note.to_upper()
+                if note:tip=note
             edited[c]={"base":c.card,"copy":copy,"tex":c.tex,"image":c._pic.tex,"tooltip":c.tooltip_text,"art":tex,"title":title,"tip":tip}
             c.card=copy
         var r=edited[c]

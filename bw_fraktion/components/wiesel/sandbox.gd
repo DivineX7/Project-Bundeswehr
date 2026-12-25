@@ -91,7 +91,7 @@ func deploy(panel):
             tile.card.bw_id=spec.id
             tile.card.name=spec.card
             tile.tex=icons[spec.id]
-            tile.tooltip_text=spec.title+"\n"+spec.note
+            tile.tooltip_text=spec.title+" · "+spec.note
             panel.add_child(tile)
             carriers[spec.id]=tile
     for tile in carriers.values():
@@ -178,7 +178,7 @@ func refresh(page,chosen):
                 tile.card.name = spec.card
                 tile.card.bw_id = spec.id
                 tile.tex = icons.get(spec.id)
-                tile.tooltip_text = spec.title + "\n" + spec.note
+                tile.tooltip_text = spec.title + " · " + spec.note
                 picker.add_child(tile)
             pairs[side] = pair
         pair.battle.count(side,anchor.card)

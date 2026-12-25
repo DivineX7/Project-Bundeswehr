@@ -4,7 +4,20 @@ extends RefCounted
 # or the sidebar texture cache. A second BLUE player can be ordinary WEST.
 const T = CommandLayer.Tool
 const V = Vehicle.Kind
-const MARS_INFO = "MARS II · 227 mm rocket artillery. Two pods of six rockets. Full salvo in 45 s. Automatically seeks ammunition when empty."
+const DETAILS := {
+    T.AMMO_TRUCK:"Ammunition resupply",
+    T.LEOPARD:"Main battle tank · 4 passengers on top",
+    T.SAM:"Mobile air defense",
+    T.EXCAVATOR:"Trench digging and construction",
+    T.APC:"14 passengers (10 inside, 4 on top)",
+    T.STRYKER:"Machine gun · 16 passengers (10 inside, 6 on top)",
+    T.MAXXPRO:"Heavy machine gun · 7 passengers",
+    T.TRUCK:"Supply truck",
+    T.ARTILLERY:"155 mm · 60 shells · 6 s reload · 350 range",
+    T.HIND:"Hellfire missiles and unguided rockets",
+    T.BLACKHAWK:"2x MG3 · 12 passengers",
+    T.GRAD:"227 mm rocket artillery · 2 × 6 rockets · 45 s full salvo · Automatic resupply"
+}
 # Title, bundle directory, picture, hull. Support actions keep their own function.
 const CARDS := {
     T.AMMO_TRUCK:["Ammo Truck","fuchs","FuchsAmmo.png",V.AMMO],
@@ -57,9 +70,9 @@ func title(t):
     return CARDS[t][0].to_upper()
 
 func description(t):
-    if t==T.ARTILLERY:return "PzH 2000 · 155 mm · 60 shells · 6 s reload · 350 range"
-    if t==T.HIND:return "Tiger UHT · Hellfire missiles and unguided rockets"
-    return MARS_INFO if t==T.GRAD else CARDS[t][0]
+    if not DETAILS.has(t):return "Tornado IDS · "+CARDS[t][0]
+    var name="MARS II" if t==T.GRAD else CARDS[t][0]
+    return name+" · "+DETAILS[t]
 
 func _redraw(c):
     if c.get("_face") is CanvasItem:c._face.queue_redraw()
@@ -87,7 +100,7 @@ func shop(bar):
         if not originals.has(c):
             originals[c]={"tool":t,"label":c.label,"tex":c.texture,"pic":pic.texture if pic is TextureRect else null,
                 "tooltip":c.tooltip_text,"art":tex,"tip":""}
-        var tip=description(t) if CARDS[t][3]>=0 else "Tornado IDS · "+CARDS[t][0]
+        var tip=description(t)
         if c.get("why"):tip+="\n"+c.why
         if c.label==title(t) and c.texture==tex and (not pic is TextureRect or pic.texture==tex) and c.tooltip_text==tip:continue
         originals[c].tip=tip
@@ -118,7 +131,7 @@ func selection(cmd,models,artillery=null):
         current=unit
         detail=c
     elif mars:
-        if vm.get("_bw_rounds")==unit.launcher.rounds and vm.get("name")=="MARS" and vm.get("notes")==MARS_INFO:return
+        if vm.get("_bw_rounds")==unit.launcher.rounds and vm.get("name")=="MARS" and vm.get("notes")==DETAILS[T.GRAD]:return
     elif unit.kind!=V.ARTILLERY:return
 
     var arms=vm.get("arms",[])
@@ -145,20 +158,18 @@ func selection(cmd,models,artillery=null):
         vm.arms=arms
         vm._bw_rounds=unit.launcher.rounds
         vm.rounds=unit.launcher.rounds
-        vm.notes=description(T.ARTILLERY)
     var t=by_kind[unit.kind]
     vm._bw_fleet=true
     vm.name=CARDS[t][0]
+    vm.notes=DETAILS[t]
     if unit.kind==V.APACHE:
         # Retain native ammunition counts and reload state on the two launchers.
-        vm.notes=description(t)
         vm.arms=arms.filter(func(row):
             var word=str(row.get("word","")).to_upper()
             return "HELLFIRE" in word or "MISSILE" in word or "ROCKET" in word)
     if mars:
         var count=clampi(unit.launcher.rounds,0,12)
         vm._bw_rounds=count
-        vm.notes=MARS_INFO
         vm.rounds=count
         vm.arms=[{"word":"227 mm  %d/12" % count,"arm":2,"n":count,"max":12,"look":0,"fill":0.0}]
     var photo=icon(t)

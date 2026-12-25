@@ -85,6 +85,10 @@ func check_cards(session):
         var sf = bar._cards[CommandLayer.Tool.SQ_SF]
         expect(squad.label=="SCHÜTZENGRUPPE","rifle squad label")
         expect(sf.label=="FALLSCHIRMJÄGER","special forces label")
+        expect(squad.tooltip_text.get_slice("\n",0)=="6x Rifleman · Panzerfaust 3 · Medic · Support","rifle squad equipment")
+        expect(sf.tooltip_text.get_slice("\n",0)=="Rifleman · MG3 · Sniper · Panzerfaust 3 · Drone Operator","special forces equipment")
+        for group in session.barracks_cards.values():
+            expect(group.card.tooltip_text.get_slice("\n",0)==group.note,"squad equipment "+group.ID)
         expect(bar._cards[CommandLayer.Tool.SQ_SUPPORT].label=="SUPPORT SQUAD","support squad label")
         var saved = u.pictures.duplicate()
         session._infantry_cards(null)
@@ -121,7 +125,7 @@ func check_start_mg(session):
         if squad.team==0:
             expect(tube and tube.mesh==u.pzf_meshes.get(&"Launcher"),"starting Panzerfaust 3")
             expect(u.reserve_slots.values().filter(func(r):return soldier.is_ancestor_of(r[0])).size()==3,"starting reserves")
-            expect(not session.grenadiers.matches_squad(squad,false),"starting team is not Panzergrenadiere")
+            expect(not session.barracks_cards.bw_panzergrenadiere.artwork.matches_squad(squad,false),"starting team is not Panzergrenadiere")
             # Simulate the loss of the MG gunner for one scan only.
             var mg = kinds.find(SoldierClass.Kind.LMG)
             var gunner = squad.members.pop_at(mg)
@@ -165,7 +169,7 @@ func check():
         var squad = game.spawn_squad_card(0,pos,SquadCards.tool_of(i),pos)
         expect(is_instance_valid(squad), "missing squad "+str(i))
     await get_tree().create_timer(2).timeout
-    expect(u.pzf_slots.size()==2 and u.reserve_slots.size()==3,"stock squad cards must keep their weapons")
+    var launchers = 0
     var count = 0
     var roles = {}
     var gunners = []
@@ -185,6 +189,10 @@ func check():
         roles[s.cls.kind] = true
         var kind = SoldierClass.Kind.find_key(s.cls.kind)
         if s.cls.kind==SoldierClass.Kind.RIFLEMAN:rifle = s
+        if s.cls.kind==SoldierClass.Kind.ROCKET:
+            launchers += 1
+            expect(u.pzf_slots.values().filter(func(r):return s.is_ancestor_of(r.part)).size()==2,"launcher and round "+str(id))
+            expect(u.reserve_slots.values().filter(func(r):return s.is_ancestor_of(r[0])).size()==3,"reserves "+str(id))
         var dressed = rig and rig.clothes[0][0].get_active_material(0)==rig.clothes[0][2]
         expect(dressed, str(kind)+" missing Flecktarn")
         if rig:
@@ -198,6 +206,7 @@ func check():
         else:
             expect(not mg, str(kind)+" unexpected MG3")
     print("BW_INFANTRY checked=",count," dressed=",u.rigs.size()," roles=",roles.keys()," MG3=",gunners.size()," other=",other)
+    expect(launchers>=5 and u.pzf_slots.size()==2*launchers and u.reserve_slots.size()==3*launchers,"all Bundeswehr launchers")
     expect(count>=46 and gunners.size()>=3 and roles.size()>=14 and other>0,"incomplete roster")
     expect(u.mg3_samples.size()==14 and u.mg3_router and game.audio.gunfire==u.mg3_router,"sound bank or mixer")
     if rifle and u.mg3_router:
@@ -229,7 +238,7 @@ func check():
         var body = u.rigs[id].clothes[0]
         session.sides.clear()
         session._scan()
-        expect(u.pzf_slots.is_empty() and u.reserve_slots.is_empty(),"restore starting launcher and reserves")
+        expect(u.pzf_slots.is_empty() and u.reserve_slots.is_empty(),"restore all launchers and reserves")
         expect(mg.gun.mesh==mg.mesh and body[0].get_surface_override_material(0)==body[1],"restore model")
         expect(s.cls!=kit and not session.kits_by_id.has(id),"restore original gunner")
         expect(game.audio.gunfire==stock and u.gunners.is_empty() and u.rifles.is_empty() and u.rigs.is_empty(),"restore audio or faction")

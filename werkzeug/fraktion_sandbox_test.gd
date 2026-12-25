@@ -15,7 +15,18 @@ func check_troops(sandbox, row, active, expected=10):
         var r = sandbox.edited.get(c)
         if active:
             if not r or not r.art or r.art==r.tex or c.tex!=r.art or c._pic.tex!=r.art:return false
-            if c.card.tool!=sandbox.RIFLE and (c.card.name!=r.base.name or c.tooltip_text!=r.tooltip):return false
+            if c.card.tool==CommandLayer.Tool.ROCKET:
+                if c.card.name!="PANZERFAUST 3" or c.tooltip_text!="Panzerfaust 3":return false
+            elif c.card.tool!=sandbox.RIFLE and c.card.name!=r.base.name:return false
+            if c.tooltip_text.is_empty() or c.tooltip_text!=sandbox.infantry.note(c.card):return false
+            if c.card.tool==sandbox.RIFLE and c.tooltip_text!="Rifleman":return false
+            match c.card.get("squad"):
+                "rifles":
+                    if c.tooltip_text!="6x Rifleman · Panzerfaust 3 · Medic · Support":return false
+                "atgm":
+                    if c.tooltip_text!="Rifleman · ATGM · Ammo Bearer":return false
+                "snipers":
+                    if c.tooltip_text!="Sniper · Spotter":return false
         elif r or c.tex!=c._pic.tex:
             return false
         pictures[c.tex] = true

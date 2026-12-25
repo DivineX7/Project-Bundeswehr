@@ -4,7 +4,8 @@ const LEO = "Leopard 2A7V"
 const LEO_TOOL = 34
 const LEO_KIND = 7
 const TITLE = "Marder 1A3"
-const INFO = "Infantry fighting vehicle with a 20 mm cannon, coaxial MG3 and MILAN anti-tank missiles."
+const INFO = "20 mm cannon, MG3 and MILAN missiles · 14 passengers (10 inside, 4 on top)"
+const TOOLTIP = TITLE+" · "+INFO
 var game
 var tool_id: int
 var icon: Texture2D
@@ -51,6 +52,9 @@ func _camouflage(source: Texture2D):
     image.generate_mipmaps()
     return ImageTexture.create_from_image(image)
 
+func tooltip(c):
+    return TOOLTIP+"\n"+c.why if c.get("why") else TOOLTIP
+
 func _card(c,undo := false):
     var pic = c.get("_image")
     if not saved.has(c):
@@ -63,9 +67,6 @@ func _card(c,undo := false):
             c._face.queue_redraw()
         c.queue_redraw()
         return
-    var tip: String = TITLE+"\n"+INFO
-    if c.get("why") is String and not c.why.is_empty():
-        tip += "\n"+c.why
     if c.get("label") is String:
         c.label = old[0] if undo else TITLE.to_upper()
     if icon:
@@ -73,7 +74,7 @@ func _card(c,undo := false):
             c.texture = old[1] if undo else icon
         if pic is TextureRect:
             pic.texture = old[3] if undo else icon
-    c.tooltip_text = old[2] if undo else tip
+    c.tooltip_text = old[2] if undo else tooltip(c)
     if c.get("_face") is CanvasItem:
         c._face.queue_redraw()
     c.queue_redraw()

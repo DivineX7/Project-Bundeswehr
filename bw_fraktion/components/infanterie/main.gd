@@ -296,6 +296,12 @@ func _fit_pzf(s, active: Dictionary):
         part.material_override = null
         part.set_surface_override_material(0, null)
 
+func release_unused_launchers(active: Dictionary):
+    for key in pzf_slots.keys():
+        if not active.has(key):_restore_pzf(key)
+    for key in reserve_slots.keys():
+        if not active.has(key):_restore_reserve(key)
+
 func _restore_pzf(key):
     var slot = pzf_slots[key]
     pzf_slots.erase(key)
@@ -720,10 +726,7 @@ func restore_all():
     _update_cards(null)
     card_material = null
     card_art = null
-    for key in pzf_slots.keys():
-        _restore_pzf(key)
-    for key in reserve_slots.keys():
-        _restore_reserve(key)
+    release_unused_launchers({})
     reserve_mesh = null
     pzf_meshes.clear()
     pzf_failed = false

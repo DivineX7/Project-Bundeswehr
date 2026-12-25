@@ -20,13 +20,13 @@ const INFANTRY_LABELS = {
     CommandLayer.Tool.SQ_SF:"FALLSCHIRMJÄGER",
 }
 var renamed_cards := {}
+var infantry_notes := {}
 var next_scan := 0.0
 var wiesel
 var guard
 var barracks_cards := {}
 var barracks_hud
 var sandbox_groups
-var grenadiers
 var jaeger
 var fleet
 var portraits
@@ -253,7 +253,6 @@ func start(a,g,side,selected: Array = []):
         group.setup(self)
         if not group.mark or (not sandbox_mode and SquadCards.men_of_unit(group.slot)!=group.SIZE):return false
     guard=barracks_cards["bw_sicherung"]
-    grenadiers=barracks_cards["bw_panzergrenadiere"].artwork
     jaeger=barracks_cards["bw_jaegergruppe"]
     barracks_hud=presentation.new()
     barracks_hud.groups=barracks_cards
@@ -274,6 +273,14 @@ func start(a,g,side,selected: Array = []):
         api.log_info("Sandbox · Bundeswehr active on sides %s." % str(sides))
         return true
     catalog=orders.new()
+    infantry_notes=registry.notes()
+    catalog.notes=infantry_notes.duplicate()
+    catalog.names=INFANTRY_LABELS.duplicate()
+    catalog.notes[CommandLayer.Tool.BRADLEY]=hud.INFO
+    catalog.names[CommandLayer.Tool.BRADLEY]=hud.TITLE.to_upper()
+    for tool in fleet.cards.CARDS:
+        catalog.notes[tool]=fleet.cards.DETAILS.get(tool,"Tornado IDS")
+        catalog.names[tool]=fleet.cards.title(tool)
     catalog.wiesel=wiesel
     catalog.barracks_cards=barracks_cards
     if not catalog.install(g,sides,data):
@@ -346,14 +353,15 @@ func _scan():
             data.tune_store(r)
     for v in game.vehicles:
         if is_instance_valid(v) and owns(v.team): _fit(v)
+    # Include individual Sandbox soldiers and replicas without squad metadata.
+    var launchers={}
     for s in game.soldiers:
-        if is_instance_valid(s) and owns(s.team) and s.cls: _fit(s)
-    if grenadiers:
-        # All Panzerfaust users share the same mesh cache. Release stale
-        # replacements only after marking every active launcher.
-        var launchers={}
-        jaeger.artwork.fit_squads(self,launchers)
-        grenadiers.sync_launchers(self,launchers)
+        if not is_instance_valid(s) or s.dead or not s.cls or not owns(s.team) or not s.is_inside_tree():continue
+        _fit(s)
+        if s.cls.kind==SoldierClass.Kind.ROCKET:
+            uniform._fit_pzf(s,launchers)
+    uniform.release_unused_launchers(launchers)
+    if jaeger:jaeger.artwork.fit_marksmen(self)
     uniform._ensure_audio()
 
 func _physics_process(delta):
@@ -405,7 +413,7 @@ func tick(delta):
         bar._refresh(true)
         card=bar._cards.get(tool)
     if is_instance_valid(card) and card.get("tool")==tool:
-        if card.label!="MARDER 1A3" or card.texture!=hud.icon or (card.get("_image") is TextureRect and card._image.texture!=hud.icon):
+        if card.label!="MARDER 1A3" or card.tooltip_text!=hud.tooltip(card) or card.texture!=hud.icon or (card.get("_image") is TextureRect and card._image.texture!=hud.icon):
             hud._card(card)
     _infantry_cards(bar)
 
@@ -415,24 +423,32 @@ func _infantry_cards(bar):
     var grid=bar.get("_grid") if is_instance_valid(bar) else null
     if is_instance_valid(grid) or not uniform.pictures.is_empty():
         uniform._update_cards(grid)
-    for tool in INFANTRY_LABELS:
+    for tool in infantry_notes:
         var c=bar._cards.get(tool) if is_instance_valid(bar) else null
         if not is_instance_valid(c) or c.get("tool")!=tool:c=null
         var saved=renamed_cards.get(tool)
         if saved and (not is_instance_valid(saved.card) or saved.card!=c):
             var old=saved.card
-            if is_instance_valid(old) and old.tool==tool and old.label==INFANTRY_LABELS[tool]:
-                old.label=saved.label
-                if tool==CommandLayer.Tool.SQ_RIFLES:old.tooltip_text=saved.tip
-                _redraw_card(old)
+            if is_instance_valid(old) and old.tool==tool:
+                if old.tooltip_text==saved.applied:old.tooltip_text=saved.tip
+                if old.label==INFANTRY_LABELS.get(tool):
+                    old.label=saved.label
+                    _redraw_card(old)
             renamed_cards.erase(tool)
-        if not c or c.label==INFANTRY_LABELS[tool]:continue
-        renamed_cards[tool]={"card":c,"label":c.label,"tip":c.tooltip_text}
-        c.label=INFANTRY_LABELS[tool]
-        if tool==CommandLayer.Tool.SQ_RIFLES:
-            c.tooltip_text="Rifle squad in Flecktarn camouflage. Riflemen carry the G36."
-            if c.get("why"):c.tooltip_text+="\n"+c.why
-        _redraw_card(c)
+            saved=null
+        if not c:continue
+        if not saved:
+            saved={"card":c,"label":c.label,"tip":c.tooltip_text,"applied":""}
+            renamed_cards[tool]=saved
+        elif c.tooltip_text!=saved.applied:
+            saved.tip=c.tooltip_text
+        if INFANTRY_LABELS.has(tool) and c.label!=INFANTRY_LABELS[tool]:
+            c.label=INFANTRY_LABELS[tool]
+            _redraw_card(c)
+        var tip=infantry_notes[tool]
+        if c.get("why"):tip+="\n"+c.why
+        if c.tooltip_text!=tip:c.tooltip_text=tip
+        saved.applied=tip
 
 func _redraw_card(c):
     if c.get("_face") is CanvasItem:c._face.queue_redraw()

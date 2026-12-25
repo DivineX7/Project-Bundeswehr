@@ -39,7 +39,7 @@ Enable **Bundeswehr** in **F9** before choosing a mode.
 
 1. Open **Single Player → Skirmish RTS** and choose a map. In a standard two-sided match, **BUNDESWEHR** appears below REBELS.
 2. Select **BUNDESWEHR** and set **Enemy** to **BLUFOR** for a direct comparison. To play as BLUFOR against the Bundeswehr, cycle **Enemy** one step past BLUFOR.
-3. Build a barracks and a factory. **SCHÜTZENGRUPPE** is the standard rifle squad. **FALLSCHIRMJÄGER** is the Bundeswehr name for Special Forces. All Bundeswehr infantry wear Flecktarn. Riflemen carry the G36 and machine gunners carry the MG3. **MARDER 1A3** takes the M2A3 slot.
+3. Build a barracks and a factory. **SCHÜTZENGRUPPE** is the standard rifle squad. **FALLSCHIRMJÄGER** is the Bundeswehr name for Special Forces. All Bundeswehr infantry wear Flecktarn. Riflemen carry the G36 and machine gunners carry the MG3. All Bundeswehr rocket operators use the Panzerfaust 3 model, including its spare rounds. Ammunition counts and weapon stats stay the same. **MARDER 1A3** takes the M2A3 slot.
 4. To compare the original units, start a new standard BLUFOR match.
 
 The infantry tab includes **ATGM TEAM**, **SUPPORT SQUAD** and **FALLSCHIRMJÄGER** in its last row. Scroll within the panel if it does not fit on screen. Training progress appears on the card you ordered. The three additional groups have distinct tactical symbols above their soldiers.
@@ -146,7 +146,7 @@ All 15 infantry cards in the RTS purchase menu show their own unit portraits in 
 
 The **Sicherungsgruppe** is a separate RTS barracks purchase next to the **Schützengruppe**. It costs a fixed 135 resources and fields six standard G36 riflemen. The regular nine-person Schützengruppe remains available. The shop composes the new portrait from Defilade's own infantry figures at runtime. Left-click to train and right-click to cancel.
 
-The **Jägergruppe** costs 350 resources and uses the same nine-person training cycle as the Schützengruppe. Five riflemen, an MG3 gunner, a G28 marksman, a Panzerfaust 3 gunner and a medic deploy together. They carry no supply crate. The G28 uses the standard marksman profile with 58 damage per hit. Look for the oak leaf beside the infantry symbol. You can cancel each group's orders separately, even when both share a barracks queue.
+The **Jägergruppe** costs 330 resources and uses the same nine-person training cycle as the Schützengruppe. Five riflemen, an MG3 gunner, a G28 marksman, a Panzerfaust 3 gunner and a medic deploy together. They carry no supply crate. The G28 uses the standard marksman profile with 58 damage per hit. Look for the oak leaf beside the infantry symbol. You can cancel each group's orders separately, even when both share a barracks queue.
 
 - `catalog.gd` started from the Defilade 0.1.256 catalog. `SHOP` controls purchase cards and `AI` controls RTS commander orders. Both lists use the same Bundeswehr base prices. Discounts depend on the team and unit.
 - `profiles.gd` defines the 18 infantry classes and the Marder's machine gun. Each Bundeswehr team member receives an individual profile that preserves equipment and ammunition already spent. To change only the G36, edit `SoldierClass.Kind.RIFLEMAN` in `ROLES`. All profiles share `BASE`.

@@ -44,6 +44,8 @@ var adapter
 var wiesel
 var barracks_cards := {}
 var shared_tools := {}
+var names := {}
+var notes := {}
 var sidebar
 
 # The RTS buttons ask the sidebar directly. The command layer has a
@@ -195,10 +197,10 @@ class Shop extends CommandLayer:
         for t in bw.shop:
             if not by_tool.has(t):continue
             var card=by_tool[t]
-            if t==T.GRAD:
+            if bw.notes.has(t):
                 card=card.duplicate()
-                card.name="MARS"
-                card.note="227 mm rocket artillery · 2 × 6 rockets · automatic resupply"
+                card.name=bw.names.get(t,card.name)
+                card.note=bw.notes[t]
             card.was=bw.prices[t]
             result.append(card)
         return result

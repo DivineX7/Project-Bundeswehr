@@ -12,7 +12,32 @@ class Bridge:
     func tool(): return 23
 func _initialize():
     call_deferred("run")
+func check_descriptions():
+    var bar=preload("res://fleet_cards_fixture.gd").new()
+    var fleet=bar.create()
+    var t=fleet.T
+    var seats={t.LEOPARD:4,t.APC:14,t.STRYKER:16,t.MAXXPRO:7,t.BLACKHAWK:12}
+    for tool in fleet.CARDS:
+        var tip=fleet.description(tool)
+        if seats.has(tool):
+            assert(("%d passengers" % seats[tool]) in tip)
+        else:
+            assert("passengers" not in tip)
+    var tile=Tile.new()
+    tile.tool=t.BLACKHAWK
+    tile.tooltip_text="Original"
+    tile.add_child(tile._image)
+    tile.add_child(tile._face)
+    bar._cards[tile.tool]=tile
+    fleet.shop(bar)
+    assert(tile.tooltip_text==fleet.description(tile.tool))
+    assert(tile.tooltip_text=="NH90 TTH · 2x MG3 · 12 passengers")
+    fleet.clear()
+    assert(tile.tooltip_text=="Original")
+    tile.free()
+
 func run():
+    check_descriptions()
     var count = 0
     for name in ["fuchs","dingo","patria","nh90","tiger","zetros"]:
         var path = ProjectSettings.globalize_path("res://../"+name+"/main.gd").simplify_path()

@@ -3,7 +3,6 @@ extends RefCounted
 const ID = "bw_panzergrenadiere"
 const TITLE = "Panzergrenadiere"
 const PRICE = 300
-const NOTE = "3 × G36 · 1 × MG3 · 2 × Panzerfaust 3 (4 rounds each)"
 const K = SoldierClass.Kind
 const ROSTER = [K.RIFLEMAN, K.LMG, K.ROCKET, K.RIFLEMAN, K.ROCKET, K.RIFLEMAN]
 const T = CommandLayer.Tool
@@ -31,35 +30,6 @@ func matches_squad(squad,client):
     if not matches(_live_kinds(squad)):return false
     squad.set_meta(&"bw_panzergrenadiere",true)
     return true
-
-# The RTS starting team has no barracks card or made_kinds. Remember its
-# complete roster so losing the MG or MANPADS does not restore the RPG.
-func _is_start_mg(squad):
-    if squad.has_meta(&"bw_start_mg"):return true
-    if squad.members.size()!=3:return false
-    var kinds=_live_kinds(squad)
-    if K.LMG not in kinds or K.ROCKET not in kinds or K.MANPADS not in kinds:return false
-    squad.set_meta(&"bw_start_mg",true)
-    return true
-
-# Only share the launcher model. The starting team keeps its own map symbol.
-func sync_launchers(session,active):
-    var uniform=session.uniform
-    for squad in session.game.squads:
-        if not is_instance_valid(squad) or not session.owns(squad.team):continue
-        if not matches_squad(squad,session.wiesel.client()):
-            if session.sandbox_mode or not _is_start_mg(squad):continue
-        # Squad.members contains the Brain children, not the Soldier bodies.
-        for brain in squad.members:
-            if not is_instance_valid(brain):continue
-            var soldier=brain.get_parent()
-            if not soldier is Soldier or soldier.dead or not soldier.cls:continue
-            if soldier.cls.kind==K.ROCKET and session.owns(soldier.team):
-                uniform._fit_pzf(soldier,active)
-    for key in uniform.pzf_slots.keys():
-        if not active.has(key):uniform._restore_pzf(key)
-    for key in uniform.reserve_slots.keys():
-        if not active.has(key):uniform._restore_reserve(key)
 
 # Draw only live Defilade cutouts, using the same Flecktarn pass as the
 # other infantry cards. Keep both launcher silhouettes clear of the MG.

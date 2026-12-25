@@ -186,9 +186,8 @@ func _refresh_cards(game):
         if card.men != q.men:
             card.men = q.men
             card._face.queue_redraw()
-        var hint = reason if reason else "Left-click to add to queue."
-        if queue.count:hint+=" Right-click to cancel one."
-        card.tooltip_text = spec.title+"\n"+item.note+"\n"+hint
+        card.tooltip_text = spec.title+" · "+item.note
+        if reason:card.tooltip_text+="\n"+reason
 
 # OrderWhy.hull_wait checks shells even for a missile-only Bradley. Correct
 # only that warning, leaving other order feedback and combat state intact.

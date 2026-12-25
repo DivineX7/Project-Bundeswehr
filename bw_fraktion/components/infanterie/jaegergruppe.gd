@@ -2,8 +2,7 @@ extends RefCounted
 
 const ID = "bw_jaegergruppe"
 const TITLE = "Jägergruppe"
-const PRICE = 350
-const NOTE = "5 × G36 · MG3 · G28 · Panzerfaust 3 · Medic"
+const PRICE = 330
 const K = SoldierClass.Kind
 const T = CommandLayer.Tool
 const ROSTER = [K.RIFLEMAN,K.LMG,K.ROCKET,K.RIFLEMAN,K.MEDIC,
@@ -39,7 +38,7 @@ func matches_squad(squad,client):
     squad.set_meta(&"bw_jaegergruppe",true)
     return true
 
-func fit_squads(session,launchers):
+func fit_marksmen(session):
     var u=session.uniform
     var marksmen={}
     for sq in session.game.squads:
@@ -48,9 +47,7 @@ func fit_squads(session,launchers):
             if not is_instance_valid(brain):continue
             var s=brain.body
             if not s is Soldier or s.dead or not s.cls or s.team!=sq.team:continue
-            if s.cls.kind==K.ROCKET:
-                u._fit_pzf(s,launchers)
-            elif s.cls.kind==K.MARKSMAN:
+            if s.cls.kind==K.MARKSMAN:
                 var id=s.get_instance_id()
                 marksmen[id]=true
                 u._fit_sniper(s,id)

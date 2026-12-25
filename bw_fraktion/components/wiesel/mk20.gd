@@ -2,6 +2,6 @@ extends RefCounted
 
 func definition(chassis) -> Dictionary:
     return {"id":"bw_wiesel_mk20", "title":"Wiesel 1 MK20", "card":"WIESEL MK20",
-        "icon":"MK20.png", "note":"Light tracked vehicle with a 20 mm cannon. No passengers or missiles.",
+        "icon":"MK20.png", "note":"Light tracked vehicle with a 20 mm cannon.",
         "kind":Vehicle.Kind.BRADLEY, "tool":CommandLayer.Tool.BRADLEY,
         "price":350, "crew":2, "fit":chassis.fit if chassis else Callable()}
