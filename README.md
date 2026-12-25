@@ -1,6 +1,6 @@
 # Bundeswehr for Defilade
 
-Play as the Bundeswehr on either side in Skirmish RTS or Sandbox, in single-player or multiplayer. Version 0.6.10 targets Defilade 0.1.274 with DefiladeSE 1.1.3.
+Play as the Bundeswehr on either side in Skirmish RTS or Sandbox, in single-player or multiplayer.
 
 ## Installation
 
