@@ -1,9 +1,0 @@
-{
-  "id": "bundeswehr_nh90",
-  "name": "Bundeswehr - NH90 TTH",
-  "description": "Ersetzt im Einzelspieler das Modell des WEST UH-60 durch den NH90 TTH.",
-  "version": "0.1.8",
-  "author": "Bundeswehr-Prototyp / rran81",
-  "priority": 161,
-  "entry": "main.gd"
-}

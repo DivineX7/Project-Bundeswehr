@@ -52,7 +52,7 @@ func setup(service):
     if picker_script:
         wiesel=picker_script.new()
         wiesel.setup(api,adapter)
-    var squads=api.load_script("components/infanterie/sandbox_gruppen.gd")
+    var squads=api.load_script("components/infantry/sandbox_squads.gd")
     if squads:
         infantry=squads.new()
         infantry.setup(api)
@@ -64,13 +64,13 @@ func setup(service):
 func _assets():
     if cloth:return
     var folder=api.mod_dir.path_join("components")
-    var armor=folder.path_join("marder_test")
-    var inf=folder.path_join("infanterie")
-    var uniforms=api.load_script(inf.path_join("karten.gd"))
+    var armor=folder.path_join("marder")
+    var inf=folder.path_join("infantry")
+    var uniforms=api.load_script(inf.path_join("cards.gd"))
     if not uniforms:return
     cloth=uniforms.new()
     cloth.setup(inf)
-    marder_display=api.load_script("components/marder_test/display.gd")
+    marder_display=api.load_script("components/marder/display.gd")
     icon=api.load_texture(armor.path_join("Marder-Icon.png"))
 
 func _button(text: String, description: String) -> Button:

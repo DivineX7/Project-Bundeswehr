@@ -188,8 +188,8 @@ func start(a,g,side,selected: Array = []):
     team=side
     game=g
     cfg=g.cfg
-    var armor=service("marder_test")
-    var infantry=service("infanterie")
+    var armor=service("marder")
+    var infantry=service("infantry")
     var model=armor.load_script("main.gd")
     var display=armor.load_script("display.gd")
     var balance=api.load_script("marder.gd")
@@ -251,8 +251,8 @@ func start(a,g,side,selected: Array = []):
                 g.sandbox._tray._layout()
                 g.sandbox._tray.queue_redraw()
             if is_instance_valid(g.sandbox._bar):g.sandbox._bar.queue_redraw()
-    var registry=infantry.load_script("gruppen.gd")
-    var presentation=infantry.load_script("kasernen_hud.gd")
+    var registry=infantry.load_script("squads.gd")
+    var presentation=infantry.load_script("barracks_hud.gd")
     if not registry or not presentation:return false
     barracks_cards=registry.cards(api)
     if barracks_cards.is_empty():return false
@@ -264,7 +264,7 @@ func start(a,g,side,selected: Array = []):
     barracks_hud=presentation.new()
     barracks_hud.groups=barracks_cards
     if wiesel.link:
-        var queue_sync=infantry.load_script("kasernen_sync.gd")
+        var queue_sync=infantry.load_script("barracks_sync.gd")
         if not queue_sync:return false
         wiesel.link.PURCHASES.append_array(barracks_cards.keys())
         wiesel.link.barracks=queue_sync.new()
