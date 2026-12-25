@@ -36,7 +36,7 @@ The mod reduces the geometry, revises the running gear, adds moving parts and ap
 
 ### Patria 6x6
 
-The original component credits list **Bundeswehr-Prototyp / 42manako**. All three detail levels come from the project's Patria V5 study. It uses photographs and the [Patria 6x6 brochure](https://www.patriagroup.com/download/patria-6x6-brochure) for hull proportions and silhouette. The weapon station is an interpretation and the texture is procedural. The supplied GLBs identify no separate license.
+The original component credits list **Bundeswehr-Prototyp / 42manako**. All three detail levels come from the project's Patria V5 study. It uses photographs and the [Patria 6x6 brochure](https://www.patriagroup.com/download/patria-6x6-brochure) for hull proportions and silhouette. The weapon station is an interpretation and the texture is procedural. Each detail level reuses one wheel mesh at all six positions. All three levels share the texture from the near model. The supplied GLBs identify no separate license.
 
 ### PzH 2000
 
@@ -74,7 +74,7 @@ The supplied GLB is unchanged. The mod adjusts orientation and rotor axes at run
 
 [Tiger UHT PARS ATGM – Bundeswehr (WARNO mod)](https://sketchfab.com/3d-models/tiger-uht-pars-atgm-bundeswehr-warno-mod-863d7d7f703b459e8d0d857b65d03081) by [rran81](https://sketchfab.com/rran81), [Sketchfab Standard](https://sketchfab.com/licenses).
 
-The supplied `tiger_uht_pars_atgm__bundeswehr_warno_mod.glb` is unchanged. The mod prepares the rotors and rocket pods at runtime and renders the purchase image from that model.
+The faction version of `tiger_uht_pars_atgm__bundeswehr_warno_mod.glb` omits the hidden Mistral launcher and its textures. The mod prepares the rotors and rocket pods at runtime and renders the purchase image from that model.
 
 ### Tornado IDS
 
@@ -90,7 +90,7 @@ The infantry models and base textures come from Defilade at runtime. The mod sup
 
 [G36 with attachments](https://sketchfab.com/3d-models/g36-with-attachments-de744d8804ce4231ba3c76f791980832) by [Kelisei Ventura](https://sketchfab.com/frankestudios71), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-The mod adjusts orientation and scale, simplifies geometry, combines attachments and compresses the color atlas. Separate normal and material textures were omitted.
+The mod adjusts orientation and scale, simplifies geometry, combines attachments and compresses the color atlas. The mod loads the atlas from `G36.dxt1`. The embedded JPEG and separate normal and material textures were omitted.
 
 ### G28
 

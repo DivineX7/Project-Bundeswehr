@@ -79,7 +79,24 @@ func get_game(): return game
 func get_vehicles(): return vehicles
 func _initialize():
     run.call_deferred()
+func check_faction_models():
+    mod_dir = ProjectSettings.globalize_path("res://../bw_fraktion/components/patria").simplify_path()
+    var faction = load(mod_dir.path_join("main.gd")).new()
+    faction.api = self
+    assert(faction.load_models() and faction.models.size() == 3)
+    var paint = faction.models[0].mesh.surface_get_material(0)
+    assert(paint and paint.albedo_texture)
+    var wheels = load(mod_dir.path_join("wheels.gd"))
+    for hull in faction.models:
+        for path in [".","Ramp","Turret","Turret/Gun","WheelR1"]:
+            assert(hull.get_node(path).mesh.surface_get_material(0) == paint)
+        var batch = wheels.batch(hull)
+        assert(batch.multimesh.instance_count == 6 and batch.multimesh.mesh.surface_get_material(0) == paint)
+        hull.free()
+    faction.free()
+
 func run():
+    check_faction_models()
     mod_dir=ProjectSettings.globalize_path("res://").path_join("../patria").simplify_path()
     var mod=load_script("main.gd").new()
     root.add_child(game)

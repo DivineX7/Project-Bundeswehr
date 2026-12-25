@@ -9,11 +9,9 @@ func build(source):
     source.position = Vector3(.048,.031,-.178)
     var main = source.find_child("Helice_Ls_1_3",true,false)
     var tail = source.find_child("Helice_Ls_2_6",true,false)
-    var outer = source.find_child("Mistral_21",true,false)
-    if not main or not tail or not outer or not source.find_child("Pars_22",true,false):
+    if not main or not tail or not source.find_child("Pars_22",true,false):
         root.free()
         return null
-    outer.visible = false
     matte_intakes(source)
     # Rotate about the aircraft axes, independent of the importer's FBX transforms.
     for blade in [main,tail]:

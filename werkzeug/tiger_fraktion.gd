@@ -119,6 +119,8 @@ func owns(side): return side == 0
     var r = mod.rigs[id]
     var f = v.heli
     assert(not r.art.has_node("Chin") and not r.art.find_child("MG",true,false))
+    assert(r.art.find_child("Pars_22",true,false).is_visible_in_tree())
+    assert(not r.art.find_child("Mistral_21",true,false))
     for pod in ["PodL","PodR"]:
         assert(r.art.get_node(pod).get_child(-1).multimesh.instance_count == 19)
     assert(f._pods[0].position.x < -1 and f.get_node("Hellfire0").position != Vector3.ZERO)

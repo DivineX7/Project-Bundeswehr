@@ -9,7 +9,6 @@ var api
 var menu
 var option
 var side_row
-var enemy
 var enemy_word
 var selected := false
 var enemy_bw := false
@@ -87,7 +86,6 @@ func _update_menu(g):
         for b in m._side_page.find_children("*","Button",true,false):
             for connection in b.pressed.get_connections():
                 if connection.callable.get_method()==&"_cycle_enemy":
-                    enemy=b
                     enemy_word=b.get_child(0) if b.get_child_count()>0 else null
                     _listen(b.pressed,_cycle)
         _listen(m.play_pressed,_launch)
@@ -224,7 +222,6 @@ func _remove_menu():
     side_row=null
     menu=null
     option=null
-    enemy=null
     enemy_word=null
     was_visible=false
     skirmish=false

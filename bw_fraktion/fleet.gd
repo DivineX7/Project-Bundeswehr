@@ -284,18 +284,7 @@ func _prepare(p,kind,a):
             p.audio_adapter=audio.new()
             p.bridge=bridge.new()
             p._load_shots()
-            for i in 3:
-                var scene=a.load_gltf("Patria-LOD%d.glb"%i)
-                if not scene:return false
-                var hull=scene if scene.name=="Hull" else scene.find_child("Hull",true,false)
-                if not hull or not hull.has_node("Turret/Gun/Muzzle") or not hull.has_node("Ramp"):
-                    scene.free()
-                    return false
-                if hull!=scene:
-                    hull.get_parent().remove_child(hull)
-                    scene.free()
-                p.models.append(hull)
-            return true
+            return p.load_models()
         V.BLACKHAWK:
             p._mod_init(a)
         V.APACHE:

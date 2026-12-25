@@ -7,6 +7,27 @@ var wheels
 var models := []
 var rigs := {}
 
+func load_models() -> bool:
+    # All parts use the same camouflage. Only the near model embeds the texture.
+    var paint: Material
+    for level in 3:
+        var scene = api.load_gltf("Patria-LOD%d.glb" % level)
+        if not scene: return false
+        var hull = scene if scene.name == "Hull" else scene.find_child("Hull",true,false)
+        if not hull or not hull.has_node("Turret/Gun/Muzzle") or not hull.has_node("Ramp") or not hull.has_node("WheelR1"):
+            scene.free()
+            return false
+        if level == 0:
+            paint = hull.mesh.surface_get_material(0)
+        else:
+            for path in [".","Ramp","Turret","Turret/Gun","WheelR1"]:
+                hull.get_node(path).mesh.surface_set_material(0,paint)
+        if hull != scene:
+            hull.get_parent().remove_child(hull)
+            scene.free()
+        models.append(hull)
+    return true
+
 func _remove(id):
     var r = rigs[id]
     rigs.erase(id)
