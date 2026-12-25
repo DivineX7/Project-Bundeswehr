@@ -4,6 +4,8 @@
 
 ### Marder 1A3
 
+<img src="components/marder/Marder-Icon.png" alt="Marder 1A3 infantry fighting vehicle with a 20 mm autocannon" width="400">
+
 Tracked infantry fighting vehicle equipped with an autocannon, coaxial machine gun and guided anti-tank missiles.
 
 | Specification | Value |
@@ -35,6 +37,8 @@ Tracked infantry fighting vehicle equipped with an autocannon, coaxial machine g
 
 ### Wiesel 1 MK20
 
+<img src="components/wiesel/MK20.png" alt="Wiesel 1 MK20 with a 20 mm autocannon" width="400">
+
 Light tracked weapons carrier designed for mobile infantry support.
 
 | Specification | Value |
@@ -60,6 +64,8 @@ Light tracked weapons carrier designed for mobile infantry support.
 
 ### Wiesel 1 TOW
 
+<img src="components/wiesel/TOW.png" alt="Wiesel 1 TOW with a guided missile launcher" width="400">
+
 Light tracked anti-tank weapons carrier equipped with guided missiles.
 
 | Specification | Value |
@@ -84,6 +90,8 @@ Light tracked anti-tank weapons carrier equipped with guided missiles.
 ## Armored Transport Vehicles
 
 ### Patria 6x6
+
+<img src="components/patria/Patria.png" alt="Patria 6x6 armored personnel carrier" width="400">
 
 Six-wheeled armored personnel carrier equipped with a heavy machine gun.
 
@@ -115,6 +123,8 @@ Six-wheeled armored personnel carrier equipped with a heavy machine gun.
 
 ### Dingo 2
 
+<img src="components/dingo/Dingo.png" alt="Dingo 2 protected patrol vehicle" width="400">
+
 Protected wheeled vehicle for infantry transport and mobile fire support.
 
 | Specification | Value |
@@ -134,6 +144,8 @@ Protected wheeled vehicle for infantry transport and mobile fire support.
 ---
 
 ### TPz Fuchs
+
+<img src="components/fuchs/Fuchs.png" alt="TPz Fuchs armored personnel carrier" width="400">
 
 Wheeled armored personnel carrier designed for protected transport.
 
@@ -157,6 +169,8 @@ Wheeled armored personnel carrier designed for protected transport.
 ## Artillery
 
 ### Panzerhaubitze 2000
+
+<img src="components/pzh2000/PzH2000-Icon.png" alt="Panzerhaubitze 2000 self-propelled howitzer" width="400">
 
 Self-propelled 155 mm howitzer equipped with an automatic loading system.
 
@@ -184,6 +198,8 @@ Self-propelled 155 mm howitzer equipped with an automatic loading system.
 ---
 
 ### MARS II
+
+<img src="components/mars/MARS.png" alt="MARS II tracked rocket launcher with two rocket pods" width="400">
 
 Tracked multiple launch rocket system equipped with two rocket pods.
 
@@ -213,6 +229,8 @@ Tracked multiple launch rocket system equipped with two rocket pods.
 
 ### Zetros
 
+<img src="components/zetros/Zetros.png" alt="Zetros supply truck" width="400">
+
 Military logistics truck for frontline supply operations.
 
 | Specification | Value |
@@ -229,6 +247,8 @@ Military logistics truck for frontline supply operations.
 ---
 
 ### TPz Fuchs – Ammunition Carrier
+
+<img src="components/fuchs/FuchsAmmo.png" alt="TPz Fuchs ammunition carrier with its rear doors open" width="400">
 
 Armored ammunition supply vehicle supporting combat and artillery units.
 
@@ -248,6 +268,8 @@ Armored ammunition supply vehicle supporting combat and artillery units.
 ## Aviation
 
 ### Tiger UHT
+
+<img src="components/tiger/Tiger.png" alt="Tiger UHT attack helicopter" width="400">
 
 Attack helicopter specialized in anti-armor operations and rocket-based fire support.
 
@@ -279,6 +301,8 @@ Attack helicopter specialized in anti-armor operations and rocket-based fire sup
 
 ### NH90 TTH
 
+<img src="components/nh90/NH90.png" alt="NH90 TTH transport helicopter" width="400">
+
 Tactical transport helicopter equipped with two defensive machine guns.
 
 | Specification | Value |
@@ -298,6 +322,8 @@ Tactical transport helicopter equipped with two defensive machine guns.
 ---
 
 ### Tornado IDS
+
+<img src="components/tornado/Tornado-Icon.png" alt="Tornado IDS strike aircraft" width="400">
 
 Fixed-wing strike aircraft providing tactical air support.
 
