@@ -95,6 +95,10 @@ Ordinary pushes run the 19 quick checks. Pushing a version tag such as `v0.6.9` 
 
 The hook saves progress under the full commit ID in Git's shared `bw-pre-push` directory. Release checks reuse the passed quick tests for the same commit and run the remaining cases. Only failed tests get one automatic retry with fresh profiles. A multiplayer retry always runs both peers. A second failure blocks pushes that require the failed case. An interrupted attempt counts towards the limit. The next push resumes outstanding work and reuses passed cases. Manual test runs never populate this cache.
 
+For a new single-parent commit that changes only individual test scripts, the root README or the hook and its unit tests, the hook can reuse verified passes from its parent. It checks each result against the original summary and keeps its source commit in `reused_from`. Both peers must have passed in the same run on the same game build. Changed tests, their dependents and missing or failed cases run again. Changes to either mod, shared fixtures or the test runner invalidate all inherited results. Existing attempts on the target commit are never overwritten.
+
+Reuse compares repository inputs. The hook reports the original game versions of inherited results. If Steam updates the game between runs, the inherited results still describe the earlier build. Use a manual release run to test every case on a specific game build.
+
 Success prints the commit and a short total. For failures, the hook prints the affected checks and the directory under `Spieltest/results/`. Each summary points to the local logs for the case. A retry in the same run keeps the original logs in `first-attempt/`. Inspect only the failing cases.
 
 Run `py -3 werkzeug/test_push_checks.py` to check retry limits, resuming after an interruption and multiplayer retries without starting the game. These simulations are separate from the 45 checks.

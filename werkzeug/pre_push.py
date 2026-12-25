@@ -54,6 +54,91 @@ def commits(lines):
     return tips or {git("rev-parse", "--verify", "HEAD"): False}
 
 
+def affected_cases(changes, tools, cases):
+    """Only independent test edits can reuse results. Shared inputs invalidate all."""
+    affected = set()
+    for path in changes:
+        if path in {"README.md", "werkzeug/pre_push.py", "werkzeug/test_push_checks.py"}:
+            continue
+        match = re.fullmatch(r"werkzeug/(\w+)\.gd", path)
+        if not match or match[1] not in cases or not (tools / Path(path).name).is_file():
+            return cases
+        affected.add(match[1])
+    # Local scripts can extend or preload another test, including indirectly.
+    scripts = {p.stem: p.read_text(encoding="utf-8") for p in tools.glob("*.gd")}
+    while affected:
+        dependent = {key for key, text in scripts.items() if key not in affected
+                     and any(name + ".gd" in text for name in affected)}
+        if not dependent:
+            break
+        if not dependent <= cases:
+            return cases
+        affected.update(dependent)
+    if "wiesel_sandbox_test" in affected:
+        affected.add("sandbox_save")
+    return affected
+
+
+def verified_rows(rows, affected, parent):
+    """Require the original completed report and both peers of the same run."""
+    reports = {}
+    keep = {}
+    for name in {key.partition(".")[0] for key in rows} - affected:
+        keys = [name + ".host", name + ".client"] if name.endswith("_mp_test") else [name]
+        pair = [rows.get(key, {}) for key in keys]
+        if not all(row.get("status") == "PASS" and row.get("exit_code") == 0 for row in pair):
+            continue
+        folder = pair[0].get("log_dir")
+        if not folder or any(row.get("log_dir") != folder or row.get("game") != pair[0].get("game")
+                             for row in pair):
+            continue
+        origin = pair[0].get("reused_from", parent)
+        if not Path(folder).name.endswith("-" + origin[:12]):
+            continue
+        if folder not in reports:
+            report = Path(folder) / "summary.json"
+            try:
+                reports[folder] = json.loads(report.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                reports[folder] = {}
+        originals = {key: {k: v for k, v in rows[key].items() if k != "reused_from"} for key in keys}
+        if isinstance(reports[folder], dict) and all(
+                reports[folder].get(key) == row for key, row in originals.items()):
+            keep.update({key: dict(row, reused_from=origin) for key, row in originals.items()})
+    return keep
+
+
+def reuse_parent(commit, cache, tools):
+    target = cache / (commit + ".json")
+    if target.exists():
+        return
+    history = git("rev-list", "--parents", "-1", commit).split()
+    if len(history) != 2:
+        return
+    parent = history[1]
+    source = cache / (parent + ".json")
+    if not source.is_file():
+        return
+    data = json.loads(source.read_text(encoding="utf-8"))
+    if data["commit"] != parent:
+        return
+    rows = data["rows"]
+    cases = {key.partition(".")[0] for key in rows}
+    changes = git("diff", "--no-renames", "--name-only", "-z", parent, commit, "--")
+    affected = affected_cases(changes.rstrip("\0").split("\0") if changes else [], tools, cases)
+    if affected >= cases:
+        return
+    keep = verified_rows(rows, affected, parent)
+    if keep:
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(commit=commit, rows=keep), indent=2), encoding="utf-8")
+        tmp.replace(target)
+        count = len({key.partition(".")[0] for key in keep})
+        print(f"Verified {count} unchanged tests from {parent[:12]}", flush=True)
+        for version in sorted({r["game"] for r in keep.values() if r.get("game")}):
+            print(f"Reused game results were recorded on {version}", flush=True)
+
+
 def check(commit, game, godot, cache, release):
     suite = "release" if release else "quick"
     print(f"Testing {commit[:12]} locally before push ({suite}) ...", flush=True)
@@ -75,6 +160,7 @@ def check(commit, game, godot, cache, release):
         modern = '"--release"' in (root / "werkzeug/tests.py").read_text(encoding="utf-8")
         if modern or release:
             if modern:
+                reuse_parent(commit, cache, root / "werkzeug")
                 command.append("--" + suite)
             command.extend(["--pre-push", run, "--checkpoint", cache / (commit + ".json")])
             process = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL)
