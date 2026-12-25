@@ -60,6 +60,6 @@ out.buffers=[{byteLength:size}];
 const json=Buffer.from(JSON.stringify(out));
 const header=Buffer.concat([json,Buffer.alloc((-json.length)&3,32)]);
 const words=(...values)=>Buffer.from(new Uint32Array(values).buffer);
-fs.writeFileSync(path.join(__dirname,'../bw_fraktion/components/infantry/MG3.glb'),Buffer.concat([
+fs.writeFileSync(path.join(__dirname,'../project_bundeswehr/components/infantry/MG3.glb'),Buffer.concat([
     words(0x46546c67,2,28+header.length+size,header.length,0x4e4f534a),header,words(size,0x004e4942),...buffers]));
 console.log(unique.size, indices.length/3, out.accessors[0]);

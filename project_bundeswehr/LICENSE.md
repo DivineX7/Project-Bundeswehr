@@ -2,7 +2,7 @@
 
 © 2026 Divine (DivineX7) and contributors
 
-This license covers **only our original work**. Third-party assets, including Sketchfab models, remain under their own licenses. See `bw_fraktion/CREDITS.md`.
+This license covers **only our original work**. Third-party assets, including Sketchfab models, remain under their own licenses. See `project_bundeswehr/CREDITS.md`.
 
 ## Allowed
 

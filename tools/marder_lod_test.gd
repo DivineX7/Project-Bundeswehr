@@ -7,7 +7,7 @@ func _initialize():
 
 func _test():
     var api = Fixtures.Api.new()
-    api.folder = OS.get_cmdline_user_args()[0].path_join("bw_fraktion/components/marder")
+    api.folder = OS.get_cmdline_user_args()[0].path_join("project_bundeswehr/components/marder")
     var script = GDScript.new()
     script.source_code = FileAccess.get_file_as_string(api.folder.path_join("main.gd"))
     assert(script.reload()==OK)

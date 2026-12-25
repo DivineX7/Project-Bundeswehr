@@ -48,7 +48,7 @@ func _initialize():
 
 func _test():
     quit(1)
-    var source = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://../bw_fraktion/marder.gd"))
+    var source = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://../project_bundeswehr/marder.gd"))
     var sc = GDScript.new()
     var types = preload("res://marder_fixture.gd").TYPES
     var base = "extends RefCounted\n"+types+STUB.substr(STUB.find("class Target")).indent("    ")+"\n"

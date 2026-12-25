@@ -9,7 +9,7 @@ class CommandLayer:
     enum Tool { SU35, ARTILLERY, NAPALM, JDAM, AIRSTRIKE, MINE_DROP, AMMO_TRUCK, LEOPARD, SAM, EXCAVATOR, APC, STRYKER, MAXXPRO, TRUCK, HIND, BLACKHAWK, GRAD }
 """
 
-var mod_dir = ProjectSettings.globalize_path("res://../bw_fraktion").simplify_path()
+var mod_dir = ProjectSettings.globalize_path("res://../project_bundeswehr").simplify_path()
 var _cards := {}
 
 func load_texture(path):

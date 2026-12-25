@@ -1,5 +1,5 @@
 extends SceneTree
-const DIR = "res://../bw_fraktion/components/pzh2000/"
+const DIR = "res://../project_bundeswehr/components/pzh2000/"
 func _initialize():
     call_deferred("run")
 func run():

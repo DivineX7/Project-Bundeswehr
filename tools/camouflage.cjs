@@ -1,7 +1,7 @@
 // Share the actual Godot fragment function between both offline renders.
 const fs = require('node:fs');
 const path = require('node:path');
-const src = fs.readFileSync(path.join(__dirname,'../bw_fraktion/components/marder/main.gd'),'utf8');
+const src = fs.readFileSync(path.join(__dirname,'../project_bundeswehr/components/marder/main.gd'),'utf8');
 const glsl = src.match(/vec3 marder_finish[\s\S]*?\n}/)[0];
 function coat(model,fn){
   const hull=model.getObjectByName('Hull');

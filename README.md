@@ -4,15 +4,18 @@ Play as the Bundeswehr on either side in Defilade's Skirmish RTS and Sandbox mod
 
 ## Installation
 
-1. Install DefiladeSE.
-2. Copy the complete [`bw_fraktion`](bw_fraktion/) folder to `Defilade/mods/`.
-3. Start Defilade, press **F9** and enable **Project Bundeswehr**.
+1. Close Defilade and make sure DefiladeSE is installed.
+2. **Upgrading?** Move any previous `bw_fraktion` or `project_bundeswehr` folder out of `Defilade/mods/`.
+3. Extract the mod ZIP from the [latest release](https://github.com/DivineX7/Project-Bundeswehr/releases/latest) into `Defilade/mods/`, or copy the complete [`project_bundeswehr`](project_bundeswehr/) folder there. Check for `Defilade/mods/project_bundeswehr/mod.json`.
+4. Start Defilade, press **F9** and enable **Project Bundeswehr**. Keep the legacy Bundeswehr mod disabled.
+
+For multiplayer, everyone needs the same mod version.
 
 ## Vehicles & Infantry
 
 Explore all available vehicles, infantry squads, weapons and technical specifications.
 
-[View Unit Catalog](bw_fraktion/README.md)
+[View Unit Catalog](project_bundeswehr/README.md)
 
 ## Contributors Wanted
 
@@ -31,4 +34,4 @@ AI-generated models and sounds are welcome.
 
 ---
 
-[Credits](bw_fraktion/CREDITS.md) · [License](LICENSE.md)
+[Credits](project_bundeswehr/CREDITS.md) · [License](LICENSE.md)

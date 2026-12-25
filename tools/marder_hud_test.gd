@@ -37,7 +37,7 @@ class Game extends Control:
     var _baked_for := 1.0
 
 func check_milan(types: String):
-    var folder := ProjectSettings.globalize_path("res://../bw_fraktion/")
+    var folder := ProjectSettings.globalize_path("res://../project_bundeswehr/")
     var model := GDScript.new()
     model.source_code = FileAccess.get_file_as_string(folder.path_join("marder.gd")).replace("extends RefCounted",types)
     assert(model.reload()==OK)

@@ -25,10 +25,30 @@ var was_visible := false
 var skirmish := false
 var disabled := false
 var connections := []
+var waiting_for_upgrade := false
 
 func _mod_init(a):
     api=a
     _register_info()
+    api.get_se().mods_changed.connect(_check_previous_copy)
+    _check_previous_copy()
+
+# Both IDs can be enabled in F9. Only one copy may attach to the game and network.
+func _check_previous_copy():
+    if api.get_se().mods.get("bw_fraktion",{}).get("status")=="loaded":
+        if waiting_for_upgrade:return
+        waiting_for_upgrade=true
+        _stop_runtime()
+        var warning="Project Bundeswehr paused. Close Defilade and move the old bw_fraktion folder out of mods."
+        api.log_warn(warning)
+        api.notify(warning,"warning",8.0)
+        return
+    if session_script:return
+    waiting_for_upgrade=false
+    _start_runtime()
+
+func _start_runtime():
+    set_process(true)
     process_mode=Node.PROCESS_MODE_ALWAYS
     process_priority=1100
     session_script=api.load_script("units.gd")
@@ -329,7 +349,7 @@ func _process(delta):
         api.notify("Bundeswehr" if team==0 else "Enemy · Bundeswehr")
     if active:active.tick(delta)
 
-func _mod_unload():
+func _stop_runtime():
     set_process(false)
     _stop()
     _remove_menu()
@@ -337,5 +357,10 @@ func _mod_unload():
     mp=null
     if sandbox:sandbox.close()
     sandbox=null
+    session_script=null
     pending=-1
+
+func _mod_unload():
+    api.get_se().mods_changed.disconnect(_check_previous_copy)
+    _stop_runtime()
     api=null

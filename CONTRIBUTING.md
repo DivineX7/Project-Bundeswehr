@@ -12,9 +12,11 @@ The [tools](tools/) directory contains the Godot test project, model utilities, 
 
 ### Local installation
 
-Close Defilade and make sure DefiladeSE is installed. Only `bw_fraktion/` goes in the game's mods folder. The manifest belongs at `Defilade/mods/bw_fraktion/mod.json`. Keep the older `bundeswehr` mod disabled. All multiplayer participants need the same game, DefiladeSE and faction files.
+Close Defilade and make sure DefiladeSE is installed. Only `project_bundeswehr/` goes in the game's mods folder. The manifest belongs at `Defilade/mods/project_bundeswehr/mod.json`. Keep the older `bundeswehr` mod disabled. All multiplayer participants need the same game, DefiladeSE and faction files.
 
-The first command previews differences. The second installs the working copy, saves the previous folder under `Defilade/Bundeswehr-Backups/` and verifies the new copy with SHA-256. The third compares files without installing anything.
+The first command previews changes. The second backs up any previous `bw_fraktion` or `project_bundeswehr` installation under `Defilade/Bundeswehr-Backups/`, installs the working copy and verifies it with SHA-256. The third compares files without installing anything.
+
+DefiladeSE tracks the new mod ID separately. Check **Project Bundeswehr** in **F9** after upgrading. The multiplayer field names stay the same so clients can detect a version mismatch.
 
 ```powershell
 ./tools/install-faction.ps1 -WhatIf
@@ -55,14 +57,14 @@ On failure, inspect the affected logs under `test-results/`. A retry preserves t
 
 ### Adding units
 
-- Add squad definitions to [squads.gd](bw_fraktion/components/infantry/squads.gd). Keep the network order stable and update the faction version if it changes. Give each squad a roster, ID, title, description, price, portrait and map symbol. Training options that share a slot need distinct prices, including the native card.
-- The [Wiesel registry](bw_fraktion/components/wiesel/registry.gd) uses mod-local IDs. Register new variants in [main.gd](bw_fraktion/components/wiesel/main.gd) and map them to the relevant local checks in `VEHICLES` in [tests.py](tools/tests.py).
+- Add squad definitions to [squads.gd](project_bundeswehr/components/infantry/squads.gd). Keep the network order stable and update the faction version if it changes. Give each squad a roster, ID, title, description, price, portrait and map symbol. Training options that share a slot need distinct prices, including the native card.
+- The [Wiesel registry](project_bundeswehr/components/wiesel/registry.gd) uses mod-local IDs. Register new variants in [main.gd](project_bundeswehr/components/wiesel/main.gd) and map them to the relevant local checks in `VEHICLES` in [tests.py](tools/tests.py).
 - Register new test scripts in `LOCAL` in [tests.py](tools/tests.py). Keep them independent of the installed game.
 
 ### Model tools
 
-Keep source models and generated previews outside the mod. The commands below rebuild existing assets from the sources listed in [the credits](bw_fraktion/CREDITS.md). Model preparation scripts write to the faction assets, so inspect the changes before committing.
+Keep source models and generated previews outside the mod. The commands below rebuild existing assets from the sources listed in [the credits](project_bundeswehr/CREDITS.md). Model preparation scripts write to the faction assets, so inspect the changes before committing.
 
 - To rebuild the Marder from the original download, install NumPy and run `python tools/prepare_marder.py path/to/original.glb`. Generate the lower detail levels and wreck with `node tools/marder_models.cjs` and `meshoptimizer@0.25.0`.
 - To build the offline Marder viewer, install `three@0.146.0` under `tools/` and run `node tools/preview.cjs`. Open `tools/Marder-3D.html`. The browser-based icon tools also use Playwright and Edge.
-- To separate the supplied Wiesel TOW model, run `python tools/wiesel_tow.py path/to/original.glb bw_fraktion/components/wiesel/wiesel_tow_warno.glb`. Run `wiesel_icon.gd` in the Godot project under `tools/` with the user argument `--tow` to regenerate its card.
+- To separate the supplied Wiesel TOW model, run `python tools/wiesel_tow.py path/to/original.glb project_bundeswehr/components/wiesel/wiesel_tow_warno.glb`. Run `wiesel_icon.gd` in the Godot project under `tools/` with the user argument `--tow` to regenerate its card.

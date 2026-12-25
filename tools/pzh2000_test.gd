@@ -1,5 +1,5 @@
 extends SceneTree
-const DIR = "res://../bw_fraktion/components/pzh2000/"
+const DIR = "res://../project_bundeswehr/components/pzh2000/"
 const Gun=preload("res://pzh2000_mock_gun.gd").Gun
 class Hull extends CharacterBody3D:
     enum Kind {OTHER,ARTILLERY}

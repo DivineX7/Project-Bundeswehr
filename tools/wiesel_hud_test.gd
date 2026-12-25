@@ -49,10 +49,10 @@ func check():
     quit(1)
     var panel = TestPanel.new()
     root.add_child(panel)
-    var wiesel = load("res://../bw_fraktion/components/wiesel/main.gd").new()
+    var wiesel = load("res://../project_bundeswehr/components/wiesel/main.gd").new()
     panel.add_child(wiesel)
     wiesel.session = panel
-    wiesel.registry = load("res://../bw_fraktion/components/wiesel/registry.gd").new()
+    wiesel.registry = load("res://../project_bundeswehr/components/wiesel/registry.gd").new()
     for id in ["bw_wiesel_mk20", "bw_wiesel_tow"]:
         var hull = Hull.new()
         panel.add_child(hull)

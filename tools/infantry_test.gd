@@ -120,7 +120,7 @@ func check_card_images(unit):
 
 func run():
     quit(1)
-    mod_dir = OS.get_cmdline_user_args()[0].path_join("bw_fraktion/components/infantry")
+    mod_dir = OS.get_cmdline_user_args()[0].path_join("project_bundeswehr/components/infantry")
     base.resource_path = "res://Assets/New soldier/Swat_0.png"
     var unit = load_script("main.gd").new()
     root.add_child(unit)

@@ -5,7 +5,7 @@ func _initialize():
     render.call_deferred()
 
 func render():
-    var folder = ProjectSettings.globalize_path("res://../bw_fraktion/components/tiger").simplify_path()
+    var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/tiger").simplify_path()
     var vp = SubViewport.new()
     vp.size = Vector2i(2560,1440)
     vp.msaa_3d = Viewport.MSAA_4X

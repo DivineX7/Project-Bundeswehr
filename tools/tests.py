@@ -10,22 +10,22 @@ import tempfile
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
-MOD = ROOT / "bw_fraktion"
+MOD = ROOT / "project_bundeswehr"
 COMPONENTS = MOD / "components"
 RESULTS = ROOT / "test-results"
 LOGS = RESULTS / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 quiet = False
 # A process exit of zero alone is not proof: several probes return early.
 LOCAL = {
-    "marder_model_test": ("GODOT_CHECK=true", "bw_fraktion/components/marder/Marder.glb"),
-    "marder_test": ("MARDER_MOD_TEST_OK", "bw_fraktion/components/marder"),
+    "marder_model_test": ("GODOT_CHECK=true", "project_bundeswehr/components/marder/Marder.glb"),
+    "marder_test": ("MARDER_MOD_TEST_OK", "project_bundeswehr/components/marder"),
     "marder_lod_test": ("MARDER_LOD_WRECK_OK", "."),
-    "gepard_test": ("GEPARD OK", "bw_fraktion/components/marder"),
-    "coax_test": ("MARDER_COAX_TEST_OK", "bw_fraktion/components/marder"),
-    "marder_hud_test": ("MARDER_UI_BALANCE_OK", "bw_fraktion/components/marder"),
-    "transport_test": ("TRANSPORT_OK", "bw_fraktion/components"),
-    "fuchs_test": ("FUCHS_OK", "bw_fraktion/components/fuchs"),
-    "tiger_test": ("TIGER TEST OK", "bw_fraktion"),
+    "gepard_test": ("GEPARD OK", "project_bundeswehr/components/marder"),
+    "coax_test": ("MARDER_COAX_TEST_OK", "project_bundeswehr/components/marder"),
+    "marder_hud_test": ("MARDER_UI_BALANCE_OK", "project_bundeswehr/components/marder"),
+    "transport_test": ("TRANSPORT_OK", "project_bundeswehr/components"),
+    "fuchs_test": ("FUCHS_OK", "project_bundeswehr/components/fuchs"),
+    "tiger_test": ("TIGER TEST OK", "project_bundeswehr"),
     "infantry_test": ("INFANTRY_OK", ""),
     "reserve_test": ("RESERVES_OK", ""),
     "nh90_test": ("NH90_OK", ""),
@@ -49,6 +49,11 @@ results = {}
 
 
 def coverage():
+    manifest = json.loads((MOD / "mod.json").read_text(encoding="utf8"))
+    if manifest.get("id") != MOD.name:
+        report("mod.json", "FAIL", "mod ID must match the installation folder")
+    if manifest.get("entry") != "main.gd" or not (MOD / "main.gd").is_file():
+        report("main.gd", "FAIL", "missing or unexpected mod entry point")
     infantry = COMPONENTS / "infantry"
     registry = (infantry / "squads.gd").read_text(encoding="utf8")
     for path in infantry.glob("*.gd"):

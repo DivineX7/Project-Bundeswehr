@@ -63,5 +63,5 @@ add(png.getvalue())
 doc["buffers"]=[dict(byteLength=len(blob))]
 header=json.dumps(doc).encode()
 header+=b" "*(-len(header)%4)
-out=Path(__file__).resolve().parents[1]/"bw_fraktion/components/infantry"/"G28.glb"
+out=Path(__file__).resolve().parents[1]/"project_bundeswehr/components/infantry"/"G28.glb"
 out.write_bytes(struct.pack("<4sIII4s",b"glTF",2,28+len(header)+len(blob),len(header),b"JSON")+header+struct.pack("<I4s",len(blob),b"BIN\0")+blob)

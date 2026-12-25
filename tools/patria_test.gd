@@ -10,7 +10,7 @@ func load_gltf(f):
 func _initialize():
     run.call_deferred()
 func check_faction_models():
-    mod_dir = ProjectSettings.globalize_path("res://../bw_fraktion/components/patria").simplify_path()
+    mod_dir = ProjectSettings.globalize_path("res://../project_bundeswehr/components/patria").simplify_path()
     var faction = load(mod_dir.path_join("main.gd")).new()
     faction.api = self
     assert(faction.load_models() and faction.models.size() == 3)

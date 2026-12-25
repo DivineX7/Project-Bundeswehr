@@ -1,7 +1,7 @@
 {
-  "id": "bw_fraktion",
+  "id": "project_bundeswehr",
   "name": "Project Bundeswehr",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Divine",
   "priority": 165,
   "entry": "main.gd",

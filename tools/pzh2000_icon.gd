@@ -1,5 +1,5 @@
 extends SceneTree
-const DIR = "res://../bw_fraktion/components/pzh2000/"
+const DIR = "res://../project_bundeswehr/components/pzh2000/"
 const PIVOT = Vector2(-2.25,2.489)
 const SCALE = 96.0
 const ANGLE = -0.5

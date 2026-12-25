@@ -16,23 +16,23 @@ class Hull extends Node3D:
 
 class Bridge:
     func matches(v): return v.kind == 1 and v.team == 0
-var mod_dir = ProjectSettings.globalize_path("res://../bw_fraktion/components/nh90")
+var mod_dir = ProjectSettings.globalize_path("res://../project_bundeswehr/components/nh90")
 var vehicles = []
 func load_script(path):
     if path == "game.gd": return Bridge
-    return load("res://../bw_fraktion/components/nh90/"+path)
+    return load("res://../project_bundeswehr/components/nh90/"+path)
 func log_warn(message): push_error(message)
 func load_gltf(path):
     var doc = GLTFDocument.new()
     var state = GLTFState.new()
-    assert(doc.append_from_file(ProjectSettings.globalize_path("res://../bw_fraktion/components/nh90/"+path),state)==OK)
+    assert(doc.append_from_file(ProjectSettings.globalize_path("res://../project_bundeswehr/components/nh90/"+path),state)==OK)
     return doc.generate_scene(state)
 
 func _initialize():
     call_deferred("run")
 
 func run():
-    var mod = load("res://../bw_fraktion/components/nh90/main.gd").new()
+    var mod = load("res://../project_bundeswehr/components/nh90/main.gd").new()
     root.add_child(mod)
     mod._mod_init(self)
     for i in 2:

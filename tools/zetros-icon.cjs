@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium} = require(process.argv[2] || 'playwright');
-const base = path.join(__dirname,'../bw_fraktion/components');
+const base = path.join(__dirname,'../project_bundeswehr/components');
 const read = (file,enc='utf8') => fs.readFileSync(path.join(base,file),enc);
 const libs = require('./three.cjs');
 const bytes = read('zetros/Zetros.glb','base64');

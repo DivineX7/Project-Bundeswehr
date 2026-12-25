@@ -1,7 +1,7 @@
 extends "res://infantry_test.gd"
 
 func run():
-    mod_dir = OS.get_cmdline_user_args()[0].path_join("bw_fraktion/components/infantry")
+    mod_dir = OS.get_cmdline_user_args()[0].path_join("project_bundeswehr/components/infantry")
     var mod = load_script("main.gd").new()
     root.add_child(mod)
     mod.api = self

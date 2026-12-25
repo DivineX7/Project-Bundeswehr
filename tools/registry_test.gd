@@ -1,5 +1,50 @@
 extends SceneTree
 
+class Loader extends RefCounted:
+    signal mods_changed
+    var mods = {"bw_fraktion": {"status": "loaded"}}
+    var starts := 0
+    var warnings := 0
+    func get_se(): return self
+    func get_game(): return null
+    func is_in_match(): return false
+    func register_setting(_key, _setting): pass
+    func log_info(_message): pass
+    func log_warn(_message): warnings += 1
+    func notify(_text, _kind, _duration): pass
+    func load_script(path):
+        if path != "units.gd": return null
+        starts += 1
+        return GDScript.new()
+
+func check_upgrade():
+    # Stand in for game globals that are absent from this headless project.
+    var path = ProjectSettings.globalize_path("res://../project_bundeswehr/main.gd")
+    var source = FileAccess.get_file_as_string(path)
+    source = source.replace("MatchConfig.Mode.RTS","1").replace("MatchConfig.Mode.SANDBOX","2")
+    source = source.replace("Game.faction_of(team)","team").replace("Faction.Kind.BLUE","0")
+    var entry = GDScript.new()
+    entry.source_code = source.replace("UnitWord.marks","null")
+    assert(entry.reload()==OK)
+    var mod = entry.new()
+    var loader = Loader.new()
+    mod._mod_init(loader)
+    loader.mods_changed.emit()
+    assert(loader.starts==0 and loader.warnings==1 and not mod.is_processing())
+    loader.mods.bw_fraktion.status = "disabled"
+    loader.mods_changed.emit()
+    loader.mods_changed.emit()
+    assert(loader.starts==1 and mod.is_processing())
+    loader.mods.bw_fraktion.status = "loaded"
+    loader.mods_changed.emit()
+    assert(not mod.is_processing() and mod.session_script==null)
+    loader.mods.clear()
+    loader.mods_changed.emit()
+    assert(loader.starts==2 and mod.is_processing())
+    mod._mod_unload()
+    assert(loader.mods_changed.get_connections().is_empty())
+    mod.free()
+
 class Hull extends Node:
     var kind := 9
     var force := -1
@@ -38,7 +83,8 @@ func _initialize():
 
 func run():
     quit(1)
-    var folder = ProjectSettings.globalize_path("res://../bw_fraktion/components/wiesel").simplify_path()
+    check_upgrade()
+    var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/wiesel").simplify_path()
     var reg = load(folder.path_join("registry.gd")).new()
     var world = World.new()
     root.add_child(world)

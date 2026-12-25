@@ -81,4 +81,4 @@ header = json.dumps(g,separators=(',',':')).encode()
 header += b' '*(-len(header)%4)
 out = struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(data),len(header),b'JSON')
 out += header + struct.pack('<I4s',len(data),b'BIN\0') + data
-(Path(__file__).resolve().parents[1]/'bw_fraktion/components/fuchs'/'Fuchs.glb').write_bytes(out)
+(Path(__file__).resolve().parents[1]/'project_bundeswehr/components/fuchs'/'Fuchs.glb').write_bytes(out)

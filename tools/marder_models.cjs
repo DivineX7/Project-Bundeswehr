@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {MeshoptSimplifier: opt} = require('meshoptimizer');
-const root = path.join(__dirname,'../bw_fraktion/components/marder');
+const root = path.join(__dirname,'../project_bundeswehr/components/marder');
 const buf = fs.readFileSync(path.join(root,'Marder.glb'));
 const end = 20 + buf.readUInt32LE(12);
 const src = JSON.parse(buf.subarray(20,end));

@@ -81,7 +81,7 @@ func _initialize():
     run.call_deferred()
 
 func run():
-    var source=FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../bw_fraktion/components/wiesel/sync.gd"))
+    var source=FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../project_bundeswehr/components/wiesel/sync.gd"))
     var script=GDScript.new()
     script.source_code=source.replace("Vehicle.Kind.BRADLEY","9")
     assert(script.reload()==OK)

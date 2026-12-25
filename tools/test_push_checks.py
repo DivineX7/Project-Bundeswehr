@@ -137,8 +137,8 @@ class PushChecksTest(unittest.TestCase):
         self.assertIn("marder_lod_test", edits("tools/marder_test.gd"))
         self.assertIn("reserve_test", edits("tools/infantry_test.gd"))
         self.assertIn("marder_hud_test", edits("tools/coax_test.gd"))
-        for path in ["tools/tests.py", "tools/marder_fixture.gd", "bw_fraktion/main.gd",
-                     "bw_fraktion/mod.json", "main.gd", "tools/unknown.gd"]:
+        for path in ["tools/tests.py", "tools/marder_fixture.gd", "project_bundeswehr/main.gd",
+                     "project_bundeswehr/mod.json", "main.gd", "tools/unknown.gd"]:
             self.assertEqual(edits(path), cases)
 
     def test_parent_reuse_requires_matching_original_report(self):
