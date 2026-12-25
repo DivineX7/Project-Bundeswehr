@@ -9,6 +9,13 @@ func expect(ok,what):
         failed=true
         print("BARRACKS FAIL ",what)
 
+func roster_positions(roster):
+    roster._rebuild()
+    var positions={}
+    for item in roster._items:
+        if item.visible:positions[item.e.id]=item.position
+    return positions
+
 func _mod_init(api):
     if DisplayServer.get_name()!="headless" or not "--bw-check" in OS.get_cmdline_user_args():return
     process_mode=Node.PROCESS_MODE_ALWAYS
@@ -125,8 +132,14 @@ func check():
         expect(squad.members.map(func(b):return b.body.cls.kind)==group.roster,group.ID+" delivery")
         print("BARRACKS ",group.ID," delivered ",squad.members.size())
     await get_tree().create_timer(.6,true,false,true).timeout
-    hud._refresh()
-    for group in groups.values():group.sync_marks(cmd)
+    # A roster rebuild may run on either side of the faction tick.
+    for world in [false,true]:
+        hud._refresh(world)
+        var before=roster_positions(cmd._unit_roster)
+        for group in groups.values():
+            expect(hud.ours.any(func(e):return e.sq==squads[group.ID] and e.fig==group.FIG and before.has(e.id)),group.ID+" missing before faction tick")
+            group.sync_marks(cmd)
+        expect(before==roster_positions(cmd._unit_roster),"squad cards moved after faction tick")
     for scale in [1.0,1.5]:
         hud._bake(scale)
         var view=hud._vp
