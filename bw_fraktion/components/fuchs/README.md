@@ -6,6 +6,6 @@ The rear doors follow the original ramp, passenger movements, active bearers, in
 
 The western Ammo Truck also uses the Fuchs model, wheels, icons and portrait. It retains its original name, tooltips, supply logic and vehicle settings.
 
-Rebuild from the original download with Python and NumPy using `python werkzeug/fuchs.py path/to/tpz_fuchs.glb`. Generate the icon with `node werkzeug/fuchs-icon.cjs` and Playwright installed.
+Rebuild from the original download with Python and NumPy using `python tools/fuchs.py path/to/tpz_fuchs.glb`. Install Three.js, Playwright and Edge, then run `node tools/fuchs-icon.cjs` to generate the icons.
 
 [Model credits](../../CREDITS.md#tpz-fuchs)

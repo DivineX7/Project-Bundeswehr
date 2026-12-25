@@ -8,7 +8,7 @@ Play as the Bundeswehr on either side in **Skirmish RTS** or **Sandbox**, in sin
 2. If you have the older `mods/bundeswehr` folder, you can move it outside `mods` for safekeeping.
 3. Start Defilade, press **F9** and enable **Bundeswehr v0.6.10**. Keep the older Bundeswehr mod disabled.
 
-See [Credits and sources](CREDITS.md) for model and audio credits, licenses and modifications. The component notes include details from earlier standalone versions. For installation and current gameplay values, use this guide.
+See [Credits and sources](CREDITS.md) for model and audio credits, licenses and modifications. The component notes cover individual models and equipment. Use this guide for installation and gameplay values.
 
 ## Multiplayer
 

@@ -1,8 +1,0 @@
-{
-  "id": "bundeswehr_fuchs",
-  "name": "Bundeswehr - TPz Fuchs",
-  "version": "0.1.5",
-  "author": "Bundeswehr-Prototyp / 42manako",
-  "priority": 155,
-  "entry": "main.gd"
-}

@@ -1,8 +1,0 @@
-{
-  "id": "bundeswehr_dingo",
-  "name": "Bundeswehr - Dingo 2",
-  "version": "0.1.0",
-  "author": "Bundeswehr-Prototyp / rran81",
-  "priority": 158,
-  "entry": "main.gd"
-}

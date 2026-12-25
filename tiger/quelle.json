@@ -1,9 +1,0 @@
-{
-  "id": "bundeswehr_tiger",
-  "name": "Bundeswehr - Tiger UHT",
-  "description": "Einzelspieler. WEST Apache als Tiger UHT mit schwenkbarem 12,7-mm-MG, PARS 3 LR und 70-mm-Raketen.",
-  "version": "0.1.1",
-  "author": "Bundeswehr-Prototyp / rran81",
-  "priority": 160,
-  "entry": "main.gd"
-}

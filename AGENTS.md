@@ -1,13 +1,12 @@
-# Bundeswehr für Defilade
+# Bundeswehr for Defilade
 
-- Bei jedem Prompt zuerst den gesamten Projektcode für einen Überblick prüfen. Bei `CreateProcessAsUserW failed: 1312` sofort aufhören und dem Nutzer Bescheid geben.
-- Auf Deutsch kommunizieren. Pull Requests und Issues auf Englisch schreiben. Für reine Fragen und Analysen keine Änderungen vornehmen.
-- Die aktive Fraktionsmod liegt in `bw_fraktion/`. Die ältere Mod im Repository-Stamm ist separat. Änderungen am Spielverhalten und an anderen Mods nur im vereinbarten Umfang vornehmen.
-- Neue Spielfunktionen der Fraktionsmod für Einzelspieler und Multiplayer umsetzen. Im Multiplayer beide Seiten und die Rollen von Host und Client berücksichtigen.
-- Für jede neue Entwicklungsaufgabe zuerst Arbeitsbaum, Branch und Remote prüfen, `origin/main` aktualisieren und einen eigenen lokalen Branch davon erstellen. Bei Fortsetzung einer Aufgabe im zugehörigen Branch bleiben. Offene Arbeit erhalten und bei Bedarf einen separaten Git-Worktree nutzen.
-- Nur im Git-Arbeitsordner entwickeln. Vor dem Installieren mit `./werkzeug/install-fraktion.ps1 -WhatIf` die Unterschiede prüfen. Unbekannte lokale Änderungen im Spielordner zuerst abgleichen.
-- Für eine lokale Installation Defilade geschlossen lassen und aus dem Repository mit PowerShell `./werkzeug/install-fraktion.ps1` ausführen. Das Skript prüft alle Dateien per SHA-256 und bewahrt die vorherige Installation unter `Bundeswehr-Backups` im Spielordner auf. Ein reiner Vergleich ist mit `./werkzeug/install-fraktion.ps1 -CheckOnly` möglich.
-- Standard-Spielordner ist `C:\Program Files (x86)\Steam\steamapps\common\Defilade`. Für andere Installationen `-GameDir` verwenden. Originalspieldateien unverändert lassen. Spieltests und Dateiprüfungen getrennt ausweisen.
-- Commit, Push, Pull Request, Merge, Veröffentlichung und ZIP jeweils nur auf ausdrückliche Anweisung.
-- Während der Entwicklung, vor normalen Pushes und für Pull Requests immer nur die schnellen Tests ausführen (`python werkzeug/tests.py --quick`, derzeit 19 Godot-Tests und die Registerprüfung). Die langen Defilade- und Multiplayer-Tests erst für eine Release-Version ausführen (`--release`, derzeit 45 Tests insgesamt). Der Git-Hook erkennt Versions-Tags wie `v0.6.9` automatisch.
-- Den Hook pro Klon wie in der README beschrieben einrichten. Beim selben Commit bestandene Ergebnisse wiederverwenden, offene Tests fortsetzen und nur fehlgeschlagene Tests einmal wiederholen. Bei Multiplayer immer beide Rollen gemeinsam prüfen. Bei Erfolg nur die Zusammenfassung verwenden. Nur bei Fehlern die betroffenen Logs lesen. Alle für den jeweiligen Push vorgesehenen Tests müssen bestehen.
+- Review the entire project for context at the start of every prompt. If `CreateProcessAsUserW failed: 1312` occurs, stop immediately and notify the user.
+- Communicate with the user in German. Write repository content, pull requests and issues in English. For questions and analysis, leave files unchanged.
+- The active faction is in `bw_fraktion/`. Keep gameplay changes and changes to other mods within the agreed scope. Implement new gameplay features for single-player and multiplayer, including both sides and both host and client roles.
+- For each new development task, check the working tree, branch and remote. Update `origin/main` and create a local branch from it. Continue existing tasks on their own branch. Preserve open work and use a separate worktree when needed.
+- Develop only in the Git checkout. Preview installation with `./tools/install-faction.ps1 -WhatIf` and reconcile unknown differences in the game folder first.
+- Close Defilade before installing with `./tools/install-faction.ps1`. The installer verifies every file with SHA-256 and keeps the previous copy in `Bundeswehr-Backups` in the game directory. Use `-CheckOnly` for a read-only comparison.
+- The default game directory is `C:\Program Files (x86)\Steam\steamapps\common\Defilade`. Use `-GameDir` for other installations. Leave original game files unchanged and report file verification separately from gameplay tests.
+- Commit, push, open a pull request, merge, publish or build a ZIP only on explicit request.
+- During development, for ordinary pushes and for pull requests, run only `python tools/tests.py --quick` (20 Godot tests and registry checks). Reserve Defilade and multiplayer runs for release versions (`--release`, 40 cases in total). The Git hook recognizes version tags such as `v0.6.10`.
+- Set up the hook once per clone as described in the README. For the same commit, reuse passed results, resume outstanding tests and retry failed tests only once. Always verify multiplayer roles together. Use the summary for successful checks and read only the affected logs on failure. All checks required for the push must pass.

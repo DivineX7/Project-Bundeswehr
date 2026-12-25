@@ -21,14 +21,14 @@ const DETAILS := {
 # Title, bundle directory, picture, hull. Support actions keep their own function.
 const CARDS := {
     T.AMMO_TRUCK:["Ammo Truck","fuchs","FuchsAmmo.png",V.AMMO],
-    T.LEOPARD:["Leopard 2A7V","marder_test","Leopard-Icon.png",V.LEOPARD],
+    T.LEOPARD:["Leopard 2A7V","marder","Leopard-Icon.png",V.LEOPARD],
     T.SAM:["Gepard","","",V.SAM],
     T.EXCAVATOR:["Digger","","",V.EXCAVATOR],
     T.APC:["TPz Fuchs","fuchs","Fuchs.png",V.APC],
     T.STRYKER:["Patria 6x6","patria","Patria.png",V.STRYKER],
     T.MAXXPRO:["Dingo 2","dingo","Dingo.png",V.MAXXPRO],
     T.TRUCK:["Zetros","zetros","Zetros.png",V.TRUCK],
-    T.ARTILLERY:["PzH 2000","pzh2000_test","PzH2000-Icon.png",V.ARTILLERY],
+    T.ARTILLERY:["PzH 2000","pzh2000","PzH2000-Icon.png",V.ARTILLERY],
     T.HIND:["Tiger UHT","tiger","Tiger.png",V.APACHE],
     T.BLACKHAWK:["NH90 TTH","nh90","NH90.png",V.BLACKHAWK],
     T.GRAD:["MARS","mars","MARS.png",V.GRAD],
@@ -55,7 +55,7 @@ func setup(a):
 func icon(t):
     if t in [T.SAM,T.EXCAVATOR]:
         if not painter:
-            var script=api.load_script("components/marder_test/display.gd")
+            var script=api.load_script("components/marder/display.gd")
             if not script:return null
             painter=script.new()
         return painter.native_icon(t)

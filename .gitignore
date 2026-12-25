@@ -1,10 +1,12 @@
-/Spieltest/
-/Marder-Test.zip
-/Bundeswehr-*.zip
-/Marder.png
-/werkzeug/*.png
+/.worktrees/
+/test-results/
+/tools/*.png
+/tools/Marder-3D.html
+/bw_fraktion.7z
+/bw_fraktion.zip
 *.log
 .godot/
 __pycache__/
 *.pyc
+node_modules/
 .env
