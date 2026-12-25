@@ -423,10 +423,9 @@ func _valid(r,k):
 func physics(dt):
     var p=parts.get(V.ARTILLERY)
     if not is_instance_valid(p) or p.rigs.is_empty():return
-    var offline=not session.api.is_online_mp()
     for r in p.rigs.values():
         if _valid(r,V.ARTILLERY):
-            p.step(r,dt,offline)
+            p.step(r,dt)
 
 func tick(dt):
     var active={}

@@ -1,6 +1,6 @@
 extends SceneTree
-var faction := "--fraktion" in OS.get_cmdline_user_args()
-var DIR = "res://../bw_fraktion/components/pzh2000_test/" if faction else "res://../pzh2000_test/"
+var faction := false
+var DIR: String
 const Gun=preload("res://pzh2000_mock_gun.gd").Gun
 class Hull extends CharacterBody3D:
     enum Kind {OTHER,ARTILLERY}
@@ -54,7 +54,30 @@ class Card extends Control:
     var card := {"name":"M119 105 mm"}
     var vm := {"name":"M119"}
     func show_hull(data): vm=data
+class Network extends Node:
+    enum Stage { LOBBY, LIVE }
+    var stage := Stage.LOBBY
+    var host := false
+    const Msg = {}
+    var handlers := {}
+    var clients := {2:{"stage":Stage.LIVE},3:{"stage":Stage.LIVE}}
+    var packets := {}
+    func is_host(): return host
+    func is_client(): return not host
+    func packet(kind):
+        var b=StreamPeerBuffer.new()
+        b.put_u8(kind)
+        return b
+    func send(b,peer,snapshot):
+        assert(not snapshot and not packets.has(peer))
+        b.seek(0)
+        packets[peer]=b
 class UI extends Node:
+    var net_game
+    var game = self
+    var fleet
+    func team_of_peer(peer): return peer-2
+    func id_of(hull): return vehicles.find(hull)+1
     var tool_cost := [123.0,637.0]
     var factor := 1.0
     func price_of(tool): return tool_cost[tool]*factor
@@ -76,10 +99,10 @@ class UI extends Node:
     var _dossier = self
     var _hulls := []
     var _hull_card = Card.new()
-var game := UI.new()
-var v := Hull.new()
+var game: UI
+var v: Hull
 var online := false
-var mod_dir=ProjectSettings.globalize_path(DIR).simplify_path()
+var mod_dir: String
 class Figures extends RefCounted:
     func prepare(): pass
     var original=ImageTexture.new()
@@ -93,8 +116,7 @@ class Figures extends RefCounted:
 func get_vehicles(): return [v]
 func get_game(): return game
 func get_player_team(): return 0
-# The faction stays active during multiplayer matches and resets in the lobby.
-func is_in_match(): return not (faction and online)
+func is_in_match(): return true
 func is_online_mp(): return online
 func log_info(s): print(s)
 func log_error(s): push_error(s)
@@ -105,6 +127,8 @@ func load_script(file):
         return Figures
     var script=GDScript.new()
     script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+file).simplify_path()).replace("res://scripts/units/howitzer_crew.gd","res://pzh2000_mock_crew.gd")
+    if file=="sync.gd":
+        script.source_code=script.source_code.replace("Vehicle.Kind.ARTILLERY",str(Hull.Kind.ARTILLERY))
     if file=="range_native.gd":
         script.source_code=script.source_code.replace("extends HowitzerLauncher",'extends "res://pzh2000_mock_gun.gd".Gun')
         script.source_code=script.source_code.replace("HeavyArtilleryShell","Node3D")
@@ -137,11 +161,24 @@ func advance(mod,dt):
     if faction:
         var r=mod.rigs[v.get_instance_id()]
         assert(mod._valid(r))
-        mod.step(r,dt,true)
+        mod.step(r,dt)
     else:
         mod._physics_process(dt)
 
 func run():
+    # Keep the older bundle covered and always exercise the active faction.
+    if "--fraktion" not in OS.get_cmdline_user_args():
+        await check_variant(false)
+    await check_variant(true)
+    print("PZH_OK")
+    quit()
+
+func check_variant(use_faction: bool):
+    faction=use_faction
+    DIR="res://../bw_fraktion/components/pzh2000_test/" if faction else "res://../pzh2000_test/"
+    mod_dir=ProjectSettings.globalize_path(DIR).simplify_path()
+    game=UI.new()
+    v=Hull.new()
     var script=GDScript.new()
     script.source_code=FileAccess.get_file_as_string(ProjectSettings.globalize_path(DIR+"main.gd").simplify_path())
     if script.reload()!=OK:
@@ -502,11 +539,12 @@ func run():
     v.route_queue.clear()
     print("DIRECT_OK")
     if faction:
+        check_network_fire(mod,active,enemy)
         detach_faction(mod)
         mod.template.free()
         mod.free()
     else:
-        mod._mod_unload()
+        mod.free()
     assert(game.tool_cost[1]==637)
     assert(figs.data["0|artillery|12"]==figs.original)
     assert(v.launcher.reach_max()==420.0 and v.launcher.rig==rig)
@@ -514,5 +552,75 @@ func run():
     assert(v.launcher.crew==native and native.men[0]!=null)
     print("INTERNAL_CREW_OK")
     assert(stock.layers==1 and rig._muzzle==tip)
-    print("PZH_OK")
-    quit()
+    for node in [enemy,man,ally,wall,v,game]:
+        node.free()
+
+func check_network_fire(mod,r,enemy):
+    var gun=v.launcher
+    var shots=gun.fired
+    var ammo=gun.rounds
+    # Finish the preceding single-player reload before testing authority.
+    v.hold_fire=true
+    for i in 420: advance(mod,1.0/60)
+    v.hold_fire=false
+    assert(mod.reload_left(r)==0 and r.direct.available(r))
+    v.team=1
+    enemy.team=0
+    assert(not r.direct.controls(v))
+    online=true
+    assert(not r.direct.controls(v))
+    game.net_game=game
+    assert(not r.direct.controls(v))
+    var net=Network.new()
+    net.name="NetSession"
+    game.add_child(net)
+    net.host=true
+    assert(not r.direct.controls(v))
+    net.stage=net.Stage.LIVE
+    game.fleet={"parts":{Hull.Kind.ARTILLERY:mod}}
+    var sync=load_script("sync.gd").new()
+    game.add_child(sync)
+    # Even before a client hull receives the puppet flag, it cannot fire.
+    net.host=false
+    for i in 240: advance(mod,1.0/60)
+    assert(r.direct.contact==null and gun.fired==shots and gun.rounds==ammo)
+    net.host=true
+    v.net_puppet=true
+    for i in 240: advance(mod,1.0/60)
+    assert(r.direct.contact==null and gun.fired==shots and gun.rounds==ammo)
+    v.net_puppet=false
+    for side in [1,0]:
+        v.team=side
+        enemy.team=1-side
+        game.smoke=true
+        for i in 420: advance(mod,1.0/60)
+        assert(r.direct.contact==null and gun.fired==shots)
+        game.smoke=false
+        for i in 240: advance(mod,1.0/60)
+        shots+=1
+        ammo-=1
+        assert(r.direct.contact==enemy and gun.fired==shots and gun.rounds==ammo)
+        var left=mod.reload_left(r)
+        var yaw=r.turret.rotation.y
+        assert(left>0 and absf(yaw)>0.1)
+        # Deliver the real pose packet to the owning side only. Reuse the
+        # test rig as a replica and allow more than a full reload to pass.
+        sync.next_send=0
+        sync._process(0.0)
+        assert(net.packets.keys()==[side+2])
+        var packet=net.packets[side+2]
+        net.host=false
+        v.net_puppet=true
+        r.turret.rotation.y=0
+        net.handlers[packet.get_u8()].call(1,packet)
+        assert(r.remote.fired==shots and is_equal_approx(mod.reload_left(r),left))
+        for i in 480: advance(mod,1.0/60)
+        assert(gun.fired==shots and gun.rounds==ammo)
+        assert(is_equal_approx(r.turret.rotation.y,yaw))
+        r.erase("remote")
+        net.packets.clear()
+        net.host=true
+        v.net_puppet=false
+    sync.free()
+    online=false
+    print("PZH_NETWORK_FIRE_OK")

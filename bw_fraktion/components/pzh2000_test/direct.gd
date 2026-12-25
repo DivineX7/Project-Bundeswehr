@@ -26,10 +26,22 @@ func setup(service,adapter,idle,deployed):
     idle_state = idle
     deployed_stance = deployed
 
+# Fleet validates Bundeswehr ownership. The host simulates all selected
+# sides, including the opponent and teams controlled by remote players.
+func controls(v) -> bool:
+    if v.net_puppet:
+        return false
+    if not api.is_online_mp():
+        return v.team==api.get_player_team()
+    if not is_instance_valid(v.game.net_game):
+        return false
+    var net = v.game.net_game.get_node_or_null("NetSession")
+    return is_instance_valid(net) and net.is_host() and net.stage==net.Stage.LIVE
+
 func available(r) -> bool:
     var v = r.v
     var g = r.gun
-    if v.dead or v.net_puppet or v.team!=api.get_player_team() or g.crew!=r.internal or g.rounds<=0:
+    if v.dead or v.net_puppet or g.crew!=r.internal or g.rounds<=0:
         return false
     if g.state!=idle_state or g.owed>0 or g.busy() or g.on_errand() or g.get("_from_unit") is Node or g.get("_room_drive")==true:
         return false

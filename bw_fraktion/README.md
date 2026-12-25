@@ -82,7 +82,7 @@ The PzH 2000 costs **1,200 supply points** in RTS before team discounts. The BLU
 | Blast radius | 25% larger than the M119's |
 | Explosion effect | 50% larger than the M119's |
 
-The autoloader works inside the vehicle, so the crew stays aboard when firing. Driving assistance helps the vehicle follow movement orders. Automatic direct fire is available in single-player only.
+The autoloader works inside the vehicle, so the crew stays aboard when firing. Driving assistance helps the vehicle follow movement orders. In single-player and multiplayer, a stationary PzH automatically engages enemies it can see. Movement orders, fire missions and direct control take priority.
 
 The host sends the hull, turret and barrel orientation, shot count and reload time of each friendly PzH 2000 to clients on its team. The countdown shows the remaining reload time. A target change or an obstruction can delay the next shot after the reload finishes.
 
