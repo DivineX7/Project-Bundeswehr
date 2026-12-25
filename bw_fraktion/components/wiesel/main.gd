@@ -8,6 +8,7 @@ var rules
 var models := {}
 var icons := {}
 var marks := {}
+var tow_countdowns := {}
 var buttons := {}
 var cooldown := 0.0
 var link
@@ -189,10 +190,34 @@ func _refresh_cards(game):
         card.tooltip_text = spec.title+" · "+item.note
         if reason:card.tooltip_text+="\n"+reason
 
-# OrderWhy.hull_wait checks shells even for a missile-only Bradley. Correct
-# only that warning, leaving other order feedback and combat state intact.
-func refresh_tow_marks(marks: Dictionary):
+# Some game versions emit no wait message while a TOW is reloading.
+# Track only our own added labels so other order feedback takes precedence.
+func fill_tow_countdowns(labels: Dictionary, cmd):
+    var active := {}
+    if is_instance_valid(cmd) and not cmd.spectating:
+        for v in cmd.selected_vehicles:
+            if not is_instance_valid(v) or v.dead or v.team != cmd.team or v.force != cmd.force:continue
+            if v.get_meta(&"bw_unit_id","") != "bw_wiesel_tow" or not v.hull_ammo:continue
+            var id = v.get_instance_id()
+            var label = labels.get(id)
+            if label != null and (not is_same(label,tow_countdowns.get(id)) or not label[1].begins_with("RELOADING ")):continue
+            var seconds = v.tow_reload_seconds()
+            if seconds <= 0 or v.hull_ammo.tows <= 0:continue
+            if label == null:label = [weakref(v),"",0.0]
+            label[1] = "RELOADING %d s" % seconds
+            label[2] = 0.0
+            labels[id] = label
+            active[id] = label
+    for id in tow_countdowns:
+        if not active.has(id) and is_same(labels.get(id),tow_countdowns[id]) and labels[id][1].begins_with("RELOADING "):
+            labels.erase(id)
+    tow_countdowns = active
+
+# Older versions may report empty cannon ammunition on a missile-only Bradley.
+func refresh_tow_marks(marks: Dictionary, cmd=null):
+    fill_tow_countdowns(marks,cmd)
     for id in marks.keys():
+        if tow_countdowns.has(id):continue
         var mark = marks[id]
         if not mark is Array or mark.size() < 3 or not mark[0] is WeakRef:
             continue
