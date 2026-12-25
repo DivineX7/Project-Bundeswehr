@@ -1,6 +1,6 @@
 # Project Bundeswehr
 
-- Review the entire project for context at the start of every prompt. If `CreateProcessAsUserW failed: 1312` occurs, stop immediately and notify the user.
+- Review the entire project for context at the start of every prompt.
 - Communicate with the user in German. Write repository content, pull requests and issues in English. For questions and analysis, leave files unchanged.
 - The active faction is in `bw_fraktion/`. Keep gameplay changes and changes to other mods within the agreed scope. Implement new gameplay features for single-player and multiplayer, including both sides and both host and client roles.
 - For each new development task, check the working tree, branch and remote. Update `origin/main` and create a local branch from it. Continue existing tasks on their own branch. Preserve open work and use a separate worktree when needed.
