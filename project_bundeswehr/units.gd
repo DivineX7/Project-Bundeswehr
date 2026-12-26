@@ -301,10 +301,11 @@ func _entered(n):
         _fit.call_deferred(n)
 
 func _fit(n):
-    if not is_instance_valid(game) or game.cfg!=cfg or not is_instance_valid(n) or not n.is_inside_tree() or n.dead or not owns(n.team):
+    if not is_instance_valid(game) or game.cfg!=cfg or not is_instance_valid(n) or not n.is_inside_tree() or not owns(n.team):
         return
     var id=n.get_instance_id()
     if n is Vehicle:
+        if n.dead:return
         if n.kind==Vehicle.Kind.BRADLEY and (vehicle._rigs.has(id) or (wiesel and wiesel.classify(n))):return
         if fleet:fleet.fit(n)
         if n.kind==Vehicle.Kind.BRADLEY and n.get_script()==Vehicle and vehicle._wanted and not vehicle._rigs.has(id) and not n.has_meta(&"bw_unit_id"):
@@ -312,6 +313,11 @@ func _fit(n):
         return
     if not n is Soldier or not n.cls or not profiles.ROLES.has(n.cls.kind):
         return
+    if n.dead:
+        # A client can receive a casualty before its first live scan.
+        if not kits_by_id.has(id):uniform.keep_fallen(n,n.cls.kind)
+        return
+    if uniform.fallen.has(id):uniform.release_fallen(id)
     var old=kits_by_id.get(id)
     if old and old.kit!=n.cls:
         _release(id)
@@ -328,28 +334,27 @@ func _fit(n):
         uniform._fit_mg3(n,id)
     elif uniform.gunners.has(id):
         uniform._restore_mg3(id)
-    var body=n.get("_model")
-    if uniform.rigs.has(id):
-        var rig=uniform.rigs[id]
-        var gun_ok=not rifle or (is_instance_valid(rig.gun) and rig.gun.mesh==uniform.weapon)
-        if is_instance_valid(rig.model) and rig.model==body and rig.use_g36==rifle and gun_ok:
-            return
-        uniform._restore(id)
-    if is_instance_valid(body) and body.name in [&"mc_1",&"mc_2",&"mc_3",&"mc_4",&"mc_5",&"mc_crew",&"Swat"]:
-        uniform._fit(body,id,body.name!=&"Swat",rifle)
+    uniform.fit_body(n,id,rifle)
 
-func _release(id):
+func _release(id,keep_body=false):
     var r=kits_by_id[id]
     if is_instance_valid(r.body) and r.body.cls==r.kit:
         r.body.cls=r.base
-    if uniform.rigs.has(id): uniform._restore(id)
-    if uniform.gunners.has(id): uniform._restore_mg3(id)
+    if keep_body:
+        uniform.keep_fallen(r.body,r.kit.kind)
+    else:
+        if uniform.rigs.has(id): uniform._restore(id)
+        if uniform.gunners.has(id): uniform._restore_mg3(id)
     kits_by_id.erase(id)
 
 func _scan():
     for id in kits_by_id.keys():
         var s=kits_by_id[id].body
-        if not is_instance_valid(s) or s.dead or not s.is_inside_tree() or not owns(s.team) or not s.cls or s.cls!=kits_by_id[id].kit:
+        if not is_instance_valid(s) or not s.is_inside_tree() or not owns(s.team):
+            _release(id)
+        elif s.dead:
+            _release(id,true)
+        elif not s.cls or s.cls!=kits_by_id[id].kit:
             _release(id)
     for id in vehicle._rigs.keys():
         var r=vehicle._rigs[id]
@@ -363,10 +368,11 @@ func _scan():
     # Include individual Sandbox soldiers and replicas without squad metadata.
     var launchers={}
     for s in game.soldiers:
-        if not is_instance_valid(s) or s.dead or not s.cls or not owns(s.team) or not s.is_inside_tree():continue
+        if not is_instance_valid(s) or not s.cls or not owns(s.team) or not s.is_inside_tree():continue
         _fit(s)
-        if s.cls.kind==SoldierClass.Kind.ROCKET:
+        if not s.dead and s.cls.kind==SoldierClass.Kind.ROCKET:
             uniform._fit_pzf(s,launchers)
+    uniform.update_fallen(sides,launchers)
     uniform.release_unused_launchers(launchers)
     if jaeger:jaeger.artwork.fit_marksmen(self)
     uniform._ensure_audio()

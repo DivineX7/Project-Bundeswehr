@@ -60,17 +60,20 @@ class Lobby extends VBoxContainer:
     func stock_step(side):
         factions[side] = posmod(factions[side] + direction, 3)
 
-func check_lobby_arrows():
+static func multiplayer_script(split: bool):
     var path = ProjectSettings.globalize_path("res://../project_bundeswehr/multiplayer.gd")
     var source = FileAccess.get_file_as_string(path)
     source = source.replace("MatchConfig.Mode.RTS","1").replace("MatchConfig.Mode.SANDBOX","2")
     source = source.replace("Faction.Kind.BLUE","0").replace("Faction.Kind.REBELS","2")
-    source = source.replace("MpSplit.child","true").replace("NetLobby.i","null")
+    source = source.replace("MpSplit.child",str(split)).replace("NetLobby.i","null")
     source = source.replace("SandboxLobby.summary()", '""').replace("RtsLobby.armies(room)","room.factions")
     var script = GDScript.new()
     script.source_code = source.replace("StepWay.way","room.direction")
     assert(script.reload()==OK)
-    var mp = script.new()
+    return script
+
+func check_lobby_arrows():
+    var mp = multiplayer_script(true).new()
     var lobby = Lobby.new()
     mp.allowed = true
     mp.room = lobby
