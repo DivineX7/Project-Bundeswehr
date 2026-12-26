@@ -224,9 +224,9 @@ class Procurement extends RtsCommander:
     func _unit_allowed(t:int,trainer:int,unit:int) -> bool:
         return _listed(t,trainer,unit) and super._unit_allowed(t,trainer,unit)
 
-    func _order_unit(t:int,trainer:int,unit:int,hold:float) -> bool:
+    func _order_unit(t:int,trainer:int,unit:int,hold:float,shed:Node=null) -> bool:
         if not _listed(t,trainer,unit):return false
-        return super._order_unit(t,trainer,unit,hold)
+        return super._order_unit(t,trainer,unit,hold,shed)
 
 func install(game,teams,helper):
     sides=teams.duplicate()
