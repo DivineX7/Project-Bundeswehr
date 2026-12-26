@@ -102,6 +102,37 @@ func check_lobby_arrows():
                 assert(button.pressed.is_connected(lobby.stock_step.bind(side)))
     lobby.free()
 
+func check_ai_orders():
+    # Capture what the real faction filter forwards to Defilade's commander.
+    var path = ProjectSettings.globalize_path("res://../project_bundeswehr/catalog.gd")
+    var source = FileAccess.get_file_as_string(path)
+    var start = source.find("class Procurement extends RtsCommander:")
+    var end = source.find("\nfunc install(", start)
+    assert(start >= 0 and end > start)
+    var script = GDScript.new()
+    script.source_code = """
+class RtsCommander:
+    var orders = []
+    func _unit_tool(_trainer, unit): return unit
+    func _unit_allowed(_team, _trainer, _unit): return true
+    func _order_unit(team:int, trainer:int, unit:int, hold:float, shed:Node=null) -> bool:
+        orders.append([team, trainer, unit, hold, shed])
+        return true
+""" + source.substr(start, end-start)
+    assert(script.reload()==OK)
+    var commander = script.Procurement.new()
+    var barracks = Node.new()
+    for side in [0,1]:
+        commander.bw = {"sides":[side], "ai":[7]}
+        commander.orders.clear()
+        assert(commander._order_unit(side, 2, 7, 0.5, barracks))
+        assert(commander._order_unit(side, 2, 7, 1.0))
+        assert(not commander._order_unit(side, 2, 8, 0.0, barracks))
+        assert(commander._order_unit(1-side, 2, 8, 0.0, barracks))
+        assert(commander.orders == [[side, 2, 7, 0.5, barracks], [side, 2, 7, 1.0, null],
+            [1-side, 2, 8, 0.0, barracks]])
+    barracks.free()
+
 class Hull extends Node:
     var kind := 9
     var force := -1
@@ -142,6 +173,7 @@ func run():
     quit(1)
     check_upgrade()
     check_lobby_arrows()
+    check_ai_orders()
     var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/wiesel").simplify_path()
     var reg = load(folder.path_join("registry.gd")).new()
     var world = World.new()
