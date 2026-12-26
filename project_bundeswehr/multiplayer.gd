@@ -205,22 +205,27 @@ func _rename(item,prop,word="BUNDESWEHR"):
     item.set(prop,word)
     item.queue_redraw()
 
-func _army_pressed(side,b):
+func _army_pressed(side,b,stock):
     if not allowed or not is_instance_valid(room) or not room.in_lobby() or not room.i_am_owner():return
     if not room.rts() or not is_instance_valid(current_rows) or b.get_parent()!=current_rows:return
     var armies=RtsLobby.armies(room)
     if side>=armies.size():return
     var bit=1<<side
     var mask=_read(room.rts_data(KEY))
-    # BLUE -> RED -> REBELS -> BUNDESWEHR -> BLUE. The extra step uses
-    # a normal BLUE army and a separate, host-owned lobby setting.
+    # BUNDESWEHR sits between REBELS and BLUE in both directions. Only
+    # the step between BUNDESWEHR and BLUE leaves the native army unchanged.
+    var backwards=StepWay.way<0
     if armies[side]==Faction.Kind.BLUE and (mask & bit):
+        if backwards:stock.call()
         mask &= ~bit
-    elif armies[side]==Faction.Kind.REBELS:
-        RtsLobby.step_army(room,side)
+    elif armies[side]==Faction.Kind.BLUE and backwards:
+        mask |= bit
+    elif armies[side]==Faction.Kind.REBELS and not backwards:
+        stock.call()
         if RtsLobby.armies(room)[side]!=Faction.Kind.BLUE:return
         mask |= bit
     else:
+        stock.call()
         return
     room.set_rts_data(KEY,str(mask))
     room_mask=mask
@@ -287,11 +292,11 @@ func _refresh_rows():
             for panel in lobby_page._body.find_children("*","MarginContainer",true,false):
                 if panel.get("label")==b.text.to_upper() and panel.get("aside")=="BLUE":
                     _rename(panel,"aside")
-        if not mine or b.disabled or (not bw and armies[side]!=Faction.Kind.REBELS):continue
+        if not mine or b.disabled or armies[side] not in [Faction.Kind.BLUE,Faction.Kind.REBELS]:continue
         var callbacks=b.pressed.get_connections()
         if callbacks.size()!=1:continue
         var old=callbacks[0]
-        var action=_army_pressed.bind(side,b)
+        var action=_army_pressed.bind(side,b,old.callable)
         army_hooks.append([b,action,old.callable,old.flags])
         b.pressed.disconnect(old.callable)
         b.pressed.connect(action)
