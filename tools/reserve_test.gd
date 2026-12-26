@@ -46,8 +46,14 @@ func run():
     assert(not slots[0].visible)
     man.cls.kind = 5
     mod._fit_pzf(man,{})
+    man.dead = true
+    mod.keep_fallen(man,man.cls.kind)
+    active.clear()
+    mod.update_fallen([0],active)
+    mod.release_unused_launchers(active)
+    assert(mod.reserve_slots.size() == 3 and slots[1].layers == 0 and slots[1].get_child_count() == 1)
     mod._mod_unload()
-    assert(mod.reserve_slots.is_empty() and not mod.reserve_mesh and slots[1].layers == 5)
+    assert(mod.fallen.is_empty() and mod.reserve_slots.is_empty() and not mod.reserve_mesh and slots[1].layers == 5)
     mod.free()
     man.free()
     game.audio.free()

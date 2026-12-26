@@ -46,13 +46,14 @@ func fit_marksmen(session):
         for brain in sq.members:
             if not is_instance_valid(brain):continue
             var s=brain.body
-            if not s is Soldier or s.dead or not s.cls or s.team!=sq.team:continue
+            if not s is Soldier or not s.cls or s.team!=sq.team:continue
             if s.cls.kind==K.MARKSMAN:
                 var id=s.get_instance_id()
+                if s.dead and not u.fallen.has(id):continue
                 marksmen[id]=true
                 u._fit_sniper(s,id)
     for id in u.snipers.keys():
-        if not marksmen.has(id):u._restore_sniper(id)
+        if not marksmen.has(id) and not u.fallen.has(id):u._restore_sniper(id)
 
 # Use the game's transparent cutouts and the same uniform atlas as the other cards.
 func portrait(art,bar):

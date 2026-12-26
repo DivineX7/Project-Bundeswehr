@@ -5,6 +5,8 @@ class Man extends Node3D:
     var on_gun: Node
     var team := 0
     var dead := false
+    var downed := false
+    var net_puppet := false
     var cls := {"kind": 7}
     var _model := Node3D.new()
 
@@ -18,6 +20,14 @@ class TestAudio extends Node:
 class TestGame extends Node:
     var audio := TestAudio.new()
     var command
+    var cfg := {}
+    var soldiers := []
+    var vehicles := []
+    var squads := []
+class Peer extends RefCounted:
+    var host := true
+    func is_host(): return host
+    func is_client(): return not host
 class Command extends Node:
     var team := 0
     var _rts_sidebar = self
@@ -32,6 +42,7 @@ func get_game(): return game
 func load_audio(path): return AudioStreamWAV.load_from_file(mod_dir.path_join(path))
 
 func log_warn(note): push_error(note)
+func log_info(_note): pass
 func load_gltf(path):
     loads += 1
     var doc := GLTFDocument.new()
@@ -41,9 +52,13 @@ func load_gltf(path):
     return doc.generate_scene(state)
 
 func load_script(file):
-    assert(file in ["main.gd", "mg3_audio.gd", "cards.gd"])
+    assert(file in ["main.gd", "mg3_audio.gd", "cards.gd", "light_infantry.gd"])
     var code := FileAccess.get_file_as_string(mod_dir.path_join(file))
     var script := GDScript.new()
+    if file == "light_infantry.gd":
+        code = code.replace("SoldierClass.Kind", "{RIFLEMAN=7,LMG=10,ROCKET=5,MEDIC=3,MARKSMAN=11}")
+        code = code.replace("SoldierClass.make(K.MARKSMAN)", "{}").replace("s is Soldier", "s is Node3D")
+        code = code.replace("CommandLayer.Tool", "{RIFLEMAN=7,GUNNER=10,ROCKET=5,MEDIC=3,MARKSMAN=11}")
     code = code.replace("res://scripts/fx/gunfire.gd", "res://gunfire_stub.gd")
     code = code.replace("owner: Audio", "owner").replace("from: Soldier,", "from,").replace("Game.Sfx.SHOT", "0")
     code = code.replace("CommandLayer.Tool", "{MEDEVAC=0,SQ_RIFLES=1,SQ_MG=2,SQ_AT=3,SQ_RECON=4,SQ_SAPPERS=5,SQ_MANPADS=6,SQ_MORTARS=7,SQ_SNIPERS=8,SQ_ATGM=9,SQ_SUPPORT=10,SQ_SF=11,RIFLEMAN=12,MARKSMAN=13}")
@@ -79,6 +94,139 @@ func soldier():
     return s
 
 func _initialize(): call_deferred("run")
+
+# Run the faction's real spawn, release and scan methods without the vehicle
+# and HUD classes that only exist in Defilade.
+func infantry_session(unit):
+    var path = mod_dir.path_join("../../units.gd").simplify_path()
+    var source = FileAccess.get_file_as_string(path)
+    var start = source.find("func _entered(")
+    var end = source.find("func _physics_process(", start)
+    assert(start >= 0 and end > start)
+    var script = GDScript.new()
+    script.source_code = source.get_slice("const INFANTRY_LABELS", 0) + """
+class Vehicle extends Node:
+    enum Kind { BRADLEY }
+class SoldierClass:
+    enum Kind { RIFLEMAN=7, ROCKET=5 }
+class Profiles:
+    const ROLES = {7:{}, 10:{}, 5:{}, 11:{}}
+    func make_kit(base, _handheld):
+        var kit = base.duplicate()
+        kit.fitted = true
+        return kit
+var game
+var cfg
+var profiles = Profiles.new()
+var fleet
+var wiesel
+var jaeger
+""" + source.substr(start, end-start).replace("n is Soldier", "n is Node3D")
+    assert(script.reload() == OK)
+    var session = script.new()
+    session.game = game
+    session.cfg = game.cfg
+    session.vehicle = {"_rigs":{}}
+    session.uniform = unit
+    return session
+
+func check_casualties(unit, session, atlas):
+    # Pass a real faction offer between simulated host and client. Both native
+    # factions are BLUE, so a wrong mask would also dress the stock side.
+    var mp = preload("res://registry_test.gd").multiplayer_script(false).new()
+    mp.api = self
+    mp.allowed = true
+    mp.version = "test"
+    mp.net = Peer.new()
+    mp.original = func():return {"mode":game.cfg.mode}
+    for mode in [1,2]:
+        game.cfg.merge({"mode":mode,"infantry":false,"factions":[0,0]},true)
+        session.sandbox_mode = mode == 2
+        for selected in [[0],[1],[0,1]]:
+            if session.sandbox_mode or selected.size() == 1:
+                session.sides = selected
+                check_riflemen(unit,session,atlas,false)
+            var mask = (1 if 0 in selected else 0) | (2 if 1 in selected else 0)
+            mp.net.host = true
+            mp.direct = mask if mode == 1 else 0
+            mp.direct_sandbox = mask if mode == 2 else 0
+            session.sides = mp.teams(game)
+            assert(session.sides == selected)
+            check_riflemen(unit,session,atlas,false)
+            var offer = mp._describe()
+            mp.net.host = false
+            mp._receive(offer)
+            session.sides = mp.teams(game)
+            assert(session.sides == selected)
+            check_riflemen(unit,session,atlas,true)
+    # First seen dead, then removed from the scene while the node is pooled.
+    var late = soldier()
+    late.dead = true
+    late.net_puppet = true
+    var head = late._model.get_node("Soldier_head")
+    var old = head.get_active_material(0)
+    session._fit(late)
+    assert(head.get_active_material(0) != old and unit.fallen.size() == 1)
+    assert(unit.rifles.is_empty() and session.kits_by_id.is_empty() and not late.cls.has("fitted"))
+    root.remove_child(late)
+    session._scan()
+    assert(head.get_active_material(0) == old and unit.fallen.is_empty() and unit.rigs.is_empty())
+    root.add_child(late)
+    session._fit(late)
+    assert(unit.fallen.has(late.get_instance_id()))
+    late.free()
+    session._scan()
+    assert(unit.fallen.is_empty() and unit.rigs.is_empty())
+
+func check_riflemen(unit, session, atlas, replica):
+    for side in session.sides:
+        var s = soldier()
+        s.team = side
+        s.net_puppet = replica
+        s._model.name = "mc_4"
+        var id = s.get_instance_id()
+        var coat = s._model.get_node("Soldier_body")
+        coat.name = "Body"
+        var stock = StandardMaterial3D.new()
+        stock.albedo_texture = atlas
+        coat.set_surface_override_material(0, stock)
+        var gun = s._model.get_node("blue_ac_g0")
+        var original = gun.mesh
+        game.soldiers = [s]
+        session._scan()
+        var camo = coat.get_active_material(0)
+        assert(camo is ShaderMaterial and camo.shader == unit.west_shader)
+        assert(gun.mesh == unit.weapon and s.cls.has("fitted"))
+        s.downed = true
+        session._scan()
+        assert(unit.rifles.has(id) and unit.fallen.is_empty())
+        assert(unit._infantry_shot(s,Vector3.ZERO))
+        var voice = unit.rifles[id].voices.front()
+        s.dead = true
+        var body = s._model
+        if replica:s._model = null
+        for step in 3:
+            session._scan()
+            assert(coat.get_active_material(0) == camo and gun.mesh == unit.weapon)
+            assert(unit.fallen.has(id) and not session.kits_by_id.has(id) and not s.cls.has("fitted"))
+            assert(not unit.rifles.has(id) and not unit._infantry_shot(s,Vector3.ZERO))
+            game.soldiers.clear()
+        assert(voice.is_queued_for_deletion() and not voice.playing)
+        s._model = body
+        s.dead = false
+        s.downed = false
+        s.team = 1 - s.team
+        game.soldiers = [s]
+        session._scan()
+        assert(unit.fallen.is_empty())
+        if s.team in session.sides:
+            assert(unit.rifles.has(id) and gun.mesh == unit.weapon)
+        else:
+            assert(coat.get_active_material(0) == stock and gun.mesh == original)
+        game.soldiers.clear()
+        s.free()
+        session._scan()
+        assert(unit.rigs.is_empty() and session.kits_by_id.is_empty() and unit.rifles.is_empty())
 
 func check_card_images(unit):
     var fixtures = OS.get_environment("BW_CARD_FIXTURES")
@@ -228,6 +376,8 @@ func run():
     unit._restore(b.get_instance_id())
     var atlas := ImageTexture.new()
     atlas.resource_path = "res://Assets/West/west_mc_atlas.png"
+    var session = infantry_session(unit)
+    check_casualties(unit, session, atlas)
     for i in range(1,7):
         var west = soldier()
         west._model.name = "mc_crew" if i==6 else "mc_%d" % i
@@ -260,8 +410,17 @@ func run():
     assert(rifle.get_active_material(0).albedo_texture != null)
     assert((fitted * rifle.get_aabb()).size.z > 1.1)
     assert(rifle.transform == fitted and loads == before + 1)
-    unit._restore_sniper(sniper.get_instance_id())
+    # The marksman may already have disappeared from the squad on both peers.
+    session.jaeger = {"artwork":load_script("light_infantry.gd").new()}
+    sniper.dead = true
+    unit.keep_fallen(sniper,sniper.cls.kind)
+    session._scan()
+    assert(rifle.mesh == unit.g28 and rifle.transform == fitted)
+    root.remove_child(sniper)
+    session._scan()
+    assert(unit.snipers.is_empty() and unit.fallen.is_empty())
     assert(original == [rifle.mesh, rifle.transform, rifle.material_override, rifle.get_surface_override_material(0)])
+    session.jaeger = null
     var gunner = men[-2]
     gunner.cls.kind = 10
     var steel := MeshInstance3D.new()
@@ -309,7 +468,13 @@ func run():
         assert(state.voices.back().global_position == at)
         assert(state.voices.back().stream == unit.mg3_samples[i%unit.mg3_samples.size()])
         assert(state.voices.back().stream.get_length() > .1)
-    unit._restore_mg3(gunner.get_instance_id())
+    gunner.dead = true
+    unit.keep_fallen(gunner,gunner.cls.kind)
+    session._scan()
+    assert(steel.mesh == unit.mg3 and cover.layers == 0 and state.voices.is_empty())
+    assert(unit.gunners.is_empty() and game.audio.gunfire == original_mixer)
+    gunner.dead = false
+    session._scan()
     assert(cover.layers==5 and loads==before+2)
     assert(stock == [steel.mesh,steel.transform,steel.material_override,steel.get_surface_override_material(0)])
     gunner.cls.kind = 5
@@ -333,9 +498,14 @@ func run():
     assert(tube.mesh != originals[0] and head.mesh != originals[1])
     assert(head.transform == originals[2] and absf(head.get_aabb().end.z - .3486) < .001)
     head.show()
-    unit.release_unused_launchers({})
-    assert([tube.mesh, head.mesh, head.transform] == originals and unit.pzf_slots.is_empty())
+    gunner.dead = true
+    unit.keep_fallen(gunner,gunner.cls.kind)
+    session._scan()
+    assert(tube.mesh == unit.pzf_meshes[&"Launcher"] and head.mesh == unit.pzf_meshes[&"Rocket"])
     unit._mod_unload()
+    assert([tube.mesh, head.mesh, head.transform] == originals and unit.pzf_slots.is_empty())
+    assert(unit.fallen.is_empty())
+    session.free()
     assert(unit.pictures.is_empty() and not first._image.material)
     assert(unit.mg3_samples.is_empty() and game.audio.gunfire==original_mixer)
     cmd.free()

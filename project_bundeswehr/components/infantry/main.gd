@@ -4,6 +4,7 @@ extends Node
 var gun_pose := Transform3D(Basis(Vector3.UP, .24) * Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(.003, .071, .097))
 var api
 var rigs := {}
+var fallen := {}
 var failed := false
 var weapon: Mesh
 var g28: Mesh
@@ -499,14 +500,24 @@ func _fit_mg3(s, id):
     gunners[id].sequence = 0
     gunners[id].start = 0
     gunners[id].last_shot = -1
-    _ensure_audio()
+    if not s.dead:
+        _ensure_audio()
 
-func _restore_mg3(id):
-    var r = gunners[id]
-    gunners.erase(id)
+func _stop_shots(shooters: Dictionary, id):
+    var r = shooters.get(id)
+    if not r:
+        return null
+    shooters.erase(id)
     for voice in r.voices:
         voice.stop()
         voice.queue_free()
+    r.voices.clear()
+    return r
+
+func _restore_mg3(id):
+    _restore_mg3_model(_stop_shots(gunners, id))
+
+func _restore_mg3_model(r):
     for slot in r.hidden:
         if is_instance_valid(slot[0]) and slot[0].layers == 0:
             slot[0].layers = slot[1]
@@ -565,6 +576,17 @@ func _restore_sniper(id):
         r.gun.material_override = r.override
         r.gun.set_surface_override_material(0, r.surface)
 
+func fit_body(s, id, rifle: bool):
+    var body = s.get("_model")
+    if rigs.has(id):
+        var rig = rigs[id]
+        var gun_ok = not rifle or (is_instance_valid(rig.gun) and rig.gun.mesh == weapon)
+        if is_instance_valid(rig.model) and rig.model == body and rig.use_g36 == rifle and gun_ok:
+            return
+        _restore(id)
+    if is_instance_valid(body) and body.name in [&"mc_1",&"mc_2",&"mc_3",&"mc_4",&"mc_5",&"mc_crew",&"Swat"]:
+        _fit(body, id, body.name != &"Swat", rifle)
+
 func _fit(model, id, west: bool, use_g36: bool):
     var body = model.find_child("Body" if west else "Soldier_body", true, false) as MeshInstance3D
     if not body or not body.mesh or body.material_override or body.mesh.get_surface_count() < 1:
@@ -597,7 +619,7 @@ func _fit(model, id, west: bool, use_g36: bool):
     rigs[id] = rig
     if gun and use_g36:
         var soldier = instance_from_id(id)
-        if soldier is Soldier and soldier.cls and soldier.cls.kind==SoldierClass.Kind.RIFLEMAN:
+        if soldier is Soldier and not soldier.dead and soldier.cls and soldier.cls.kind==SoldierClass.Kind.RIFLEMAN:
             rifles[id] = {"gun":gun,"team":soldier.team,"voices":[],"sequence":0}
             _ensure_audio()
     for slot in clothes:
@@ -609,11 +631,7 @@ func _fit(model, id, west: bool, use_g36: bool):
 func _restore(id):
     var r = rigs[id]
     rigs.erase(id)
-    if rifles.has(id):
-        for voice in rifles[id].voices:
-            voice.stop()
-            voice.queue_free()
-        rifles.erase(id)
+    _stop_shots(rifles, id)
     if is_instance_valid(r.gun) and r.gun.mesh == weapon:
         r.gun.mesh = r.mesh
         r.gun.material_override = r.override
@@ -622,6 +640,53 @@ func _restore(id):
     for slot in r.clothes:
         if is_instance_valid(slot[0]) and slot[0].get_surface_override_material(0) == slot[2]:
             slot[0].set_surface_override_material(0, slot[1])
+
+# A dead Soldier can leave the roster while its original model is still on the
+# field. Keep only the visuals and their undo data until the body goes away.
+func keep_fallen(s, kind):
+    var id = s.get_instance_id()
+    var model = s.get("_model")
+    if fallen.has(id):
+        var saved = fallen[id]
+        if s.team == saved.team and (not is_instance_valid(model) or model == saved.model):
+            return
+        release_fallen(id)
+    if not rigs.has(id) or (is_instance_valid(model) and rigs[id].model != model):
+        fit_body(s, id, kind == SoldierClass.Kind.RIFLEMAN)
+    # The game can drop its live model reference before removing the mesh.
+    if rigs.has(id):
+        model = rigs[id].model
+    if not gunners.has(id) and handheld_mg(s):
+        _fit_mg3(s, id)
+    _stop_shots(rifles, id)
+    var mg = _stop_shots(gunners, id)
+    var launchers := {}
+    if kind == SoldierClass.Kind.ROCKET:
+        _fit_pzf(s, launchers)
+    fallen[id] = {"body":s, "team":s.team, "model":model, "mg":mg, "launchers":launchers}
+
+func update_fallen(sides: Array, launchers: Dictionary):
+    for id in fallen.keys():
+        var entry = fallen[id]
+        var s = entry.body
+        if not is_instance_valid(s) or not s.is_inside_tree() or not s.dead or s.team != entry.team or s.team not in sides:
+            release_fallen(id)
+            continue
+        var model = s.get("_model")
+        if not is_instance_valid(entry.model) or not s.is_ancestor_of(entry.model) or (is_instance_valid(model) and model != entry.model):
+            release_fallen(id)
+        elif not entry.launchers.is_empty():
+            launchers.merge(entry.launchers)
+
+func release_fallen(id):
+    var entry = fallen[id]
+    fallen.erase(id)
+    if rigs.has(id):_restore(id)
+    if entry.mg:_restore_mg3_model(entry.mg)
+    if snipers.has(id):_restore_sniper(id)
+    for key in entry.launchers:
+        if pzf_slots.has(key):_restore_pzf(key)
+        if reserve_slots.has(key):_restore_reserve(key)
 
 const T = CommandLayer.Tool
 const INFANTRY_CARDS := [
@@ -723,6 +788,8 @@ func _update_cards(grid):
 
 func restore_all():
     _restore_audio()
+    for id in fallen.keys():
+        release_fallen(id)
     _update_cards(null)
     card_material = null
     card_art = null
