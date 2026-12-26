@@ -5,12 +5,14 @@ class Loader extends RefCounted:
     var mods = {"bw_fraktion": {"status": "loaded"}}
     var starts := 0
     var warnings := 0
+    var errors := []
     func get_se(): return self
     func get_game(): return null
     func is_in_match(): return false
     func register_setting(_key, _setting): pass
     func log_info(_message): pass
     func log_warn(_message): warnings += 1
+    func log_error(message): errors.append(message)
     func notify(_text, _kind, _duration): pass
     func load_script(path):
         if path != "units.gd": return null
@@ -44,6 +46,169 @@ func check_upgrade():
     mod._mod_unload()
     assert(loader.mods_changed.get_connections().is_empty())
     mod.free()
+
+func _entry_script():
+    # DefiladeSE compiles each entry separately, without setting resource_path.
+    var entry = GDScript.new()
+    entry.source_code = """
+extends RefCounted
+class OtherCommand:
+    pass
+class Hooks:
+    class General:
+        pass
+"""
+    assert(entry.reload()==OK)
+    return entry
+
+func check_script_conflicts():
+    var path = ProjectSettings.globalize_path("res://../project_bundeswehr/script_conflicts.gd")
+    var reporter = GDScript.new()
+    reporter.source_code = FileAccess.get_file_as_string(path)
+    assert(reporter.reload()==OK)
+    var entry = _entry_script()
+    var mods = {
+        "unrelated": {"status":"loaded", "script":_entry_script(), "dir":"user://mods/demo"},
+        "disabled": {"status":"disabled", "script":entry},
+        "test_mod": {"status":"loaded", "script":entry, "dir":"user://mods/demo_plus",
+            "manifest":{"name":"Test Mod", "version":"1.2.3", "entry":"hooks.gd"}},
+    }
+    var classes = entry.get_script_constant_map()
+    var supply = GDScript.new()
+    supply.resource_path = "user://mods/demo_plus/units/supply.gd"
+    var conflicts = {
+        "game.command (CommandLayer)":classes.OtherCommand,
+        "game.supply (SupplyNet)":supply,
+        "game.rts_commander (RtsCommander)":classes.Hooks.get_script_constant_map().General,
+    }
+    var message = reporter.describe(conflicts, mods)
+    assert("game.command (CommandLayer) -> script=hooks.gd::OtherCommand" in message)
+    assert("game.supply (SupplyNet) -> script=units/supply.gd" in message)
+    assert("game.rts_commander (RtsCommander) -> script=hooks.gd::Hooks::General" in message)
+    assert(message.count("mod=Test Mod (test_mod v1.2.3)")==3)
+    assert("unrelated" not in message and "disabled" not in message)
+    assert("script=hooks.gd, mod=Test Mod" in reporter.describe({"test":entry},mods))
+    assert("mod=unknown" in reporter.describe({"test":_entry_script()},mods))
+    assert("script=missing, mod=unknown" in reporter.describe({"test":null},mods))
+    mods["second"] = mods.test_mod
+    assert("ambiguous" in reporter.describe({"test":classes.OtherCommand},mods))
+    check_catalog_bridge(reporter.new())
+
+func check_catalog_bridge(bridge):
+    # Mirror SE's in-memory entry and an on-disk native class. The test runner
+    # gives each invocation a private user:// directory.
+    var stock = FileAccess.open("user://stock.gd", FileAccess.WRITE)
+    stock.store_string("extends RefCounted\nfunc quote():return 7\n")
+    stock.close()
+    var entry = GDScript.new()
+    entry.source_code = """
+extends RefCounted
+class OtherCommand extends "user://stock.gd":
+    var calls := 0
+    func quote():
+        calls += 1
+        return super.quote() + 3
+class Occupied extends "user://stock.gd":
+    var bw
+"""
+    var file = FileAccess.open("user://entry.gd", FileAccess.WRITE)
+    file.store_string(entry.source_code)
+    file.close()
+    assert(entry.reload(false)==OK)
+    var catalog = GDScript.new()
+    catalog.source_code = """
+extends RefCounted
+const CommandLayer = preload("user://stock.gd")
+class Shop extends CommandLayer:
+    var bw
+    func quote():return super.quote() * 2
+"""
+    assert(catalog.reload(false)==OK)
+    var loader = Loader.new()
+    loader.mods = {"extra":{"status":"loaded","script":entry,"dir":"user://",
+        "manifest":{"name":"Extra","entry":"entry.gd","version":"1"}}}
+    var scripts = entry.get_script_constant_map()
+    var slot = "game.command (CommandLayer)"
+    var spec = {"script":scripts.OtherCommand,"hook":"Shop","name":"CommandLayer","base":load("user://stock.gd")}
+    var result = bridge.compose(catalog,{slot:spec},loader)
+    assert(result and loader.errors.is_empty())
+    var hook = result.get_script_constant_map().Shop
+    assert(hook.get_base_script()==scripts.OtherCommand)
+    var command = hook.new()
+    assert(command.quote()==20 and command.calls==1)
+    assert(entry.resource_path.is_empty())
+    assert(bridge.compose(catalog,{slot:spec.duplicate()},loader)==result)
+    assert("entry.gd::OtherCommand" in bridge.details)
+    loader.mods.extra.status="disabled"
+    assert(not bridge.compose(catalog,{slot:spec},loader))
+    assert("mod=unknown" in loader.errors.back())
+    loader.mods.extra.status="loaded"
+    # Refuse a conflicting field, an unrelated base or an unknown script.
+    for bad in [scripts.Occupied,entry,_entry_script().get_script_constant_map().OtherCommand]:
+        var invalid = spec.duplicate()
+        invalid.script = bad
+        assert(not bridge.compose(catalog,{slot:invalid},loader))
+        assert(slot in loader.errors.back())
+    assert(loader.errors.size()==4 and entry.resource_path.is_empty())
+    assert(scripts.OtherCommand.new().quote()==10)
+
+class CatalogAdapter:
+    var swaps := 0
+    func swap(obj,base,replacement):
+        assert(obj.get_script()==base or obj.get_script().get_base_script()==base)
+        obj.set_script(replacement)
+        swaps += 1
+
+func check_catalog_install():
+    # Compile the actual install/restore path with stand-ins for game globals.
+    var path = ProjectSettings.globalize_path("res://../project_bundeswehr/catalog.gd")
+    var source = FileAccess.get_file_as_string(path)
+    var script = GDScript.new()
+    script.source_code = """
+extends RefCounted
+class SupplyNet:
+    pass
+class CommandLayer:
+    var _rts_sidebar
+class RtsCommander:
+    pass
+class Prices extends SupplyNet:
+    var bw
+class Shop extends CommandLayer:
+    var bw
+class Procurement extends RtsCommander:
+    var bw
+class OtherCommand extends CommandLayer:
+    pass
+var sides
+var barracks_cards = {}
+var shared_tools = {}
+var supply
+var commands
+var commander
+var adapter
+var custom_command
+var custom_commander
+func bind_sidebar(_bar):pass
+""" + source.substr(source.find("static func overrides("))
+    assert(script.reload(false)==OK)
+    var types = script.get_script_constant_map()
+    var game = {"supply":types.SupplyNet.new(),"command":types.CommandLayer.new(),"rts_commander":null}
+    for sides in [[0],[1],[0,1]]:
+        var catalog = script.new()
+        var adapter = CatalogAdapter.new()
+        assert(script.overrides(game).is_empty())
+        assert(catalog.install(game,sides,adapter))
+        assert(game.supply.bw==catalog and game.command.bw==catalog and catalog.sides==sides)
+        catalog.restore()
+        assert(script.overrides(game).is_empty())
+        game.rts_commander=types.RtsCommander.new()
+    var adapter = CatalogAdapter.new()
+    game.command = types.OtherCommand.new()
+    var changes = script.overrides(game)
+    assert(changes.size()==1 and changes["game.command (CommandLayer)"].script==types.OtherCommand)
+    assert(not script.new().install(game,[0],adapter) and adapter.swaps==0)
+    assert(game.command.get_script()==types.OtherCommand)
 
 class Lobby extends VBoxContainer:
     var _match_rows = self
@@ -141,6 +306,8 @@ func _initialize():
 func run():
     quit(1)
     check_upgrade()
+    check_script_conflicts()
+    check_catalog_install()
     check_lobby_arrows()
     var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/wiesel").simplify_path()
     var reg = load(folder.path_join("registry.gd")).new()

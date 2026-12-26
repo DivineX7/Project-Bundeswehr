@@ -279,6 +279,15 @@ func start(a,g,side,selected: Array = []):
             if sandbox_groups:sandbox_groups.install(self,plan.get("groups",{}))
         api.log_info("Sandbox · Bundeswehr active on sides %s." % str(sides))
         return true
+    var overrides = orders.overrides(g)
+    if not overrides.is_empty():
+        var owner_mod = get_parent()
+        if not owner_mod.catalog_bridge:
+            var bridge = api.load_script("script_conflicts.gd")
+            if not bridge:return false
+            owner_mod.catalog_bridge = bridge.new()
+        orders = owner_mod.catalog_bridge.compose(orders, overrides, api)
+        if not orders:return false
     catalog=orders.new()
     infantry_notes=registry.notes()
     catalog.notes=infantry_notes.duplicate()
@@ -291,8 +300,10 @@ func start(a,g,side,selected: Array = []):
     catalog.wiesel=wiesel
     catalog.barracks_cards=barracks_cards
     if not catalog.install(g,sides,data):
-        api.log_error("Incompatible purchase or AI logic. The Bundeswehr is disabled for this match.")
+        api.log_error("RTS scripts changed during installation. The Bundeswehr is disabled for this match.")
         return false
+    if not overrides.is_empty():
+        api.log_info("RTS compatibility active. " + get_parent().catalog_bridge.details)
     api.log_info("Bundeswehr infantry and vehicles active on sides %s." % str(sides))
     return true
 
