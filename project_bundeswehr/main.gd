@@ -303,7 +303,6 @@ func _process(delta):
     if mp:
         mp.bind_game(g)
         mp.allowed=not _conflict()
-    var online=api.is_online_mp()
     if reloaded_cards and (active or not api.is_in_match() or reloaded_cards.cfg!=g.cfg or g.match_over or _conflict()):
         _release_cards()
     if not api.is_in_match():
@@ -312,6 +311,7 @@ func _process(delta):
         if mp:mp.menu_tick(g)
         if sandbox:sandbox.menu_tick(g, not _conflict(), mp)
         return
+    var online=api.is_online_mp() or (mp and mp.is_lobby_host())
     if active and (current_cfg!=g.cfg or g.match_over or _conflict() or mp_active!=online):
         _stop()
     var session=active if active else reloaded_cards
@@ -323,7 +323,7 @@ func _process(delta):
     if g.cfg and g.cfg.mode==MatchConfig.Mode.SANDBOX:
         pending=-1
         if not sandbox:return
-        if api.is_online_mp() or _conflict() or g.match_over:
+        if _conflict() or g.match_over:
             sandbox.end_match()
             return
         if not active and sandbox.pending.size()>0 and g.get("sandbox")!=null:
@@ -342,7 +342,7 @@ func _process(delta):
     if pending>=0 and not active and g.cfg and g.command and g.supply:
         var team=pending
         pending=-1
-        if g.cfg.mode!=MatchConfig.Mode.RTS or g.cfg.infantry or g.match_over or api.is_online_mp() or _conflict() or Game.faction_of(team)!=Faction.Kind.BLUE:
+        if g.cfg.mode!=MatchConfig.Mode.RTS or g.cfg.infantry or g.match_over or _conflict() or Game.faction_of(team)!=Faction.Kind.BLUE:
             return
         current_cfg=g.cfg
         active=session_script.new()

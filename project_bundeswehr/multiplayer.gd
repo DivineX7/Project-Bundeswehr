@@ -144,6 +144,13 @@ func _fingerprint():
     api.log_info("MP · Checking Bundeswehr version %s." % version)
     return fp
 
+# After a split match the owner's NetSession can retain the loopback address.
+# SE then reports SoloSplit even when this window is hosting the next match.
+func is_lobby_host():
+    return (is_instance_valid(net) and net.is_host()
+        and is_instance_valid(room) and room.in_lobby() and room.i_am_owner()
+        and (room.rts() or room.sandbox()))
+
 func _host_mask(cfg):
     if MpSplit.child:return inherited
     if is_instance_valid(room) and room.in_lobby():return room_mask

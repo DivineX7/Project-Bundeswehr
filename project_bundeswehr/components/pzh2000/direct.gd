@@ -28,10 +28,10 @@ func setup(service,adapter,idle,deployed):
 
 # Fleet validates Bundeswehr ownership. The host simulates all selected
 # sides, including the opponent and teams controlled by remote players.
-func controls(v) -> bool:
+func controls(v, networked: bool) -> bool:
     if v.net_puppet:
         return false
-    if not api.is_online_mp():
+    if not networked:
         return v.team==api.get_player_team()
     if not is_instance_valid(v.game.net_game):
         return false

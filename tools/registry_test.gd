@@ -7,9 +7,12 @@ class Loader extends RefCounted:
     var warnings := 0
     var errors := []
     var game
+    var playing := false
+    var online := false
     func get_se(): return self
     func get_game(): return game
-    func is_in_match(): return false
+    func is_in_match(): return playing
+    func is_online_mp(): return online
     func register_setting(_key, _setting): pass
     func log_info(_message): pass
     func log_warn(_message): warnings += 1
@@ -279,6 +282,10 @@ class TestNetGame extends Node:
     var net_game = self
     var describe_match = _describe
     var fingerprint = _fingerprint
+    var host := false
+    var client := false
+    func is_host(): return host
+    func is_client(): return client
     func _describe(): return {}
     func _fingerprint(): return {"map":81752}
 
@@ -412,13 +419,18 @@ func check_skirmish_selection():
     menu.free()
 
 class Lobby extends VBoxContainer:
+    signal rebuilt
+    var _lobby_page = self
+    var lobby = self
     var _match_rows = self
     var _body = self
     var factions = [0, 0]
     var direction = 1
     var mask = 0
-    func in_lobby(): return true
-    func i_am_owner(): return true
+    var joined := true
+    var mine := true
+    func in_lobby(): return joined
+    func i_am_owner(): return mine
     func rts(): return true
     func sandbox(): return false
     func rts_data(_key): return str(mask)
@@ -469,6 +481,86 @@ func check_lobby_arrows():
                 assert(lobby.factions[side]==(0 if index==3 else index))
                 mp._clear_rows()
                 assert(button.pressed.is_connected(lobby.stock_step.bind(side)))
+    lobby.free()
+
+class LobbyMatch extends Node:
+    var net_game = self
+    var tester_menu
+    var cfg = {"mode":1, "infantry":false, "factions":[0,0]}
+    var command = true
+    var supply = true
+    var match_over = false
+
+class MatchSession extends Node:
+    var sides
+    var wiesel
+    func start(_api, _game, _team, selected):
+        sides = selected
+        return true
+    func tick(_delta): pass
+    func stop(): queue_free()
+
+func check_lobby_rematch():
+    var mod = faction_script().new()
+    var api = Loader.new()
+    var lobby = Lobby.new()
+    var parent = LobbyMatch.new()
+    var net = TestNetGame.new()
+    net.name = "NetSession"
+    parent.add_child(net)
+    root.add_child(lobby)
+    parent.tester_menu = lobby
+    api.game = parent
+    mod.api = api
+    mod.session_script = MatchSession
+    mod.mp = multiplayer_script(false).new()
+    mod.mp.api = api
+    mod.mp.version = "test"
+    lobby.mask = 1
+    mod._process(0)
+    # The owner's window joins the split server as a client first.
+    net.client = true
+    api.online = true
+    api.playing = true
+    net.match_offered.emit({mod.mp.KEY:1, mod.mp.VERSION_KEY:"test"})
+    mod._process(0)
+    assert(mod.mp_active and mod.active.sides==[0])
+    net.match_ended.emit("end")
+    net.closed.emit("return")
+    net.client = false
+    api.playing = false
+    api.online = false
+    mod._process(0)
+    assert(not mod.active and mod.mp.offered==0)
+    # The same lobby now hosts in-process. SE still sees the old loopback.
+    net.host = true
+    for mask in [1,0,2,3]:
+        lobby.mask = mask
+        mod._process(0)
+        api.playing = true
+        mod._process(0)
+        mod._process(0)
+        assert(mod.mp_active==(mask!=0))
+        if mask:assert(mod.active.sides==[[],[0],[1],[0,1]][mask])
+        api.playing = false
+        mod._process(0)
+        assert(not mod.active)
+    # A cached lobby choice alone must never activate a solo session or guest.
+    api.playing = true
+    lobby.mine = false
+    mod._process(0)
+    assert(not mod.active)
+    lobby.mine = true
+    net.host = false
+    mod._process(0)
+    assert(not mod.active)
+    net.host = true
+    lobby.joined = false
+    mod._process(0)
+    assert(not mod.active)
+    mod._stop_runtime()
+    mod.free()
+    parent.free()
     lobby.free()
 
 func check_ai_orders():
@@ -551,6 +643,7 @@ func run():
     check_fingerprint_chain(multiplayer_script(false).new())
     check_skirmish_selection()
     check_lobby_arrows()
+    check_lobby_rematch()
     check_ai_orders()
     var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/wiesel").simplify_path()
     var reg = load(folder.path_join("registry.gd")).new()
