@@ -86,6 +86,15 @@ class Wiesel extends Vehicle:
 # Bradley counts an empty cannon belt as 60% missing even with all four
 # missiles on board. Keep the native 10% resupply charge per spent missile.
 class MissileStore extends "res://scripts/vehicles/hull_ammo.gd":
+    # Native resupply fills the Bradley cannon belt directly, bypassing refill().
+    func _load(delta: float) -> void:
+        super._load(delta)
+        veh._mg_belt = 0
+
+    # Attack orders and network snapshots must only count usable missiles.
+    func dry() -> bool:
+        return tows <= 0
+
     func main_frac() -> float:
         return float(tows) / maxi(1, tows_max)
 
