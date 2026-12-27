@@ -44,6 +44,12 @@ The original component credits list **Bundeswehr-Prototyp / 42manako**. All thre
 
 The original GLB is unchanged. The mod sets orientation, pivots, grouping and animation at runtime. Both the purchase image and the raised-barrel silhouette are renders of this model.
 
+### Puma S1
+
+[Puma IFV – Bundeswehr (WARNO mod)](https://sketchfab.com/3d-models/puma-ifv-bundeswehr-warno-mod-2af383baac564315951f385cec6b6e5f) by rran81. The user-supplied GLB identifies the Sketchfab Standard license in its metadata.
+
+The local adaptation separates the running gear, turret, gun, launcher and rear ramp. It also adds the MG4 muzzle, tube caps, interior details, two reduced meshes and a wreck. The card and unit marker are renders of this model. Check the original asset terms before distribution.
+
 ### Wiesel 1 MK20
 
 [Wiesel 1 20mm](https://sketchfab.com/3d-models/wiesel-1-20mm-192b4709ba7e4491b97c96b68f3af5ae) by [42manako](https://sketchfab.com/42manako), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
@@ -112,6 +118,7 @@ The mod revises the tube, rounded head, rings, markings, vertex colors and align
 
 ## Audio
 
+- **Puma S1** · Engine start, idle, drive, tracks, turret, ramp, eight MG4 takes, damage, fire and footsteps were designed for the standalone preview with Sound. Defilade provides the cannon report and Bradley launch and flight audio at runtime.
 - **Marder engine, tracks and ramp** · [Christoph Koppers, German 10. Panzer Division load tracked Marder Infantry Fighting Vehicles, Grafenwöhr, 21 February 2017, DVIDS 510815](https://www.dvidshub.net/video/510815/german-10-panzer-division-load-tracked-marder-infantry-fighting-vehicles). Filtered loops have crossfaded ends. Idle is derived from a quieter passage. The exact vehicle variant is unspecified. The ramp uses metal sounds from the same recording with added synthetic hydraulics and resonance.
 - **Marder 20 mm cannon** · [SSG Jeff Daniel, DVIDS 959965](https://www.dvidshub.net/video/959965/b-roll-tunisian-armed-forces-demonstrate-20mm-cannon-african-lion-2025). The five edited shots approximate the cannon using a Zastava M55 recording.
 - **MG3** · [Matthias Fruth, MG3 and M240B weapons qualification, DVIDS 659199](https://www.dvidshub.net/video/659199/m240b-machine-gun-and-german-mg-3-machine-gun-weapons-qualification). The Marder uses eight edited samples. The infantry set removes the second impulse from takes 2 through 8. The Leopard uses the infantry set for its coaxial gun.

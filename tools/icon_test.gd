@@ -2,7 +2,8 @@ extends SceneTree
 
 const ART = [
     "marder/Marder-Icon.png", "pzh2000/PzH2000-Mark.png",
-    "wiesel/MK20.png", "wiesel/TOW.png", "wiesel/MK20-Mark.png", "wiesel/TOW-Mark.png"
+    "wiesel/MK20.png", "wiesel/TOW.png", "wiesel/MK20-Mark.png", "wiesel/TOW-Mark.png",
+    "puma/Puma.png", "puma/Puma-Mark.png"
 ]
 
 class TestPanel extends Control:

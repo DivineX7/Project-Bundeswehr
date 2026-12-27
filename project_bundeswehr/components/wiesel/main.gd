@@ -13,6 +13,7 @@ var buttons := {}
 var cooldown := 0.0
 var link
 var plan := {}
+var puma
 
 func setup(owner, display_only=false):
     session=owner
@@ -22,16 +23,26 @@ func setup(owner, display_only=false):
     var model=api.load_script("chassis.gd")
     if not catalog or not adapter or not model:return false
     registry=catalog.new()
-    for variant in ["mk20","tow"]:
+    for variant in ["mk20","tow","puma"]:
         var entry=api.load_script(variant+".gd")
         if not entry:return false
-        var chassis=model.new()
-        chassis.setup(api,owner.data,variant=="tow")
+        var assets=api
+        var chassis
+        if variant=="puma":
+            assets=owner.service("puma")
+            var script=assets.load_script("main.gd")
+            if not script:return false
+            puma=script.new()
+            puma.setup(assets,self)
+            chassis=puma
+        else:
+            chassis=model.new()
+            chassis.setup(api,owner.data,variant=="tow")
         var spec=entry.new().definition(chassis)
         models[spec.id]=chassis
         if not registry.register_vehicle(spec) or (not display_only and not chassis.prepare()):return false
-        icons[spec.id]=api.load_texture(spec.icon)
-        marks[spec.id]=api.load_texture(spec.icon.get_basename()+"-Mark.png")
+        icons[spec.id]=assets.load_texture(spec.icon)
+        marks[spec.id]=assets.load_texture(spec.icon.get_basename()+"-Mark.png")
         if not icons[spec.id] or not marks[spec.id]:return false
     if display_only:return true
     rules=adapter.new()
@@ -46,8 +57,9 @@ func setup(owner, display_only=false):
             var root=owner.get_parent()
             var counts=root.mp.sandbox_counts() if link else root.sandbox.counts
             for side in owner.sides:
-                var row=counts.get(str(side),[0,0,0])
-                if row[1]+row[2]>0:plan[side]=row.duplicate()
+                var row=counts.get(str(side),[])
+                if row.size()>1 and row.slice(1).any(func(n):return n>0):
+                    plan[side]=row.duplicate()
     return true
 
 func client():
@@ -63,10 +75,10 @@ func classify(v):
         return selected!="" and registry.configure(selected,v)
     if not plan.has(v.team):return false
     var row=plan[v.team]
-    for i in 3:
+    for i in row.size():
         if row[i]<=0:continue
         row[i]-=1
-        if row[0]+row[1]+row[2]==0:plan.erase(v.team)
+        if not row.any(func(n):return n>0):plan.erase(v.team)
         if i==0:return false
         return registry.configure(registry.definitions.keys()[i-1],v)
     return false
@@ -100,7 +112,7 @@ func produce(site,unit):
     if client():return true
     if not registry.deliver(id,session.game,site):
         rules.refund(session.game.supply,site.team,site.last_force,site.last_paid)
-        api.log_error("Wiesel delivery failed: "+id)
+        api.log_error("Vehicle delivery failed: "+id)
     rules.invalidate(site.team)
     cooldown=0
     return true
@@ -108,6 +120,7 @@ func produce(site,unit):
 func tick(delta):
     var game=session.game
     if link:link.tick()
+    if puma:puma.tick(delta)
     # Defilade can rebuild the selected Bradley card on any frame. Correct
     # its weapon rows before layout is drawn, even while the shop is idle.
     _refresh_dossier(game.get("command"))
@@ -270,6 +283,9 @@ func _refresh_dossier(cmd):
     if card.vm.has("id") and card.vm.id != v.get_instance_id():
         return
     var spec = registry.definitions[id]
+    if id=="bw_puma_s1":
+        puma.dossier(v,card,spec,icons.get(id))
+        return
     # A replica can be identified before its ammunition snapshot is available.
     var arms = [_weapon_row(v, models[id].missile)] if v.hull_ammo else []
     if card.vm.get("name") == spec.title and card.vm.get("photo") == icons.get(id) and card.vm.get("arms") == arms and card.vm.get("notes") == spec.note:

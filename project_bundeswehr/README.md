@@ -35,6 +35,28 @@ Tracked infantry fighting vehicle equipped with an autocannon, coaxial machine g
 
 ---
 
+### Puma S1
+
+<img src="components/puma/Puma.png" alt="Puma S1 with MK30, MG4 and twin MELLS launcher" width="400">
+
+The Puma has its own factory order and sandbox tile. Its three crew members are included in the purchase. Six additional soldiers can board through the rear ramp. There are no roof seats.
+
+| Specification | Value |
+|---|---:|
+| Base cost | 950 |
+| Hit points | 500 |
+| Maximum speed | 4.25 |
+| Crew | 3 |
+| Internal passengers | 6 |
+
+| Weapon | Ready | Reserve |
+|---|---:|---:|
+| MK30 30 mm autocannon | 30 | 330 |
+| MG4 coaxial machine gun | 200 | 1,800 |
+| MELLS guided missiles | 2 | 0 |
+
+The MK30 fires a single ammunition type. The MG4 shares the turret's infantry target. The two launcher tubes fire separately. Damage produces scorch marks, smoke and fire. The destroyed vehicle uses a separate wreck mesh. There is no automatic smoke launcher.
+
 ### Wiesel 1 MK20
 
 <img src="components/wiesel/MK20.png" alt="Wiesel 1 MK20 with a 20 mm autocannon" width="400">

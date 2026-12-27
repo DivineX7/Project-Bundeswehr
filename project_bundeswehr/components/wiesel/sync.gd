@@ -7,9 +7,8 @@ const STATE=118
 const TAG=0x42575733
 const MK20_AMMO=0x4D4B3230
 const AMMO_BYTES=8
-const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow"]
-# The order channel also accepts additional barracks cards. Vehicle
-# snapshots continue to use only the two original variant indices.
+const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow","bw_puma_s1"]
+# The first two vehicle indices are stable. Barracks cards share ORDER.
 var PURCHASES=VARIANTS.duplicate()
 var units
 var ng
@@ -188,6 +187,9 @@ func tick():
 func _state(peer,b):
     if peer!=1 or not net.is_client() or b.get_available_bytes()<6:return
     var tag=b.get_u32()
+    if tag==0x50554D41:
+        if units.puma and units.puma.sync:units.puma.sync.receive(b)
+        return
     if tag==MK20_AMMO:
         _receive_ammo(b)
         return

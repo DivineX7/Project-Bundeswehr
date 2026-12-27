@@ -39,11 +39,12 @@ LOCAL = {
     "icon_test": ("ICON_TEST_DONE failures=0", ""),
 }
 
-# Both variants use the local registry, HUD and network checks.
+# All custom IFVs share registry, HUD and network checks.
 WIESEL_CHECKS = ("registry_test", "wiesel_hud_test", "wiesel_network_test")
 VEHICLES = {
     "bw_wiesel_mk20": WIESEL_CHECKS,
     "bw_wiesel_tow": WIESEL_CHECKS,
+    "bw_puma_s1": WIESEL_CHECKS + ("icon_test",),
 }
 results = {}
 
