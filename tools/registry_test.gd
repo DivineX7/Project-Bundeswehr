@@ -20,7 +20,7 @@ class Loader extends RefCounted:
         starts += 1
         return GDScript.new()
 
-func check_upgrade():
+static func faction_script():
     # Stand in for game globals that are absent from this headless project.
     var path = ProjectSettings.globalize_path("res://../project_bundeswehr/main.gd")
     var source = FileAccess.get_file_as_string(path)
@@ -29,7 +29,10 @@ func check_upgrade():
     var entry = GDScript.new()
     entry.source_code = source.replace("UnitWord.marks","null")
     assert(entry.reload()==OK)
-    var mod = entry.new()
+    return entry
+
+func check_upgrade():
+    var mod = faction_script().new()
     var loader = Loader.new()
     mod._mod_init(loader)
     loader.mods_changed.emit()
@@ -299,6 +302,115 @@ func check_fingerprint_chain(mp):
     assert(game.describe_match==game._describe)
     parent.free()
 
+class SideMark extends Control:
+    var on := false
+    var colour: Color
+
+class SkirmishMenu extends VBoxContainer:
+    signal play_pressed(map)
+    var tester_menu = self
+    var _single_page = VBoxContainer.new()
+    var _side_page = VBoxContainer.new()
+    var _side_buttons = []
+    var _side_marks = [SideMark.new()]
+    var enemy = Button.new()
+    var faction_idx = 0
+    var enemy_idx = 0
+    var _net_role = false
+    var _on_net = false
+    var _on_host = false
+    var _on_join = false
+    var _on_lobby = false
+    var host = false
+    var infantry = false
+    var three_sides = false
+    var spectate = false
+
+    func _init():
+        add_child(_single_page)
+        _single_page.hide()
+        add_child(_side_page)
+        for word in ["BLUFOR","REDFOR","REBELS"]:
+            var row = HBoxContainer.new()
+            var button = Button.new()
+            button.text = word
+            button.pressed.connect(_pick.bind(_side_buttons.size()))
+            _side_page.add_child(row)
+            row.add_child(button)
+            _side_buttons.append(button)
+        _side_buttons[0].add_child(_side_marks[0])
+        enemy.add_child(Label.new())
+        enemy.pressed.connect(_cycle_enemy)
+        _side_page.add_child(enemy)
+
+    func _pick(index):
+        faction_idx = index
+        _mark_side()
+
+    func _mark_side(): _side_marks[0].on = faction_idx == 0
+    func _cycle_enemy(): enemy_idx = (enemy_idx + 1) % 3
+    func is_host(): return host
+
+func check_skirmish_selection():
+    var mod = faction_script().new()
+    mod.api = Loader.new()
+    mod.api.mods.clear()
+    var menu = SkirmishMenu.new()
+    root.add_child(menu)
+    mod._update_menu(menu)
+    mod._mode(true)
+    mod._update_menu(menu)
+    for side in [0,1]:
+        if side == 0:
+            mod.option.pressed.emit()
+        else:
+            menu._side_buttons[1].pressed.emit()
+            menu.enemy.pressed.emit()
+        # Seats and the map list hide the side page and redraw native BLUE.
+        for visit in 2:
+            menu._side_page.hide()
+            mod._update_menu(menu)
+            assert(not mod.side_row.visible)
+            menu._mark_side()
+            menu._side_page.show()
+            mod._update_menu(menu)
+            assert(mod.selected == (side == 0) and mod.enemy_bw == (side == 1))
+            assert(mod.option.get_node("Mark").on == (side == 0) and not menu._side_marks[0].on)
+            assert((mod.enemy_word.text == "BUNDESWEHR") == (side == 1))
+        menu.play_pressed.emit(0)
+        assert(mod.pending == side)
+        if side == 0:
+            menu._side_buttons[0].pressed.emit()
+            menu.play_pressed.emit(0)
+            assert(menu._side_marks[0].on and not mod.selected and mod.pending == -1)
+    menu._side_page.hide()
+    mod._update_menu(menu)
+    menu._single_page.show()
+    mod._update_menu(menu)
+    assert(not mod.enemy_bw)
+
+    # A direct host restores the saved mask. A client cannot select either side.
+    menu._single_page.hide()
+    menu._side_page.show()
+    menu.faction_idx = 0
+    menu._net_role = true
+    menu.host = true
+    mod.mp = {"net": menu, "direct": 3}
+    mod._update_menu(menu)
+    assert(mod.selected and mod.enemy_bw)
+    menu._side_page.hide()
+    mod._update_menu(menu)
+    mod.mp.direct = 2
+    menu._side_page.show()
+    mod._update_menu(menu)
+    assert(not mod.selected and mod.enemy_bw)
+    menu.host = false
+    mod._update_menu(menu)
+    assert(not mod.side_row.visible and not mod.enemy_bw)
+    mod._remove_menu()
+    mod.free()
+    menu.free()
+
 class Lobby extends VBoxContainer:
     var _match_rows = self
     var _body = self
@@ -437,6 +549,7 @@ func run():
     check_script_conflicts()
     check_catalog_install()
     check_fingerprint_chain(multiplayer_script(false).new())
+    check_skirmish_selection()
     check_lobby_arrows()
     check_ai_orders()
     var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/wiesel").simplify_path()
