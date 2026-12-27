@@ -46,7 +46,7 @@ func setup(owner, display_only=false):
         if not icons[spec.id] or not marks[spec.id]:return false
     if display_only:return true
     rules=adapter.new()
-    if owner.api.is_online_mp():
+    if owner.networked:
         var sync=api.load_script("sync.gd")
         if not sync:return false
         link=sync.new()

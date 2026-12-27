@@ -10,6 +10,7 @@ const TRAVERSE_RATE := 45.0 * PI / 180.0
 const ELEVATION_RATE := 22.0 * PI / 180.0
 const RAMP_TIME := 0.25
 var api
+var networked := false
 var template: Node3D
 var rigs := {}
 var artillery_range
@@ -344,7 +345,7 @@ func _valid(r: Dictionary) -> bool:
     return is_instance_valid(r.v) and r.v.is_inside_tree() and not r.v.dead and is_instance_valid(r.body) and is_instance_valid(r.old_tip) and is_instance_valid(r.old_rear) and is_instance_valid(r.v.launcher) and r.v.launcher.get("rig")==r.rig
 
 func step(r,dt):
-    var direct: bool = r.has("direct") and r.direct.controls(r.v)
+    var direct: bool = r.has("direct") and r.direct.controls(r.v,networked)
     if not r.v.net_puppet:
         _drive(r,dt)
     if direct:

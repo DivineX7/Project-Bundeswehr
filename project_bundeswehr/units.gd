@@ -6,6 +6,7 @@ var api
 var team := -1
 var sides := []
 var sandbox_mode := false
+var networked := false
 
 func owns(side: int) -> bool:
     return side in sides
@@ -184,6 +185,7 @@ func service(folder):
 func start(a,g,side,selected: Array = []):
     sides=selected.duplicate() if not selected.is_empty() else [side]
     sandbox_mode=g.cfg.mode==MatchConfig.Mode.SANDBOX
+    networked=get_parent().mp_active
     api=a
     team=side
     game=g
@@ -243,7 +245,7 @@ func start(a,g,side,selected: Array = []):
     portraits.fleet=fleet
     portraits.marder=vehicle._rigs
     portraits.marder_icon=hud.icon
-    if sandbox_mode or (api.is_online_mp() and not MpSplit.child):
+    if sandbox_mode or (networked and not MpSplit.child):
         _team_names(false)
         # Both deployment panels size their own labels from Game.TEAM_NAME.
         if sandbox_mode and is_instance_valid(g.sandbox):

@@ -299,6 +299,7 @@ func _prepare(p,kind,a):
             var source=a.load_gltf("Tiger.glb")
             if source:p.template=model.new().build(source)
         V.ARTILLERY:
+            p.networked=session.networked
             var range_script=a.load_script("range.gd")
             var figures=a.load_script("figures.gd")
             if not range_script or not figures:return false

@@ -100,7 +100,6 @@ class UI extends Node:
     var _hull_card = Card.new()
 var game: UI
 var v: Hull
-var online := false
 var mod_dir: String
 class Figures extends RefCounted:
     func prepare(): pass
@@ -116,7 +115,6 @@ func get_vehicles(): return [v]
 func get_game(): return game
 func get_player_team(): return 0
 func is_in_match(): return true
-func is_online_mp(): return online
 func log_info(s): print(s)
 func log_error(s): push_error(s)
 func log_warn(s): push_warning(s)
@@ -300,14 +298,14 @@ func check_artillery():
     var gap=v.position.z-wall.position.z
     print("Collision gap ",gap)
     assert(gap>=0.999 and gap<1.1)
-    online=true
+    mod.networked=true
     detach_faction(mod)
     assert(game.tool_cost[1]==637)
     assert(figs.data["0|artillery|12"]==figs.original and game._baked_for==0.0)
     assert(stock.layers==1 and rig._muzzle==tip and not is_instance_valid(r.body))
     assert(not game._hull_card.tex and not buy.texture and not buy._image.texture and buy.label=="M119\nHOWITZER")
     assert(game._hull_card.vm.name=="M119" and game._hull_card.card.name=="M119 105 mm")
-    online=false
+    mod.networked=false
     var native=preload("res://pzh2000_mock_crew.gd").new(v.launcher,rig)
     v.launcher.crew=native
     v.launcher._stance=Gun.Stance.DEPLOYED
@@ -495,17 +493,18 @@ func check_network_fire(mod,r,enemy):
     assert(mod.reload_left(r)==0 and r.direct.available(r))
     v.team=1
     enemy.team=0
-    assert(not r.direct.controls(v))
-    online=true
-    assert(not r.direct.controls(v))
+    assert(not r.direct.controls(v,mod.networked))
+    mod.networked=true
+    assert(not r.direct.controls(v,mod.networked))
     game.net_game=game
-    assert(not r.direct.controls(v))
+    assert(not r.direct.controls(v,mod.networked))
     var net=Network.new()
     net.name="NetSession"
     game.add_child(net)
     net.host=true
-    assert(not r.direct.controls(v))
+    assert(not r.direct.controls(v,mod.networked))
     net.stage=net.Stage.LIVE
+    assert(r.direct.controls(v,mod.networked))
     game.fleet={"parts":{Hull.Kind.ARTILLERY:mod}}
     var sync=load_script("sync.gd").new()
     game.add_child(sync)
@@ -551,5 +550,5 @@ func check_network_fire(mod,r,enemy):
         net.host=true
         v.net_puppet=false
     sync.free()
-    online=false
+    mod.networked=false
     print("PZH_NETWORK_FIRE_OK")
