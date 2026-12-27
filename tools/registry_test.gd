@@ -3,6 +3,7 @@ extends SceneTree
 class Loader extends RefCounted:
     signal mods_changed
     var mods = {"bw_fraktion": {"status": "loaded"}}
+    var mod_dir = ProjectSettings.globalize_path("res://../project_bundeswehr").simplify_path()
     var starts := 0
     var warnings := 0
     var errors := []
@@ -13,12 +14,14 @@ class Loader extends RefCounted:
     func get_game(): return game
     func is_in_match(): return playing
     func is_online_mp(): return online
+    func get_player_team(): return game.player_team
     func register_setting(_key, _setting): pass
     func log_info(_message): pass
     func log_warn(_message): warnings += 1
     func log_error(message): errors.append(message)
     func notify(_text, _kind, _duration): pass
     func load_script(path):
+        if path == "selector/bw_selector.gd":return load(mod_dir.path_join(path))
         if path != "units.gd": return null
         starts += 1
         return GDScript.new()
@@ -28,7 +31,7 @@ static func faction_script():
     var path = ProjectSettings.globalize_path("res://../project_bundeswehr/main.gd")
     var source = FileAccess.get_file_as_string(path)
     source = source.replace("MatchConfig.Mode.RTS","1").replace("MatchConfig.Mode.SANDBOX","2")
-    source = source.replace("Game.faction_of(team)","team").replace("Faction.Kind.BLUE","0")
+    source = source.replace("Game.faction_of(team)","g.cfg.factions[team]").replace("Faction.Kind.BLUE","0")
     var entry = GDScript.new()
     entry.source_code = source.replace("UnitWord.marks","null")
     assert(entry.reload()==OK)
@@ -315,6 +318,7 @@ class SideMark extends Control:
 
 class SkirmishMenu extends VBoxContainer:
     signal play_pressed(map)
+    var player_team = 0
     var tester_menu = self
     var _single_page = VBoxContainer.new()
     var _side_page = VBoxContainer.new()
@@ -332,6 +336,10 @@ class SkirmishMenu extends VBoxContainer:
     var infantry = false
     var three_sides = false
     var spectate = false
+    var cfg
+    var command = true
+    var supply = true
+    var match_over = false
 
     func _init():
         add_child(_single_page)
@@ -418,6 +426,204 @@ func check_skirmish_selection():
     mod.free()
     menu.free()
 
+class ProfileProvider extends Node:
+    var PROFILES = []
+    func accepts_factions():return 1
+
+class ProfilePicker extends Node:
+    var _open = false
+    var _menu
+
+class DutchSide extends Node:
+    var choice = "Nobody"
+    var side = self
+    var wire = self
+    var _agreed = []
+    func role():return choice
+
+func check_profile_selection():
+    var loader = Loader.new()
+    var menu = SkirmishMenu.new()
+    root.add_child(menu)
+    loader.game = menu
+    var mod = faction_script().new()
+    root.add_child(mod)
+    var provider = ProfileProvider.new()
+    var picker = ProfilePicker.new()
+    picker.name = "Selector"
+    picker._menu = menu
+    provider.add_child(picker)
+    root.add_child(provider)
+    loader.mods = {"project_bundeswehr":{"instance":mod}, "defilade_faction_profiles":{"instance":provider}}
+    mod._mod_init(loader)
+    mod.session_script = MatchSession
+    assert(mod in get_nodes_in_group(&"defilade_factions"))
+    assert(mod.faction.name == "Bundeswehr" and mod.faction.roster == 0)
+    assert(not mod.faction.tables["roster.gd"].has("FIELD"))
+    var flag = Image.load_from_file(mod.mod_dir.path_join(mod.faction.tables["preview.gd"].SHOW.flag))
+    assert(flag != null and not flag.is_empty())
+    mod._mode(true)
+    mod._update_menu(menu)
+    assert(mod.side_row.visible)
+    mod.option.pressed.emit()
+    picker._open = true
+    mod._update_menu(menu)
+    assert(mod.selected and mod.side_row.visible) # profile not adopted yet
+    provider.PROFILES = [mod.faction.merged({"mod":"project_bundeswehr"})]
+    mod._update_menu(menu)
+    assert(not mod.selected and not mod.side_row.visible)
+    menu.enemy.pressed.emit()
+    menu.play_pressed.emit(0)
+    assert(menu.enemy_idx == 1 and not mod.enemy_bw and mod.pending == -1)
+    picker._open = false
+    mod._update_menu(menu)
+    assert(mod.side_row.visible)
+    var nld = DutchSide.new()
+    loader.mods["nld_army"] = {"instance":nld}
+    root.add_child(nld)
+    var dutch = VBoxContainer.new()
+    dutch.name = "NldChoice"
+    menu._side_page.add_child(dutch)
+    menu._side_page.move_child(dutch, 3)
+    mod._update_menu(menu)
+    assert(dutch.get_index()==3 and mod.side_row.get_index()==4)
+    menu.enemy_idx = 0
+    mod._update_menu(menu)
+    menu.enemy.pressed.emit()
+    assert(mod.enemy_bw)
+    nld.choice = "The enemy"
+    mod._update_menu(menu)
+    assert(not mod.enemy_bw)
+    nld.choice = "Nobody"
+    picker._open = true
+    mod._update_menu(menu)
+    var bridge = load(mod.mod_dir.path_join(mod.faction.layers[0][0]))
+    loader.playing = true
+    for sides in [[0], [1], [0,1], []]:
+        menu.cfg = {"factions":[0,0],"mode":1,"infantry":false}
+        var layer = bridge.new()
+        provider.add_child(layer)
+        layer.setup(loader, {0:"Bundeswehr" if 0 in sides else "NATO", 1:"Bundeswehr" if 1 in sides else "NATO"})
+        menu.supply = false
+        mod._process(0.0)
+        assert(not mod.active)
+        menu.supply = true
+        mod._process(0.0)
+        layer.cleanup()
+        layer.free()
+        if sides.is_empty():assert(not mod.active)
+        else:assert(mod.active.sides == sides)
+        mod._stop()
+    nld.choice = "Me"
+    for player in [0,1]:
+        menu.player_team = player
+        var both = bridge.new()
+        provider.add_child(both)
+        both.setup(loader, {0:"Bundeswehr",1:"Bundeswehr"})
+        mod._process(0.0)
+        assert(mod.active.sides == [1-player])
+        mod._stop()
+        both.free()
+    loader.mods.erase("nld_army")
+    nld.free()
+    var layer = bridge.new()
+    provider.add_child(layer)
+    loader.online = true
+    layer.setup(loader, {0:"Bundeswehr"})
+    assert(not mod.selector_layer)
+    loader.online = false
+    layer.setup(loader, {0:"Bundeswehr"})
+    layer.cleanup()
+    mod._process(0.0)
+    assert(not mod.active)
+    mod._mod_unload()
+    assert(not mod.is_in_group(&"defilade_factions"))
+    provider.free()
+    mod.free()
+    menu.free()
+
+class TabStub extends Control:
+    var side = 0
+    var ui
+    func _spans():return [Vector2(0,60),Vector2(90,60),Vector2(180,70),Vector2(280,40)]
+    func _at(point):return 3 if point.x<320 else -1
+
+class SandboxPicker extends Control:
+    var _tabs = []
+    var _cards = [[],[]]
+    var battle = {"factions":[0,0]}
+    var picked = [true,true]
+    func pick(side, index):
+        assert(index==0)
+        picked[side] = false
+    func swap(_t,_a,_b):pass
+
+static func sandbox_script():
+    var source = FileAccess.get_file_as_string("res://../project_bundeswehr/sandbox.gd")
+    var script = GDScript.new()
+    script.source_code = source.replace("extends RefCounted", """
+extends RefCounted
+class Faction:
+    enum Kind {BLUE}
+    static var ROSTER = [[]]
+class AutoBattlerPage:
+    class _FactionTabs extends Control:
+        var page
+        var side
+        func _draw():pass
+class AutoBattle:
+    var factions = [0,0]
+class CommandLayer:
+    enum Tool {RIFLEMAN,BRADLEY,GRAD,ROCKET}
+class Vehicle:
+    enum Kind {GRAD}
+class Army:
+    static func hull_index(_kind):return -1
+""")
+    assert(script.reload()==OK)
+    return script
+
+func check_sandbox_tabs():
+    var sandbox = sandbox_script().new()
+    var page = SandboxPicker.new()
+    root.add_child(page)
+    sandbox.picker = page
+    sandbox.adapter = page
+    sandbox.cloth = true
+    sandbox.battle = page.battle
+    # The Dutch row is added after the native tabs and hides them.
+    for side in [0,1]:
+        var tab = TabStub.new()
+        tab.side = side
+        page.add_child(tab)
+        page._tabs.append(tab)
+        sandbox._layout(tab)
+        tab.hide()
+        var row = TabStub.new()
+        row.ui = page
+        row.name = "NldRow%d" % side
+        row.side = side
+        row.size = Vector2(520,40)
+        page.add_child(row)
+        sandbox._layout(tab)
+        var button = sandbox.tabs[tab].bw
+        assert(button.is_visible_in_tree() and button.get_parent()==row and button.position.x>320)
+        button.pressed.emit()
+        assert(sandbox.chosen==[side] and not page.picked[side])
+        var click = InputEventMouseButton.new()
+        click.pressed = true
+        click.button_index = MOUSE_BUTTON_LEFT
+        click.position = Vector2(290,10)
+        row.gui_input.emit(click)
+        assert(sandbox.chosen.is_empty())
+        row.free()
+        tab.show()
+        sandbox._layout(tab)
+        assert(sandbox.tabs[tab].bw.is_visible_in_tree())
+    for tab in page._tabs:sandbox._detach(tab)
+    assert(sandbox.tabs.is_empty())
+    page.free()
+
 class Lobby extends VBoxContainer:
     signal rebuilt
     var _lobby_page = self
@@ -481,6 +687,28 @@ func check_lobby_arrows():
                 assert(lobby.factions[side]==(0 if index==3 else index))
                 mp._clear_rows()
                 assert(button.pressed.is_connected(lobby.stock_step.bind(side)))
+    var dutch = DutchSide.new()
+    mp.api = Loader.new()
+    mp.api.mods["nld_army"] = {"instance":dutch}
+    lobby.mask = 3
+    for mine in [true,false]:
+        lobby.mine = mine
+        for reserved in [[],[0],[1],[0,1]]:
+            dutch._agreed = reserved
+            mp._refresh_rows()
+            for side in [0,1]:
+                var button = lobby.get_child(side)
+                assert((button.get_child(0).text=="BUNDESWEHR") == (side not in reserved))
+                assert(bool(mp._lobby_mask() & (1<<side)) == (side not in reserved))
+    lobby.mine = true
+    lobby.direction = 1
+    dutch._agreed = [0]
+    mp._refresh_rows()
+    lobby.get_child(0).pressed.emit()
+    assert(lobby.factions==[1,0] and lobby.mask==2 and mp.room_mask==2)
+    assert(dutch._agreed==[0])
+    mp._clear_rows()
+    dutch.free()
     lobby.free()
 
 class LobbyMatch extends Node:
@@ -642,6 +870,8 @@ func run():
     check_catalog_install()
     check_fingerprint_chain(multiplayer_script(false).new())
     check_skirmish_selection()
+    check_profile_selection()
+    check_sandbox_tabs()
     check_lobby_arrows()
     check_lobby_rematch()
     check_ai_orders()

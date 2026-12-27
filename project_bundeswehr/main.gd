@@ -9,6 +9,8 @@ var api
 var menu
 var option
 var side_row
+var side_note
+var nld_choice
 var enemy_word
 var selected := false
 var enemy_bw := false
@@ -27,6 +29,11 @@ var skirmish := false
 var disabled := false
 var connections := []
 var waiting_for_upgrade := false
+# DefiladeWorks reads these two properties from its faction group. Keep its
+# file search inside selector/ so other packs cannot pick up our game scripts.
+var mod_dir := ""
+var faction := {}
+var selector_layer
 
 func _mod_init(a):
     api=a
@@ -56,6 +63,11 @@ func _start_runtime():
     if not session_script:
         set_process(false)
         return
+    var pack=api.load_script("selector/bw_selector.gd")
+    if pack:
+        mod_dir=api.mod_dir.path_join("selector")
+        faction=pack.PROFILE
+        add_to_group(&"defilade_factions")
     var sb_script=api.load_script("sandbox.gd")
     if sb_script:
         sandbox=sb_script.new()
@@ -90,6 +102,56 @@ func _listen(sig,fn):
     sig.connect(fn)
     connections.append([sig,fn])
 
+func _selector():
+    if faction.is_empty():return null
+    var provider=api.get_se().mods.get("defilade_faction_profiles",{}).get("instance")
+    if not is_instance_valid(provider) or not provider.has_method("accepts_factions"):return null
+    # During initial load the instance can exist before its profile book.
+    var profiles=provider.get("PROFILES")
+    if not profiles is Array or profiles.is_empty():return null
+    if provider.accepts_factions()!=1:return null
+    return provider
+
+func _selector_open():
+    # A loaded selector may be disabled in F9 or have rejected this menu.
+    # Only give up our standalone controls when our profile is selectable.
+    var provider=_selector()
+    if not provider:return false
+    var picker=provider.get_node_or_null("Selector")
+    if not is_instance_valid(picker) or picker.get("_menu")!=menu or picker.get("_open")!=true:return false
+    return provider.PROFILES.any(func(row):return row.get("mod")==faction.id and row.get("id")==faction.id)
+
+func queue_selector_match(layer):
+    # The selector resolves random picks, enemy roles and saved matches.
+    # Wait for the same match's command and supply nodes before starting.
+    if not api or api.is_online_mp() or layer.get_parent()!=_selector():return
+    if not layer.cfg or (active and current_cfg==layer.cfg):return
+    pending=-1
+    selector_layer=layer
+
+func _place_row():
+    # NLD also inserts after Rebels, sometimes after our first menu tick.
+    # Keep one stable order and save vertical space when both are installed.
+    var page=menu._side_page
+    var choice=page.get_node_or_null("NldChoice")
+    if side_row.get_parent()==page and is_same(choice,nld_choice):return
+    nld_choice=choice
+    var anchor=choice if choice else menu._side_buttons[2].get_parent()
+    if not side_row.get_parent():page.add_child(side_row)
+    if anchor.get_parent()==page:
+        var after=anchor.get_index()+1
+        if side_row.get_index()<anchor.get_index():after-=1
+        page.move_child(side_row,after)
+    if is_instance_valid(side_note):side_note.visible=not choice
+
+func _nld_selected(enemy):
+    var nld=api.get_se().mods.get("nld_army",{}).get("instance")
+    if not is_instance_valid(nld) or not is_instance_valid(nld.get("side")):return false
+    if not enemy and nld.has_method("opt") and nld.opt("missions","Never")=="My side":return true
+    if not nld.side.has_method("role"):return false
+    var role=nld.side.role()
+    return role=="Both" or role==("The enemy" if enemy else "Me")
+
 func _update_menu(g):
     if not is_instance_valid(g):return
     var m=g.get("tester_menu")
@@ -117,6 +179,7 @@ func _update_menu(g):
         option=side_row.get_child(blue.get_index())
         for label in side_row.find_children("*","Label",true,false):
             if not option.is_ancestor_of(label):
+                side_note=label
                 label.text="German forces with G36 rifles, Marder IFVs and MARS rocket artillery."
                 break
         option.name="BundeswehrTest"
@@ -131,15 +194,17 @@ func _update_menu(g):
         option.add_child(mark)
         mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
         side_row.hide()
-        m._side_page.add_child(side_row)
-        m._side_page.move_child(side_row,m._side_buttons[2].get_parent().get_index()+1)
         _listen(option.pressed,_choose)
     if not is_instance_valid(option):return
+    _place_row()
     var hosted=_lan_host()
     var solo=skirmish and not menu._net_role
     var supported=((hosted or solo) and not menu.infantry and not menu.three_sides
         and not menu._on_net and not menu._on_host and not menu._on_join)
     var shown=supported and menu._side_page.is_visible_in_tree()
+    if shown and solo and _selector_open():
+        if selected or enemy_bw:_reset()
+        shown=false
     if shown and not was_visible and hosted:
         selected=bool(mp.direct & 1) and menu.faction_idx==0
         enemy_bw=bool(mp.direct & 2) and menu.enemy_idx==0
@@ -158,7 +223,7 @@ func _update_menu(g):
         option.tooltip_text="Disable the older Bundeswehr mod in F9." if conflict else "German infantry, wheeled and tracked vehicles, helicopters and Tornado jets."
         if conflict:_reset()
     if selected and menu.faction_idx!=Faction.Kind.BLUE:selected=false
-    if enemy_bw and menu.enemy_idx!=Faction.Kind.BLUE:enemy_bw=false
+    if enemy_bw and (menu.enemy_idx!=Faction.Kind.BLUE or (solo and _nld_selected(true))):enemy_bw=false
     last_enemy=menu.enemy_idx
     _paint()
 
@@ -174,7 +239,7 @@ func _mode(is_rts):
     _reset()
 
 func _choose():
-    if disabled:return
+    if disabled or not was_visible:return
     menu._side_buttons[0].pressed.emit()
     selected=true
     if not _lan_host() or menu.enemy_idx!=0:enemy_bw=false
@@ -189,7 +254,7 @@ func _stock():
 func _cycle():
     if not was_visible or disabled:return
     # Extra opponent after BLUFOR. A second click follows the normal cycle.
-    if (not selected or _lan_host()) and not enemy_bw and last_enemy==0 and menu.enemy_idx==1:
+    if (_lan_host() or (not selected and not _nld_selected(true))) and not enemy_bw and last_enemy==0 and menu.enemy_idx==1:
         menu.enemy_idx=0
         enemy_bw=true
     else:
@@ -223,7 +288,7 @@ func _launch(_map):
     pending=-1
     if disabled or not was_visible or not skirmish or not is_instance_valid(menu) or menu.spectate:return
     if selected and menu.faction_idx==0:pending=0
-    elif enemy_bw and menu.enemy_idx==0:pending=1
+    elif enemy_bw and menu.enemy_idx==0 and not _nld_selected(true):pending=1
     api.log_info("Selected Bundeswehr for team %d" % pending)
 
 func _reset():
@@ -244,6 +309,8 @@ func _remove_menu():
         side_row.hide()
         side_row.queue_free()
     side_row=null
+    side_note=null
+    nld_choice=null
     menu=null
     option=null
     enemy_word=null
@@ -306,6 +373,7 @@ func _process(delta):
     if reloaded_cards and (active or not api.is_in_match() or reloaded_cards.cfg!=g.cfg or g.match_over or _conflict()):
         _release_cards()
     if not api.is_in_match():
+        selector_layer=null
         if active:_stop()
         _update_menu(g)
         if mp:mp.menu_tick(g)
@@ -318,10 +386,12 @@ func _process(delta):
     if session and session.wiesel:
         session.wiesel.refresh_tow_marks(UnitWord.marks,g.command)
     if online:
+        selector_layer=null
         _network_match(g,delta)
         return
     if g.cfg and g.cfg.mode==MatchConfig.Mode.SANDBOX:
         pending=-1
+        selector_layer=null
         if not sandbox:return
         if _conflict() or g.match_over:
             sandbox.end_match()
@@ -339,22 +409,40 @@ func _process(delta):
             active.tick(delta)
             sandbox.deployment(g)
         return
-    if pending>=0 and not active and g.cfg and g.command and g.supply:
-        var team=pending
+    var picked=is_instance_valid(selector_layer) and selector_layer.cfg==g.cfg and not selector_layer.sides.is_empty()
+    if (pending>=0 or picked) and not active and g.cfg and g.command and g.supply:
+        var sides=selector_layer.sides.duplicate() if picked else [pending]
+        selector_layer=null
         pending=-1
-        if g.cfg.mode!=MatchConfig.Mode.RTS or g.cfg.infantry or g.match_over or _conflict() or Game.faction_of(team)!=Faction.Kind.BLUE:
+        if g.cfg.mode!=MatchConfig.Mode.RTS or g.cfg.infantry or g.match_over or _conflict():
             return
+        if picked and g.cfg.factions.size()!=2:return
+        # A remembered selector pick can outlive a click on Netherlands.
+        # Never attach two sets of vehicles to the same BLUE team.
+        if api.get_se().mods.has("nld_army"):
+            var player=api.get_player_team()
+            for side in sides.duplicate():
+                if _nld_selected(side!=player):
+                    sides.erase(side)
+                    api.notify("Netherlands selected on this side. Clear that choice to play Bundeswehr.","info",6.0)
+            if sides.is_empty():return
+        for team in sides:
+            if Game.faction_of(team)!=Faction.Kind.BLUE:return
         current_cfg=g.cfg
         active=session_script.new()
         add_child(active)
-        if not active.start(api,g,team):
+        if not active.start(api,g,sides.front(),sides):
             _stop()
             return
-        api.notify("Bundeswehr" if team==0 else "Enemy · Bundeswehr")
+        if picked:api.log_info("DefiladeWorks · Bundeswehr active on sides %s." % str(sides))
+        else:api.notify("Bundeswehr" if sides.front()==0 else "Enemy · Bundeswehr")
     if active:active.tick(delta)
 
 func _stop_runtime():
     set_process(false)
+    if is_in_group(&"defilade_factions"):remove_from_group(&"defilade_factions")
+    faction={}
+    selector_layer=null
     _stop()
     _remove_menu()
     if mp:mp.close()

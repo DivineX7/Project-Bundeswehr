@@ -11,6 +11,12 @@ Play as the Bundeswehr on either side in Defilade's Skirmish RTS and Sandbox mod
 
 For multiplayer, everyone needs the same mod version.
 
+## Optional faction menus
+
+With [DefiladeWorks Faction and Camo Selector](https://www.nexusmods.com/defilade/mods/268) enabled, start a two-sided **Skirmish RTS** in single-player. Select **BLUFOR** for your side or the enemy and use the faction arrows to choose **BUNDESWEHR**. The locked **Germany** entry belongs to a separate project. Choose **Original** for the mod's Flecktarn uniforms.
+
+The standalone button returns when the selector is off. Multiplayer and Sandbox keep their own controls. With NLD enabled, look for **BUNDESWEHR** after the Dutch entry in Sandbox (**BW** on narrow panels). If the Netherlands is already selected for the same side in Skirmish, clear that choice before using the selector.
+
 ## Vehicles & Infantry
 
 Explore all available vehicles, infantry squads, weapons and technical specifications.

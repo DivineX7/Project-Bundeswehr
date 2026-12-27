@@ -217,6 +217,20 @@ func _rename(item,prop,word="BUNDESWEHR"):
     item.set(prop,word)
     item.queue_redraw()
 
+# NLD's separate lobby row can also claim BLUE. Its agreed list already
+# excludes incompatible lobbies. Never change the other mod's lobby fields.
+func _nld_mask():
+    if not api:return 0
+    var nld=api.get_se().mods.get("nld_army",{}).get("instance")
+    var wire=nld.get("wire") if is_instance_valid(nld) else null
+    var teams=wire.get("_agreed") if is_instance_valid(wire) else null
+    if not teams is Array:return 0
+    return int(0 in teams)+2*int(1 in teams)
+
+func _lobby_mask():
+    if room.sandbox():return _read(room.rts_data(SANDBOX_KEY))
+    return _read(room.rts_data(KEY)) & ~_nld_mask()
+
 func _army_pressed(side,b,stock):
     if not allowed or not is_instance_valid(room) or not room.in_lobby() or not room.i_am_owner():return
     if not room.rts() or not is_instance_valid(current_rows) or b.get_parent()!=current_rows:return
@@ -227,7 +241,11 @@ func _army_pressed(side,b,stock):
     # BUNDESWEHR sits between REBELS and BLUE in both directions. Only
     # the step between BUNDESWEHR and BLUE leaves the native army unchanged.
     var backwards=StepWay.way<0
-    if armies[side]==Faction.Kind.BLUE and (mask & bit):
+    if _nld_mask() & bit:
+        stock.call()
+        if not (mask & bit):return
+        mask &= ~bit
+    elif armies[side]==Faction.Kind.BLUE and (mask & bit):
         if backwards:stock.call()
         mask &= ~bit
     elif armies[side]==Faction.Kind.BLUE and backwards:
@@ -240,8 +258,8 @@ func _army_pressed(side,b,stock):
         stock.call()
         return
     room.set_rts_data(KEY,str(mask))
-    room_mask=mask
-    _child(mask)
+    room_mask=mask & ~_nld_mask()
+    _child(room_mask)
     _refresh_rows()
 
 # The stock sandbox editor commits both armies with DONE.
@@ -283,7 +301,7 @@ func _refresh_rows():
     if not room.in_lobby() or not (room.rts() or room.sandbox()):return
     var rows=lobby_page.get("_match_rows")
     if not is_instance_valid(rows):return
-    var mask=_read(room.rts_data(SANDBOX_KEY if room.sandbox() else KEY))
+    var mask=_lobby_mask()
     var mine=room.i_am_owner()
     if is_instance_valid(current_rows) and current_rows==rows and rows_mask==mask and rows_owner==mine:return
     _clear_rows()
@@ -341,7 +359,7 @@ func menu_tick(g):
             if saved!=lobby_counts:
                 lobby_counts=saved
                 OS.set_environment(CARRIERS_ENV,JSON.stringify(saved))
-        room_mask=_read(room.rts_data(SANDBOX_KEY if room.sandbox() else KEY))
+        room_mask=_lobby_mask()
         _child(room_mask if allowed else 0)
         return
     room_mask=0

@@ -90,35 +90,63 @@ func _button(text: String, description: String) -> Button:
         b.add_theme_stylebox_override(style,box)
     return b
 
-func _attach(t):
+# NLD hides the stock tabs and draws a new row over them. Keep the original
+# tab as the stable key, but parent the button to the row that takes clicks.
+func _tab_row(t):
+    var row=picker.get_node_or_null("NldRow%d" % t.side)
+    if row is Control and not row.is_queued_for_deletion() and row.visible and row.get("side")==t.side:
+        var ui=row.get("ui")
+        if row.has_method("_spans") and row.has_method("_at") and is_instance_valid(ui) and ui.has_method("pick"):
+            return row
+    return t
+
+func _attach(t,row):
     var side=t.side
     var bw=_button("BUNDESWEHR","German forces with G36 rifles, Marder, Fuchs and Patria vehicles, and air support.")
     bw.name="Bundeswehr"
-    t.add_child(bw)
+    row.add_child(bw)
     bw.pressed.connect(_choose.bind(side))
     var line=ColorRect.new()
     line.mouse_filter=Control.MOUSE_FILTER_IGNORE
     line.color=ACCENT
     bw.add_child(line)
-    adapter.swap(t,AutoBattlerPage._FactionTabs,ArmyTabs)
-    t.gui_input.connect(_native_input.bind(t))
-    tabs[t]={"bw":bw,"line":line,"on":null}
+    if row==t:adapter.swap(t,AutoBattlerPage._FactionTabs,ArmyTabs)
+    row.gui_input.connect(_native_input.bind(row))
+    tabs[t]={"bw":bw,"line":line,"on":null,"row":row}
+
+func _detach(t):
+    var entry=tabs[t]
+    var row=entry.row
+    if is_instance_valid(row) and row.gui_input.is_connected(_native_input.bind(row)):
+        row.gui_input.disconnect(_native_input.bind(row))
+    if is_instance_valid(t) and t is ArmyTabs:
+        adapter.swap(t,AutoBattlerPage._FactionTabs,AutoBattlerPage._FactionTabs)
+        t.queue_redraw()
+    if is_instance_valid(entry.bw):
+        entry.bw.hide()
+        entry.bw.queue_free()
+    tabs.erase(t)
 
 func _layout(t):
+    var row=_tab_row(t)
+    if tabs.has(t) and (not is_instance_valid(tabs[t].row) or tabs[t].row!=row):_detach(t)
+    if not tabs.has(t):_attach(t,row)
     var entry=tabs[t]
-    var spans=t._spans()
+    var spans=row._spans()
     if spans.size()<3:return
     var left=roundf(spans[-1].x+spans[-1].y+26)
-    var width=minf(142.0,t.size.x-left)
+    var width=minf(142.0,row.size.x-left)
+    entry.bw.text="BW" if row!=t and width<120 else "BUNDESWEHR"
     entry.bw.position=Vector2(left,0)
-    entry.bw.size=Vector2(maxf(width,1),t.size.y)
-    entry.line.position=Vector2(7,t.size.y-5)
+    entry.bw.size=Vector2(maxf(width,1),row.size.y)
+    entry.line.position=Vector2(7,row.size.y-5)
     entry.line.size=Vector2(maxf(width-14,0),2)
     var selected=chosen.has(t.side)
     if entry.on!=selected:
         entry.on=selected
-        t.bundeswehr=selected
-        t.queue_redraw()
+        if t is ArmyTabs:
+            t.bundeswehr=selected
+            t.queue_redraw()
         entry.line.visible=selected
         entry.bw.add_theme_color_override("font_color",ACCENT if selected else DIM)
 
@@ -129,6 +157,12 @@ func _native_input(e,t):
 func _choose(side):
     if not is_instance_valid(picker) or not picker.is_visible_in_tree():return
     if network and not network.sandbox_host(lobby_edit):return
+    var t=picker._tabs[side]
+    var row=_tab_row(t)
+    if row!=t and row.ui.get("picked") is Array and row.ui.picked.size()>side and row.ui.picked[side]:
+        # Ask the other picker to restore its saved army and native cards
+        # even when its internal faction number is already BLUE.
+        row.ui.pick(side,BLUE)
     if picker.battle.factions[side]!=BLUE:
         picker.set_faction(side,BLUE)
     if picker.battle.factions[side]==BLUE and not chosen.has(side):
@@ -215,7 +249,6 @@ func _picker_view():
             chosen.erase(side)
     for t in picker._tabs:
         if not is_instance_valid(t) or not t.has_method("_spans"):continue
-        if not tabs.has(t):_attach(t)
         _layout(t)
     for side in range(picker._cards.size()):_rocket_card(side,chosen.has(side))
     var keep={}
@@ -355,17 +388,7 @@ func _leave_picker():
     if wiesel:wiesel.close()
     if is_instance_valid(picker) and picker.start_pressed.is_connected(_start):
         picker.start_pressed.disconnect(_start)
-    for t in tabs:
-        if is_instance_valid(t) and t.gui_input.is_connected(_native_input.bind(t)):
-            t.gui_input.disconnect(_native_input.bind(t))
-        if is_instance_valid(t) and t is ArmyTabs:
-            adapter.swap(t,AutoBattlerPage._FactionTabs,AutoBattlerPage._FactionTabs)
-            t.queue_redraw()
-        var b=tabs[t].bw
-        if is_instance_valid(b):
-            b.hide()
-            b.queue_free()
-    tabs.clear()
+    for t in tabs.keys():_detach(t)
     _restore_cards({})
     chosen.clear()
     battle=null
