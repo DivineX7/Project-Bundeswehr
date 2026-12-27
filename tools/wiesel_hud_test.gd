@@ -45,11 +45,41 @@ class Remote:
     func is_client(): return true
     func mk20_readout(_v): return update
 
+# The stock Bradley restores both weapons when a supply cycle completes.
+const SUPPLY_STUB = """
+extends RefCounted
+class BradleyStore:
+    var veh = {"_mg_belt": 0}
+    var tows := 0
+    var tows_max := 4
+    func _load(_delta: float) -> void:
+        tows = tows_max
+        veh._mg_belt = 30
+    func dry() -> bool:
+        return tows == 0 and veh._mg_belt == 0
+"""
+
 func _initialize():
     check.call_deferred()
 
 func check():
     quit(1)
+    var chassis = FileAccess.get_file_as_string("res://../project_bundeswehr/components/wiesel/chassis.gd")
+    var store = chassis.get_slice('class MissileStore extends "res://scripts/vehicles/hull_ammo.gd":', 1).get_slice("\nclass ", 0)
+    var supply = GDScript.new()
+    supply.source_code = SUPPLY_STUB + "class MissileStore extends BradleyStore:" + store
+    assert(supply.reload() == OK)
+    var ammo = supply.get_script_constant_map().MissileStore.new()
+    for left in [3, 0]:
+        ammo.tows = left
+        assert(ammo.dry() == (left == 0))
+        assert(is_equal_approx(ammo.missing(), 0.1 * (4 - left)))
+        ammo._load(1.0)
+        assert(ammo.tows == 4 and ammo.veh._mg_belt == 0 and not ammo.dry())
+    ammo.tows = 0
+    ammo.veh._mg_belt = 30
+    assert(ammo.dry())
+
     var panel = TestPanel.new()
     root.add_child(panel)
     var wiesel = load("res://../project_bundeswehr/components/wiesel/main.gd").new()
