@@ -43,7 +43,7 @@ class Puma extends Vehicle:
         return 500.
 
     func top_speed() -> float:
-        return 4.25
+        return 6.25
 
     func take_blast(amount: float, from := Vector3.INF, glancing := false, arrive := Vector3.ZERO, glance_dir := Vector3.ZERO) -> void:
         if is_instance_valid(bw_rig):bw_rig.last_hit=from
