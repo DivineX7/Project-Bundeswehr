@@ -45,7 +45,7 @@ The Puma has its own factory order and sandbox tile. Its three crew members are 
 |---|---:|
 | Base cost | 950 |
 | Hit points | 500 |
-| Maximum speed | 4.25 |
+| Maximum speed | 6.25 |
 | Crew | 3 |
 | Internal passengers | 6 |
 
