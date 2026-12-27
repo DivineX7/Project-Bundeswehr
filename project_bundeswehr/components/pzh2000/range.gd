@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MAX_RANGE := 350.0
+const MAX_RANGE := 450.0
 var variants := {}
 
 func _variant(api,base: Script):

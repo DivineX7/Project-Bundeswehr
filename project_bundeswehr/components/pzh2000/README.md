@@ -2,7 +2,7 @@
 
 The PzH 2000 has a base price of 1,200 supply points in RTS. The same team discounts apply as for the M119.
 
-The PzH carries 60 rounds of 155 mm ammunition and reloads in 6 seconds. Manual fire missions reach up to 350 game units. Minimum range, sight range and automatic direct-fire range remain unchanged. Compared with the M119, the PzH deals 50% more damage, has 25% larger blast radii and produces a 50% larger explosion effect.
+The PzH carries 60 rounds of 155 mm ammunition and reloads in 6 seconds. Manual fire missions reach up to 450 game units. Minimum range, sight range and automatic direct-fire range remain unchanged. Compared with the M119, the PzH deals 50% more damage, has 25% larger blast radii and produces a 50% larger explosion effect.
 
 ## Automatic direct fire
 

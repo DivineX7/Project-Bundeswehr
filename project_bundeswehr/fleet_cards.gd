@@ -13,7 +13,7 @@ const DETAILS := {
     T.STRYKER:"Machine gun · 16 passengers (10 inside, 6 on top)",
     T.MAXXPRO:"Heavy machine gun · 7 passengers",
     T.TRUCK:"Supply truck",
-    T.ARTILLERY:"155 mm · 60 shells · 6 s reload · 350 range",
+    T.ARTILLERY:"155 mm · 60 shells · 6 s reload · 450 range",
     T.HIND:"Hellfire missiles and unguided rockets",
     T.BLACKHAWK:"2x MG3 · 12 passengers",
     T.GRAD:"227 mm rocket artillery · 2 × 6 rockets · 45 s full salvo · Automatic resupply"
