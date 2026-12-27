@@ -37,6 +37,9 @@ var sides := []
 var shop := SHOP.duplicate()
 var ai := AI.duplicate()
 var prices := PRICES.duplicate()
+var native_tools = T.values()
+var custom_command := false
+var custom_commander := false
 var commands
 var commander
 var supply
@@ -174,6 +177,7 @@ class Shop extends CommandLayer:
     # SU35 is the native gun strike on both sides. Support actions can
     # bypass unit_tool() and enter targeting directly from a shortcut.
     func _excluded(t:int) -> bool:
+        if bw and bw.custom_command and t not in bw.native_tools:return false
         return bw and team in bw.sides and (t==Tool.SU35 or (unit_tool(t) and t not in bw.shop))
 
     func tool_available(t:int) -> bool:
@@ -194,9 +198,11 @@ class Shop extends CommandLayer:
         # cards from our own list in menu order, including conditional slots.
         var by_tool={}
         var result=[]
+        var extra=[]
         for item in items:
             if item.get("tool")==T.SU35:continue
             if item.cat<2:result.append(item)
+            elif bw.custom_command and item.get("tool") not in bw.native_tools:extra.append(item)
             else:by_tool[item.tool]=item
         for t in bw.shop:
             if not by_tool.has(t):continue
@@ -207,6 +213,8 @@ class Shop extends CommandLayer:
                 card.note=bw.notes[t]
             card.was=bw.prices[t]
             result.append(card)
+        # A foreign tool ID belongs to the underlying mod, including its price.
+        result.append_array(extra)
         return result
 
     func _buy_unit_now(t:int,play_ring_sound:bool,below:bool) -> bool:
@@ -218,6 +226,7 @@ class Procurement extends RtsCommander:
     func _listed(t:int,trainer:int,unit:int) -> bool:
         if not bw or t not in bw.sides:return true
         var slot=_unit_tool(trainer,unit)
+        if bw.custom_commander and slot not in bw.native_tools:return true
         # Non-card orders still use the game's own logistics checks.
         return slot<0 or slot in bw.ai
 
@@ -228,6 +237,21 @@ class Procurement extends RtsCommander:
         if not _listed(t,trainer,unit):return false
         return super._order_unit(t,trainer,unit,hold,shed)
 
+# The normal catalog extends the game's classes. When another mod got there
+# first, super must reach its actual script, including its state and overrides.
+static func overrides(game) -> Dictionary:
+    var changed := {}
+    for spec in [["supply","SupplyNet","Prices",SupplyNet],
+                 ["command","CommandLayer","Shop",CommandLayer],
+                 ["rts_commander","RtsCommander","Procurement",RtsCommander]]:
+        var obj = game.get(spec[0])
+        if spec[0]=="rts_commander" and not is_instance_valid(obj):continue
+        var actual = obj.get_script() if is_instance_valid(obj) else null
+        if actual != spec[3]:
+            var slot = "game.%s (%s)" % [spec[0],spec[1]]
+            changed[slot] = {"script":actual, "base":spec[3], "name":spec[1], "hook":spec[2]}
+    return changed
+
 func install(game,teams,helper):
     sides=teams.duplicate()
     for group in barracks_cards.values():
@@ -236,22 +260,30 @@ func install(game,teams,helper):
     supply=game.supply
     commands=game.command
     commander=game.rts_commander
-    if supply.get_script()!=SupplyNet or commands.get_script()!=CommandLayer:return false
-    if is_instance_valid(commander) and commander.get_script()!=RtsCommander:return false
-    adapter.swap(supply,SupplyNet,Prices)
-    supply.bw=self
-    adapter.swap(commands,CommandLayer,Shop)
-    commands.bw=self
-    bind_sidebar(commands.get("_rts_sidebar"))
+    var hooks = [[supply,Prices],[commands,Shop]]
     if is_instance_valid(commander):
-        adapter.swap(commander,RtsCommander,Procurement)
-        commander.bw=self
+        hooks.append([commander,Procurement])
+    for pair in hooks:
+        if not is_instance_valid(pair[0]) or pair[0].get_script()!=pair[1].get_base_script():
+            return false
+    custom_command=commands.get_script()!=CommandLayer
+    custom_commander=is_instance_valid(commander) and commander.get_script()!=RtsCommander
+    for pair in hooks:
+        var obj = pair[0]
+        var hook = pair[1]
+        adapter.swap(obj,hook.get_base_script(),hook)
+        if obj.get_script()!=hook:
+            restore()
+            return false
+        obj.bw=self
+    bind_sidebar(commands.get("_rts_sidebar"))
     return true
 
 func restore():
     bind_sidebar(null)
     shared_tools.clear()
-    for hook in [[commander,Procurement,RtsCommander],[commands,Shop,CommandLayer],[supply,Prices,SupplyNet]]:
+    for hook in [[commander,Procurement],[commands,Shop],[supply,Prices]]:
         var obj=hook[0]
         if is_instance_valid(obj) and obj.get_script()==hook[1] and obj.bw==self:
-            adapter.swap(obj,hook[2],hook[2])
+            var previous = hook[1].get_base_script()
+            adapter.swap(obj,previous,previous)
