@@ -202,7 +202,7 @@ Self-propelled 155 mm howitzer equipped with an automatic loading system.
 | Main armament | 155 mm howitzer |
 | Ammunition | 60 shells |
 | Reload time | 6 s |
-| Maximum fire mission range | 350 |
+| Maximum fire mission range | 450 |
 | Minimum automatic engagement range | 25 |
 | Damage | +50% compared with M119 |
 | Blast radius | +25% compared with M119 |
@@ -232,7 +232,7 @@ Tracked multiple launch rocket system equipped with two rocket pods.
 | Rocket pods | 2 |
 | Rockets per pod | 6 |
 | Total ammunition | 12 rockets |
-| Maximum range | 400 |
+| Maximum range | 500 |
 | Launch interval | 2 s |
 | Delay between pods | 25 s |
 | Full salvo duration | 45 s |

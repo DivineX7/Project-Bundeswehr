@@ -229,7 +229,7 @@ func check_artillery():
     assert(game._hull_card.vm.name=="PzH 2000" and game._hull_card.vm.photo==photo)
     cards.clear()
     var r=mod.rigs.values()[0]
-    var limit=350.0
+    var limit=450.0
     assert(v.launcher.reach_max()==limit and r.direct_limit==420.0)
     assert(v.launcher.rounds==60 and v.launcher.full_rounds()==60 and v.launcher.round_gap()==6.0)
     assert(v.launcher._fire_heavy() and v.launcher._reload_left==6.0)
