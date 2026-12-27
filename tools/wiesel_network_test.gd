@@ -176,6 +176,11 @@ func run():
     client.channel.dest=host.channel
     var a=script.new()
     var b=script.new()
+    # Bosch keeps both legacy handlers installed for the entire session.
+    var legacy=func(_peer,_packet):pass
+    var bosch={117:legacy,118:legacy}
+    host.channel.handlers=bosch.duplicate()
+    client.channel.handlers=bosch.duplicate()
     assert(a.setup(host))
     assert(b.setup(client))
     assert(not script.new().setup(host))
@@ -293,7 +298,7 @@ func run():
     verify_puma(a,b,host,client,v)
     a.close()
     b.close()
-    assert(host.channel.handlers.is_empty() and client.channel.handlers.is_empty())
+    assert(host.channel.handlers==bosch and client.channel.handlers==bosch)
     host.free()
     client.free()
     print("WIESEL_NETWORK_OK")

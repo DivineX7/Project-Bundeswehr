@@ -138,7 +138,7 @@ func check_casualties(unit, session, atlas):
     mp.allowed = true
     mp.version = "test"
     mp.net = Peer.new()
-    mp.original = func():return {"mode":game.cfg.mode}
+    mp.original_description = func():return {"mode":game.cfg.mode}
     for mode in [1,2]:
         game.cfg.merge({"mode":mode,"infantry":false,"factions":[0,0]},true)
         session.sandbox_mode = mode == 2

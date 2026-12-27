@@ -2,8 +2,9 @@ extends RefCounted
 
 # NetSession sends reliable packets when snapshot=false. The game still owns
 # movement, damage, firing and the vehicle lifecycle. Clients never buy hulls.
-const ORDER=117
-const STATE=118
+# Bosch helicopters register legacy request/reply handlers on 117/118.
+const ORDER=90
+const STATE=91
 const TAG=0x42575733
 const MK20_AMMO=0x4D4B3230
 const AMMO_BYTES=8

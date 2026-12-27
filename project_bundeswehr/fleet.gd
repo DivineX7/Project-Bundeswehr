@@ -401,6 +401,7 @@ func fit(v):
         return
     if not parts.has(kind):return
     if models.has(id):return
+    if kind in [V.APACHE,V.BLACKHAWK] and _bosch_heli(v):return
     var p=parts[kind]
     match kind:
         V.STRYKER:mounts.patria(p,v)
@@ -411,13 +412,24 @@ func fit(v):
         _:p._attach(v)
     if p.rigs.has(id):models[id]=kind
 
+# Bosch reuses the game's Apache and Black Hawk hulls. A client may only
+# have the replicated name, or receive the identity after the initial fit.
+func _bosch_heli(v):
+    var label=String(v.name)
+    if v.kind==V.BLACKHAWK:
+        return v.has_meta(&"mh6_train") or "LittleMH6" in label
+    return v.has_meta(&"ah1z_train") or v.has_meta(&"ah1z_gunship") or "AH1Z" in label \
+        or v.has_meta(&"ah6_train") or v.has_meta(&"ah6_gunship") or "LittleAH6" in label \
+        or v.has_meta(&"apache_gunship") or "ApacheGunship" in label
+
 func _valid(r,k):
     if not is_instance_valid(r.v) or not r.v.is_inside_tree() or r.v.dead or r.v.kind!=k or not session.owns(r.v.team):return false
     if k==V.ARTILLERY:return parts[k]._valid(r)
     if not is_instance_valid(r.art):return false
     match k:
         V.GRAD:return is_instance_valid(r.gun) and r.v.launcher==r.gun
-        V.APACHE,V.BLACKHAWK:return is_instance_valid(r.f) and r.v.heli==r.f and is_instance_valid(r.f._rotor) and is_instance_valid(r.f._tail)
+        V.APACHE,V.BLACKHAWK:
+            return is_instance_valid(r.f) and r.v.heli==r.f and is_instance_valid(r.f._rotor) and is_instance_valid(r.f._tail) and not _bosch_heli(r.v)
         V.MAXXPRO:return is_instance_valid(r.muzzle) and is_instance_valid(r.v._mg_barrel) and is_instance_valid(r.v._mg)
         V.TRUCK:return parts[k]._eligible(r.v)
     return true

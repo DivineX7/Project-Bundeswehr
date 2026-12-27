@@ -67,4 +67,4 @@ func _remove(id):
     if is_instance_valid(r.art): r.art.free()
     for mesh in r.layers:
         if is_instance_valid(mesh) and mesh.layers == 0: mesh.layers = r.layers[mesh]
-    if is_instance_valid(r.f): r.f.airframe_name = r.name
+    if is_instance_valid(r.f) and r.f.airframe_name == TITLE: r.f.airframe_name = r.name

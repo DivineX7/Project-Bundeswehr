@@ -91,7 +91,7 @@ var leopard_audio
 var digger
 var mounts
 func owns(side): return side == 0
-""" + shared.substr(shared.find("func swap(")).get_slice("func attach(",0) + fleet.substr(fleet.find("func fit(v):")).get_slice("func _valid(",0)
+""" + shared.substr(shared.find("func swap(")).get_slice("func attach(",0) + fleet.substr(fleet.find("func fit(v):")).get_slice("func physics(",0)
     if harness.reload() != OK: return false
     var dispatch = harness.new()
     dispatch.Vehicle = code.Vehicle
@@ -111,6 +111,39 @@ func owns(side): return side == 0
     west.heli.tick(1.0)
     assert(west.heli.shots == 1 and west.max_hp() == 200 and west.heli._vel.x == 10)
     assert(mod.rigs.is_empty())
+    # Host metadata and replicated names must each protect the original hull.
+    var bosch = _apache(root,code)
+    for tag in [&"ah1z_train",&"ah1z_gunship",&"ah6_train",&"ah6_gunship",&"apache_gunship"]:
+        bosch.set_meta(tag,true)
+        dispatch.fit(bosch)
+        assert(mod.rigs.is_empty() and bosch.max_hp()==200)
+        bosch.remove_meta(tag)
+    for label in ["BLUE_AH1ZGunship1","Apache_AH1ZTrain","BLUE_LittleAH6Gunship1","Apache_LittleAH6Train","BLUE_ApacheGunship1"]:
+        bosch.name = label
+        dispatch.fit(bosch)
+        assert(mod.rigs.is_empty() and bosch.heli.get_script()==code.Helicopter)
+    bosch.kind = dispatch.V.BLACKHAWK
+    bosch.name = "BlackHawk_LittleMH6Train"
+    assert(dispatch._bosch_heli(bosch))
+    bosch.name = "BlackHawk"
+    assert(not dispatch._bosch_heli(bosch))
+    bosch.set_meta(&"mh6_train",true)
+    assert(dispatch._bosch_heli(bosch))
+    bosch.free()
+    # A late identity must invalidate an existing Tiger without renaming the Viper.
+    var late = _apache(root,code)
+    late.name = "BLUE_Apache1"
+    dispatch.fit(late)
+    var late_id = late.get_instance_id()
+    assert(dispatch._valid(mod.rigs[late_id],late.kind))
+    late.set_meta(&"ah1z_train",true)
+    late.heli.airframe_name = "AH-1Z"
+    assert(not dispatch._valid(mod.rigs[late_id],late.kind))
+    mod._remove(late_id)
+    dispatch.models.erase(late_id)
+    dispatch.fit(late)
+    assert(mod.rigs.is_empty() and late.hp==200 and late.max_hp()==200 and late.heli.airframe_name=="AH-1Z")
+    late.free()
     v.hp = 150.0
     dispatch.fit(v)
     dispatch.fit(v)

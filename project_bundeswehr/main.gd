@@ -18,6 +18,7 @@ var active
 var reloaded_cards
 var current_cfg
 var session_script
+var catalog_bridge
 var sandbox
 var mp
 var mp_active := false
@@ -357,6 +358,7 @@ func _stop_runtime():
     mp=null
     if sandbox:sandbox.close()
     sandbox=null
+    catalog_bridge=null
     session_script=null
     pending=-1
 

@@ -7,7 +7,9 @@ const SANDBOX_KEY = "bw_sandbox_v1"
 const CHILD_ENV = "DEFILADE_BW_FRAKTION_V1"
 var api
 var net
-var original: Callable
+# ROE looks for a typed NetGame Callable to chain its fingerprint check.
+# Keep describe_match out of that search, even before a match exists.
+var original_description: Variant = Callable()
 var original_fingerprint: Callable
 var version := ""
 const VERSION_KEY = "bw_fraktion_version"
@@ -82,8 +84,8 @@ func bind_game(g):
     if not is_instance_valid(n) or (is_instance_valid(net) and n==net):return
     _disconnect()
     net=n
-    original=net.describe_match
-    if original.is_valid():
+    original_description=net.describe_match
+    if original_description.is_valid():
         net.describe_match=_describe
     original_fingerprint=net.fingerprint
     if original_fingerprint.is_valid():
@@ -94,13 +96,13 @@ func bind_game(g):
 
 func _disconnect():
     if is_instance_valid(net):
-        if net.describe_match==_describe:net.describe_match=original
+        if net.describe_match==_describe:net.describe_match=original_description
         if net.fingerprint==_fingerprint:net.fingerprint=original_fingerprint
         net.match_offered.disconnect(_receive)
         net.match_ended.disconnect(_ended)
         net.closed.disconnect(_closed)
     net=null
-    original=Callable()
+    original_description=Callable()
     original_fingerprint=Callable()
     _closed("")
 
@@ -157,7 +159,7 @@ func _filter(cfg,mask):
     return result
 
 func _describe():
-    var desc=original.call()
+    var desc=original_description.call()
     if not allowed or not net.is_host() or not desc is Dictionary or desc.is_empty():return desc
     var mask=0
     for side in _filter(api.get_game().cfg,_host_mask(api.get_game().cfg)):
