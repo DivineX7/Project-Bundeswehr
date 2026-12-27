@@ -136,18 +136,21 @@ func _update_menu(g):
         _listen(option.pressed,_choose)
     if not is_instance_valid(option):return
     var hosted=_lan_host()
-    var shown=(hosted or (skirmish and not menu._net_role)) and menu._side_page.is_visible_in_tree() and not menu.infantry and not menu.three_sides and not menu._on_net and not menu._on_host and not menu._on_join
-    if shown!=was_visible:
-        was_visible=shown
-        if not shown:
-            _reset()
-        else:
-            last_enemy=menu.enemy_idx
-            if hosted:
-                selected=bool(mp.direct & 1) and menu.faction_idx==0
-                enemy_bw=bool(mp.direct & 2) and menu.enemy_idx==0
+    var solo=skirmish and not menu._net_role
+    var supported=((hosted or solo) and not menu.infantry and not menu.three_sides
+        and not menu._on_net and not menu._on_host and not menu._on_join)
+    var shown=supported and menu._side_page.is_visible_in_tree()
+    if shown and not was_visible and hosted:
+        selected=bool(mp.direct & 1) and menu.faction_idx==0
+        enemy_bw=bool(mp.direct & 2) and menu.enemy_idx==0
+    was_visible=shown
     side_row.visible=shown
-    if not shown:return
+    if not shown:
+        # Seats and map selection hide the side page within the same skirmish.
+        # LAN hosts restore both choices from mp.direct when the page reopens.
+        var keep=solo and supported and menu.visible and not menu._single_page.is_visible_in_tree()
+        if not keep and (selected or enemy_bw):_reset()
+        return
     var conflict=_conflict()
     if disabled!=conflict or option.disabled!=conflict:
         disabled=conflict
