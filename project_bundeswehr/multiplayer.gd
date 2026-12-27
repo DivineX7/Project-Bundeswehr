@@ -29,9 +29,9 @@ func _read_counts(raw):
     if not data is Dictionary:return safe
     for side in ["0","1"]:
         var row=data.get(side)
-        if not row is Array or row.size()!=3:continue
+        if not row is Array or row.size() not in [3,4]:continue
         if row.all(func(n):return (n is float or n is int) and n>=0 and n<=4096 and int(n)==n):
-            safe[side]=[int(row[0]),int(row[1]),int(row[2])]
+            safe[side]=row.map(func(n):return int(n))
     var groups=data.get("groups")
     if groups is Dictionary:
         var clean={}
@@ -62,6 +62,9 @@ var child_value := ""
 func setup(a):
     api=a
     version=str(api.manifest.get("version","")).strip_edges()
+    # New vehicle index 3 shifts barracks orders. Reject mixed lobbies before
+    # an old purchase packet can resolve to the wrong unit.
+    if not version.is_empty():version+="+puma1"
     # DefiladeSE starts before MpSplit.child_before_build(). Capture now,
     # consume only in the actual split host after the role is known.
     inherited=_read(OS.get_environment(CHILD_ENV))

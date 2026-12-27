@@ -19,6 +19,9 @@ class TestPanel extends Control:
         vm = data
 
 class Hull extends Node:
+    var bw_belt = 200
+    var bw_spare = 1800
+    var bw_rest = 0.
     var dead = false
     var team = 0
     var force = 0
@@ -149,5 +152,31 @@ func check():
         panel._hulls = [panel]
         wiesel.tick(0.2)
         assert(panel.vm.name == "Other" and panel.vm.arms.is_empty())
+    var puma_script=GDScript.new()
+    var text=FileAccess.get_file_as_string("res://../project_bundeswehr/components/puma/main.gd")
+    puma_script.source_code="extends RefCounted\n"+text.substr(text.find("func dossier(")).replace("HullReadout.guns(v).tow","v.seconds")
+    assert(puma_script.reload()==OK)
+    wiesel.puma=puma_script.new()
+    wiesel.models["bw_puma_s1"]=wiesel.puma
+    wiesel.icons["bw_puma_s1"]=ImageTexture.new()
+    wiesel.registry.definitions["bw_puma_s1"]={"title":"Puma S1","note":"Puma"}
+    var puma=Hull.new()
+    panel.add_child(puma)
+    puma.set_meta("bw_unit_id","bw_puma_s1")
+    panel._hulls=[puma]
+    panel.vm={"name":"Bradley","arms":[{"arm":1}],"passengers":6,"xp":12}
+    puma.stow=330
+    puma.tows=2
+    wiesel._refresh_dossier(panel)
+    assert(panel.vm.name=="Puma S1" and panel.vm.passengers==6 and panel.vm.xp==12)
+    assert(panel.vm.arms[0].word=="MK30  30 + 330")
+    assert(panel.vm.arms[1].word=="MG4  200 + 1800")
+    assert(panel.vm.arms[2].word=="MELLS" and panel.vm.arms[2].n==2 and panel.vm.arms[2].max==2)
+    puma.set_meta("bw_puma_readout",[0,300,true,0,1600,true,1])
+    puma.seconds=1
+    wiesel._refresh_dossier(panel)
+    assert(panel.vm.arms[0].changing and panel.vm.arms[1].changing)
+    assert(panel.vm.arms[2].word=="MELLS  1 s" and panel.vm.arms[2].n==1)
+    assert(puma.stow==330 and puma.bw_belt==200 and puma.tows==2)
     print("WIESEL_HUD_OK")
     quit(0)

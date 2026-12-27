@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Factory order codes only. These never become vehicle kinds or shop tools.
-const ORDERS = {"bw_wiesel_mk20":110,"bw_wiesel_tow":111}
+const ORDERS = {"bw_wiesel_mk20":110,"bw_wiesel_tow":111,"bw_puma_s1":112}
 
 # Each producer has its own queue namespace, even on the same team.
 var trainer = Facility.Kind.FACTORY

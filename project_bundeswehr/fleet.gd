@@ -169,7 +169,7 @@ class Hand extends SandboxHand:
     func left_of(t:int,card:Dictionary) -> int:
         if not updating_hulls and _carrier(t,card):
             # Marder-only armies have no Wiesel plan. Never offer their
-            # native stock on either of the two empty variant cards.
+            # native stock on any empty variant card.
             if not carriers.has(t):
                 return 0 if card.has("bw_id") else super.left_of(t,card)
             var available=remaining(t).get(card.get("bw_id",""),0)
@@ -226,7 +226,10 @@ func install_sandbox(sb):
     hand.groups=session.barracks_cards
     for side in session.wiesel.plan:
         var row=session.wiesel.plan[side]
-        hand.carriers[side]={"":row[0],"bw_wiesel_mk20":row[1],"bw_wiesel_tow":row[2]}
+        hand.carriers[side]={"":row[0]}
+        var ids=session.wiesel.registry.definitions.keys()
+        for i in range(1,row.size()):
+            hand.carriers[side][ids[i-1]]=row[i]
     return true
 
 func start(owner):

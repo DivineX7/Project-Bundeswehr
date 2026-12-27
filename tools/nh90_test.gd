@@ -105,6 +105,9 @@ func run():
         assert(gun.muzzle.position == Vector3.FORWARD and not gun.cradle.has_node("NH90MG") and not gun.root.has_node("NH90Mount"))
     v.dead = true
     assert(not mod._eligible(v))
+    # This fixture creates the door-gun templates without Fleet.dispose().
+    for piece in mod.mg3.values():
+        if is_instance_valid(piece):piece.free()
     mod.template.free()
     mod.free()
     assert(not f.has_node("BundeswehrNH90") and skin.layers == 5 and f.airframe_name == "UH-60")

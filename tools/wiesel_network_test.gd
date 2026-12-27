@@ -47,6 +47,7 @@ class Owner extends Node:
     var cooldown=0
     var channel=Session.new()
     var choice=""
+    var puma
     func _init():
         game=self
         session=self
@@ -69,6 +70,11 @@ class Owner extends Node:
         return true
 
 class Hull extends Node:
+    var bw_shots=[0,0,0]
+    var bw_last_tube=2
+    var bw_belt=200
+    var bw_spare=1800
+    var bw_rest=0.
     var net_id=900
     var team=1
     var kind=9
@@ -76,6 +82,82 @@ class Hull extends Node:
     var hull_ammo={"stow":370}
     var _mg_belt=30
     var _mg_reload=0.0
+
+func verify_puma(a,b,host,client,v):
+    var script=load("res://../project_bundeswehr/components/puma/sync.gd")
+    var send=script.new()
+    var receive=script.new()
+    host.puma={"sync":send}
+    client.puma={"sync":receive}
+    var rig=Rig.new()
+    rig.source=v
+    var vehicles={900:rig}
+    v.hull_ammo={"stow":330,"tows":2}
+    v.bw_shots=[3,65535,0]
+    send.tick(a,vehicles,.08)
+    receive.tick(b,vehicles,.08)
+    assert(rig.events.is_empty())
+    assert(v.get_meta(&"bw_puma_readout")==[30,330,false,200,1800,false,2])
+    var messages=host.channel.sent
+    send.next_send=0
+    send.tick(a,vehicles,.08)
+    assert(host.channel.sent==messages)
+    v.bw_shots=[4,1,1]
+    v.bw_belt-=2
+    v.hull_ammo.tows=1
+    send.next_send=0
+    send.tick(a,vehicles,.08)
+    receive.tick(b,vehicles,.08)
+    receive.tick(b,vehicles,.08)
+    assert(rig.events==[0,1,2,1] and rig.left==1)
+    assert(v.get_meta(&"bw_puma_readout")[3]==198)
+    rig.active=false
+    v.bw_shots=[4,2,2]
+    send.next_send=0
+    send.tick(a,vehicles,.08)
+    receive.tick(b,vehicles,.08)
+    rig.active=true
+    receive.tick(b,vehicles,.08)
+    assert(rig.events==[0,1,2,1])
+    # A partial reload can select the same physical tube twice.
+    v.bw_shots=[4,2,3]
+    v.bw_last_tube=3
+    send.next_send=0
+    send.tick(a,vehicles,.08)
+    receive.tick(b,vehicles,.08)
+    assert(rig.events.back()==3)
+    v.bw_shots=[4,2,4]
+    v.bw_last_tube=2
+    send.next_send=0
+    send.tick(a,vehicles,.08)
+    receive.tick(b,vehicles,.08)
+    assert(rig.events.back()==2)
+    host.net_game.team=0
+    send.next_send=0
+    send.refresh=0
+    send.tick(a,vehicles,.08)
+    assert(receive.remote[900][1].is_empty())
+    receive.tick(b,vehicles,.08)
+    assert(not v.has_meta(&"bw_puma_readout"))
+    host.net_game.team=1
+    var malformed=StreamPeerBuffer.new()
+    malformed.put_u32(send.TAG)
+    malformed.put_u8(1)
+    malformed.put_u16(1)
+    malformed.seek(0)
+    b._state(1,malformed)
+    assert(receive.remote.has(900))
+    send.next_send=0
+    send.tick(a,{},.08)
+    assert(receive.remote.is_empty() and receive.applied.is_empty())
+
+class Rig:
+    var source
+    var left=0
+    var events=[]
+    var active=true
+    func fire(which):events.append(which)
+    func set_missiles(n):left=n
 
 func _initialize():
     run.call_deferred()
@@ -121,7 +203,8 @@ func run():
         b.request(remote,id,true)
         assert(host.requests==[[site,id,1,2,false],[site,id,1,2,false],[site,id,1,2,true]])
         host.requests.clear()
-    # A late sandbox join gets all three variants even without new orders.
+    # The new Puma uses number 3. Keep the existing Wiesel indices stable.
+    assert(a.VARIANTS==["bw_wiesel_mk20","bw_wiesel_tow","bw_puma_s1"])
     host.sandbox_mode=true
     host.channel.clients[42].stage=2
     a.next_send=0
@@ -138,10 +221,10 @@ func run():
     host.channel.clients[42].stage=4
     a.next_send=0
     a.tick()
-    assert(b.variants=={900:2,901:0,902:1})
+    assert(b.variants=={900:3,901:0,902:1})
     assert(not b.classify(normal))
     assert(b.classify(mk) and client.choice=="bw_wiesel_mk20")
-    assert(b.classify(v) and client.choice=="bw_wiesel_tow")
+    assert(b.classify(v) and client.choice=="bw_puma_s1")
     assert(b.remote_ammo=={902:{"belt":30,"reserve":370,"changing":false}})
     var other=Hull.new()
     other.net_id=903
@@ -206,7 +289,8 @@ func run():
     bad.put_u16(0)
     bad.seek(0)
     b._state(1,bad)
-    assert(b.variants[900]==2)
+    assert(b.variants[900]==3)
+    verify_puma(a,b,host,client,v)
     a.close()
     b.close()
     assert(host.channel.handlers.is_empty() and client.channel.handlers.is_empty())

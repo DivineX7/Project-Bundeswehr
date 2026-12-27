@@ -164,7 +164,7 @@ class World extends Node:
         return hull
     func send_to_rally(hull,_site,_kind): rallied = hull
     func fit(hull):
-        assert(hull.get_meta("bw_unit_id") in ["bw_wiesel_mk20","bw_wiesel_tow"])
+        assert(hull.get_meta("bw_unit_id") in ["bw_wiesel_mk20","bw_wiesel_tow","bw_puma_s1"])
         if mode == "fail": return false
         hull.fitted = true
         return true
@@ -183,13 +183,14 @@ func run():
     root.add_child(world)
     var site = Factory.new()
     assert(not reg.register_vehicle({}))
-    for variant in ["mk20","tow"]:
+    for variant in ["mk20","tow","puma"]:
         var script = GDScript.new()
         script.source_code = FileAccess.get_file_as_string(folder.path_join(variant+".gd")).replace("Vehicle.Kind.BRADLEY","9").replace("CommandLayer.Tool.BRADLEY","4")
         assert(script.reload()==OK)
         var spec = script.new().definition(world)
-        var id = "bw_wiesel_"+variant
-        assert(spec.id==id and spec.price==(350 if variant=="mk20" else 500) and spec.crew==2)
+        var id = "bw_puma_s1" if variant=="puma" else "bw_wiesel_"+variant
+        assert(spec.id==id and spec.price=={"mk20":350,"tow":500,"puma":950}[variant])
+        assert(spec.crew==(3 if variant=="puma" else 2))
         assert(reg.register_vehicle(spec) and not reg.register_vehicle(spec))
         assert(reg.definitions[id].is_read_only())
         for mode in ["null","wrong","fail"]:
@@ -200,8 +201,10 @@ func run():
         site.last_paid = Vector2(spec.price,spec.crew)
         assert(reg.deliver(id,world,site))
         var hull = world.vehicles.back()
-        assert(hull.fitted and hull.force == 3 and hull.men_paid == 2 and world.rallied == hull)
+        assert(hull.fitted and hull.force == 3 and hull.men_paid == spec.crew and world.rallied == hull)
         assert(not reg.configure(id,hull))
-    assert(world.vehicles.size()==2)
+    assert(world.vehicles.size()==3)
+    var fixture=load("res://puma_fixture.gd").new()
+    assert(fixture.verify(root))
     print("REGISTRY_OK")
     quit(0)

@@ -75,7 +75,7 @@ func clear_tray():
 
 func deploy(panel):
     if panel!=tray or not is_instance_valid(origin) or not origin in panel._cards:clear_tray()
-    if not panel or specs.size()!=2:return
+    if not panel or specs.is_empty():return
     var vehicles=panel._cards.filter(func(c):return c.card.get("vehicle",false))
     if vehicles.is_empty():return
     if not tray:
@@ -112,12 +112,13 @@ func deploy(panel):
 
 func setup(api,helper):
     adapter=helper
-    for name in ["mk20","tow"]:
+    for name in ["mk20","tow","puma"]:
         var entry=api.load_script("components/wiesel/"+name+".gd")
         if not entry:return
         var spec=entry.new().definition(null)
         specs.append(spec)
-        icons[spec.id]=api.load_texture(api.mod_dir.path_join("components/wiesel/"+spec.icon))
+        var folder="puma" if name=="puma" else "wiesel"
+        icons[spec.id]=api.load_texture(api.mod_dir.path_join("components/"+folder+"/"+spec.icon))
 
 func close():
     for pair in pairs.values():pair.release()
@@ -135,7 +136,7 @@ func remove_side(side):
     pairs.erase(side)
 
 func refresh(page,chosen):
-    if specs.size()!=2:return
+    if specs.is_empty():return
     if picker!=page:
         close()
         picker=page
@@ -193,5 +194,7 @@ func counts():
         var normal=pair.battle.count(side,pair.anchor.card)
         var extras=pair.battle.extras
         previous[side]=extras.duplicate()
-        result[str(side)]=[normal,extras.get(specs[0].id,0),extras.get(specs[1].id,0)]
+        var counts_for_side=[normal]
+        for spec in specs:counts_for_side.append(extras.get(spec.id,0))
+        result[str(side)]=counts_for_side
     return result
