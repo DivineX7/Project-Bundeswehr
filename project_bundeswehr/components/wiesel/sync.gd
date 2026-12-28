@@ -7,6 +7,8 @@ const ORDER=90
 const STATE=91
 const TAG=0x42575733
 const MK20_AMMO=0x4D4B3230
+const SANDBOX_CARD=0x42574331
+const SANDBOX_STOCK=0x42575331
 const AMMO_BYTES=8
 const VARIANTS=["bw_wiesel_mk20","bw_wiesel_tow","bw_puma_s1"]
 # The first two vehicle indices are stable. Barracks cards share ORDER.
@@ -23,6 +25,10 @@ var last_ammo={}
 var remote_ammo={}
 var seats={}
 var barracks
+var hand
+var native_order: Callable
+var selections={}
+var sent_stock={}
 
 func setup(owner):
     units=owner
@@ -37,9 +43,69 @@ func setup(owner):
 
 func close():
     if is_instance_valid(net):
+        if native_order.is_valid() and net.handlers.get(net.Msg.ORDER)==_sandbox_order:
+            net.handlers[net.Msg.ORDER]=native_order
         if net.handlers.get(ORDER)==_order:net.handlers.erase(ORDER)
         if net.handlers.get(STATE)==_state:net.handlers.erase(STATE)
+    native_order=Callable()
+    hand=null
     units=null
+
+func bind_hand(value):
+    hand=value
+    if not net.is_host():return
+    native_order=net.handlers.get(net.Msg.ORDER,Callable())
+    if native_order.is_valid():net.handlers[net.Msg.ORDER]=_sandbox_order
+
+# These reliable messages only identify a card. Native orders still control
+# the position, quantity, permissions and whether a drop happens at all.
+func select_carrier(id):
+    if not hand or not net.is_client():return
+    var b=net.packet(ORDER)
+    b.put_u32(SANDBOX_CARD)
+    b.put_u8(VARIANTS.find(id)+1)
+    net.send(b,1,false)
+
+func _select(peer,b):
+    if not hand or b.get_available_bytes()!=5 or b.get_u32()!=SANDBOX_CARD:return
+    selections.erase(peer)
+    var index=b.get_u8()
+    if index<1 or index>VARIANTS.size() or net.clients[peer].stage!=net.Stage.LIVE:return
+    if ng.team_of_peer(peer) in hand.bw_sides:selections[peer]=VARIANTS[index-1]
+
+func _sandbox_order(peer,b):
+    if not selections.has(peer):
+        native_order.call(peer,b)
+        return
+    var team=ng.team_of_peer(peer)
+    var id=selections[peer]
+    selections.erase(peer)
+    if team in hand.bw_sides:hand.issuing_card[team]=id
+    native_order.call(peer,b)
+    hand.issuing_card.erase(team)
+
+# The client's native inventory contains only the shared Bradley count.
+# Keep the four tray counters authoritative even after removals.
+func _send_stock(peer,full):
+    if not hand or hand.sb.fighting():return
+    var t=ng.team_of_peer(peer)
+    if not hand.carriers.has(t):return
+    var remaining=hand.remaining(t)
+    if not full and sent_stock.get(peer)==remaining:return
+    var b=net.packet(STATE)
+    b.put_u32(SANDBOX_STOCK)
+    b.put_u8(t)
+    for id in [""]+VARIANTS:b.put_u16(clampi(remaining.get(id,0),0,65535))
+    net.send(b,peer,false)
+    sent_stock[peer]=remaining
+
+func _receive_stock(b):
+    if not hand or b.get_available_bytes()!=9:return
+    var t=b.get_u8()
+    if t not in hand.bw_sides:return
+    var remaining={}
+    for id in [""]+VARIANTS:remaining[id]=b.get_u16()
+    hand.client_stock[t]=remaining
 
 func authorized(peer,team,owner):
     return net.is_host() and net.clients.has(peer) and net.clients[peer].stage==net.Stage.LIVE and team>=0 and units.session.owns(team) and ng.team_of_peer(peer)==team and ng.force_of_peer(peer)==owner
@@ -59,7 +125,10 @@ func request(site,id,cancel):
     net.send(b,1,false)
 
 func _order(peer,b):
-    if not net.is_host() or not net.clients.has(peer) or units.session.sandbox_mode:return
+    if not net.is_host() or not net.clients.has(peer):return
+    if units.session.sandbox_mode:
+        _select(peer,b)
+        return
     if not is_instance_valid(units.session.game) or not is_instance_valid(units.session.game.supply):return
     if b.get_available_bytes()!=14 or b.get_u32()!=TAG:return
     var index=b.get_u8()
@@ -154,8 +223,10 @@ func tick():
         if not is_instance_valid(v) or v.dead or not units.session.owns(v.team) or v.kind!=Vehicle.Kind.BRADLEY:continue
         var id=ng.id_of(v)
         if id<=0:continue
+        # A joiner's drop can be replicated before deferred fitting installs
+        # bw_unit_id. Sending zero even once would fit a Marder on the client.
         var variant=v.get_meta(&"bw_unit_id","")
-        rows[id]=VARIANTS.find(variant)+1
+        rows[id]=VARIANTS.find(variant if variant!="" else v.get_meta(&"bw_carrier",""))+1
         if variant==VARIANTS[0] and v.hull_ammo:
             var state={"belt":v._mg_belt,"reserve":v.hull_ammo.stow,"changing":v._mg_reload>0}
             ammo[id]=state
@@ -170,6 +241,7 @@ func tick():
     var next={}
     for peer in live:
         next[peer]=true
+        if hand:_send_stock(peer,full)
         _send_ammo(peer,updates.get(ng.team_of_peer(peer),{}),full)
         if barracks:
             if not units.session.sandbox_mode:barracks.send_queues(self,peer,full)
@@ -188,6 +260,9 @@ func tick():
 func _state(peer,b):
     if peer!=1 or not net.is_client() or b.get_available_bytes()<6:return
     var tag=b.get_u32()
+    if tag==SANDBOX_STOCK:
+        _receive_stock(b)
+        return
     if tag==0x50554D41:
         if units.puma and units.puma.sync:units.puma.sync.receive(b)
         return

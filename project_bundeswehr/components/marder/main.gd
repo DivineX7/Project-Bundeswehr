@@ -697,18 +697,30 @@ void fragment() {
 }
 """
 
+# With visual suspension disabled the hull and turret sit directly under Model.
+func _paint_root(v: Node3D) -> Node3D:
+    var model := v.get_node_or_null("Model") as Node3D
+    if model and model.has_node("Sprung/Hull"):
+        return model.get_node("Sprung") as Node3D
+    return model if model and model.has_node("Hull") else null
+
 func _is_gepard(v: Node3D) -> bool:
-    var hull := v.get_node_or_null("Model/Sprung/Hull") as MeshInstance3D
+    var body := _paint_root(v)
+    if not body:
+        return false
+    var hull := body.get_node_or_null("Hull") as MeshInstance3D
     if not hull or not hull.mesh:
         return false
     if hull.mesh.resource_path.contains("/gepard.scn::"):
         return true
     # LOD replacements can lose the stock mesh path.
-    var turret := v.get_node_or_null("Model/Sprung/Turret")
+    var turret := body.get_node_or_null("Turret")
     return turret != null and turret.has_node("GunL") and turret.has_node("GunR") and turret.has_node("Radar") and turret.has_node("Tracker")
 
 func _paint_vehicle(v: Node3D, key: int, gepard: bool) -> void:
-    var root := v.get_node("Model/Sprung") as Node3D
+    var root := _paint_root(v)
+    if not root:
+        return
     var changes: Array = _leopards.get(key,[])
     # The game can reset individual surface overrides during a match.
     # Retain healthy passes and never restore a stale material over a newer one.

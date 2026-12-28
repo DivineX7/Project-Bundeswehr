@@ -15,16 +15,23 @@ func _test():
     var mod = script.new()
     mod.set_process(false)
     mod._wanted = true
-    var v := VehicleStub.new()
     root.add_child(mod)
+    for body in ["Model/Sprung","Model"]:
+        check_body(mod,body)
+    print("GEPARD OK")
+    quit(0)
+
+func check_body(mod,body):
+    var v := VehicleStub.new()
     root.add_child(v)
+    assert(not mod._is_gepard(v))
     var stock := ShaderMaterial.new()
     stock.shader = Shader.new()
     stock.shader.code = "shader_type spatial; uniform sampler2D albedo_tex;"
     var parts := []
     for path in ["Hull","Turret/Mesh","Turret/GunL/Mesh","Turret/GunR/Mesh","Turret/Radar/Mesh","Turret/Tracker/Mesh","Gear"]:
         var parent: Node = v
-        for label in ("Model/Sprung/"+path).split("/"):
+        for label in (body+"/"+path).split("/"):
             if not parent.has_node(label):
                 var child := MeshInstance3D.new() if label in ["Hull","Mesh","Gear"] else Node3D.new()
                 child.name = label
@@ -34,7 +41,7 @@ func _test():
         parent.mesh.material = stock
         parts.append(parent)
     var gear = parts.pop_back()
-    var radar = v.get_node("Model/Sprung/Turret/Radar")
+    var radar = v.get_node(body+"/Turret/Radar")
     radar.name = "Other"
     assert(not mod._is_gepard(v))
     radar.name = "Radar"
@@ -49,5 +56,4 @@ func _test():
     mod._clear_leopards({})
     for part in parts:
         assert(part.get_active_material(0)==stock)
-    print("GEPARD OK")
-    quit(0)
+    v.free()

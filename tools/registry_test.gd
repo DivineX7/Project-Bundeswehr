@@ -645,6 +645,7 @@ func run():
     check_lobby_arrows()
     check_lobby_rematch()
     check_ai_orders()
+    assert(load("res://sandbox_hand_fixture.gd").new().verify())
     var folder = ProjectSettings.globalize_path("res://../project_bundeswehr/components/wiesel").simplify_path()
     var reg = load(folder.path_join("registry.gd")).new()
     var world = World.new()

@@ -3,7 +3,7 @@ extends SceneTree
 # Run with Godot --headless --path tools --script wiesel_network_test.gd
 # The wire format uses real StreamPeerBuffers. No game files needed here.
 class Session extends Node:
-    const Msg={"HELLO":1}
+    const Msg={"HELLO":1,"ORDER":19}
     const Stage={"LIVE":4}
     var handlers={}
     var clients={42:{"stage":4}}
@@ -159,6 +159,74 @@ class Rig:
     func fire(which):events.append(which)
     func set_missiles(n):left=n
 
+class SandboxHandStub:
+    var bw_sides=[1]
+    var issuing_card={}
+    var client_stock={}
+    var carriers={1:{"":2,"bw_wiesel_mk20":1,"bw_wiesel_tow":3,"bw_puma_s1":5}}
+    var sb
+    func fighting():return false
+    func remaining(t):return carriers[t].duplicate()
+
+func check_sandbox(a,b,host,client):
+    host.sandbox_mode=true
+    client.sandbox_mode=true
+    var hand=SandboxHandStub.new()
+    var remote=SandboxHandStub.new()
+    hand.sb=hand
+    var orders=[]
+    var native=func(peer,_packet):orders.append([peer,hand.issuing_card.duplicate()])
+    host.channel.handlers[Session.Msg.ORDER]=native
+    a.bind_hand(hand)
+    b.bind_hand(remote)
+    var pending=Hull.new()
+    pending.net_id=911
+    pending.set_meta(&"bw_carrier","bw_puma_s1")
+    host.add_child(pending)
+    host.vehicles.append(pending)
+    a.next_send=0
+    a.tick()
+    assert(b.variants[911]==3)
+    pending.set_meta(&"bw_unit_id","bw_puma_s1")
+    a.next_send=0
+    a.tick()
+    assert(b.variants[911]==3)
+    var forward=host.channel.handlers[Session.Msg.ORDER]
+    for id in a.VARIANTS:
+        b.select_carrier(id)
+        forward.call(13,null)
+        forward.call(42,null)
+        assert(hand.issuing_card.is_empty())
+        forward.call(42,null)
+        assert(orders==[[13,{}],[42,{1:id}],[42,{}]])
+        orders.clear()
+    # Refused click, unloaded peer and a non-Bundeswehr side.
+    b.select_carrier(a.VARIANTS[1])
+    b.select_carrier("")
+    forward.call(42,null)
+    host.channel.clients[42].stage=2
+    b.select_carrier(a.VARIANTS[1])
+    host.channel.clients[42].stage=4
+    forward.call(42,null)
+    host.net_game.team=0
+    b.select_carrier(a.VARIANTS[2])
+    forward.call(42,null)
+    host.net_game.team=1
+    assert(orders==[[42,{}],[42,{}],[42,{}]])
+    a._send_stock(42,true)
+    assert(remote.client_stock==hand.carriers)
+    var sent=host.channel.sent
+    a._send_stock(42,false)
+    assert(host.channel.sent==sent)
+    hand.carriers[1]["bw_puma_s1"]=0
+    a._send_stock(42,false)
+    assert(host.channel.sent==sent+1 and remote.client_stock==hand.carriers)
+    hand.sb=null
+    a.close()
+    b.close()
+    assert(host.channel.handlers[Session.Msg.ORDER]==native)
+    host.channel.handlers.erase(Session.Msg.ORDER)
+
 func _initialize():
     run.call_deferred()
 
@@ -296,8 +364,7 @@ func run():
     b._state(1,bad)
     assert(b.variants[900]==3)
     verify_puma(a,b,host,client,v)
-    a.close()
-    b.close()
+    check_sandbox(a,b,host,client)
     assert(host.channel.handlers==bosch and client.channel.handlers==bosch)
     host.free()
     client.free()

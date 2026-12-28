@@ -65,7 +65,9 @@ func _finish(mesh, gear):
 
 func _attach(v):
     var parts = []
-    for path in ["Model/Gear","Model/Sprung/Hull","Model/Sprung/Arm/Mesh"]:
+    # Gear stays under Model even when the hull and arm ride on the suspension.
+    var body = "Model/Sprung/" if v.has_node("Model/Sprung/Hull") else "Model/"
+    for path in ["Model/Gear",body+"Hull",body+"Arm/Mesh"]:
         var m = v.get_node_or_null(path)
         if not m is MeshInstance3D or not m.mesh or m.material_override: return
         var mat = _finish(m,path=="Model/Gear")

@@ -22,7 +22,9 @@ func _apc(v):
 func _attach(v):
     var model = v.get_node_or_null("Model")
     var ammo = not _apc(v)
-    var body = model if ammo else v.get_node_or_null("Model/Sprung")
+    var body = model
+    if not ammo and model and model.has_node("Sprung/Hull"):
+        body = model.get_node("Sprung")
     if not body or (not ammo and not body.has_node("Hull")):
         return
     var art = template.duplicate()
